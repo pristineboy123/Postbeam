@@ -1,0 +1,38 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  clearCookie, fetchMetaProfile, getMetaConfig, META_CONNECTION_COOKIE,
+  PlatformApiError, publicMetaConnection, readMetaConnection, writeMetaConnection,
+} from "@/lib/server/meta";
+
+/** GET /api/auth/meta/status — safe display data only, no tokens. */
+export async function GET(request: NextRequest) {
+  const config = getMetaConfig(request);
+  if (!config.configured) {
+    return NextResponse.json({
+      configured: false, connected: false,
+      missing: config.missing, redirectUri: config.redirectUri,
+    });
+  }
+  const stored = await readMetaConnection(request, config);
+  if (!stored) {
+    return NextResponse.json({ configured: true, connected: false, redirectUri: config.redirectUri });
+  }
+  try {
+    const profile = await fetchMetaProfile(stored.userAccessToken);
+    const connection = { ...stored, user: profile.user, pages: profile.pages };
+    const response = NextResponse.json({
+      configured: true, redirectUri: config.redirectUri, ...publicMetaConnection(connection),
+    });
+    await writeMetaConnection(response, request, connection, config);
+    return response;
+  } catch (err) {
+    const reconnectRequired = err instanceof PlatformApiError && err.status === 401;
+    const response = NextResponse.json({
+      configured: true, connected: false, reconnectRequired,
+      redirectUri: config.redirectUri,
+      message: err instanceof Error ? err.message : "Postbeam could not check the Facebook connection.",
+    });
+    if (reconnectRequired) clearCookie(response, request, META_CONNECTION_COOKIE);
+    return response;
+  }
+}

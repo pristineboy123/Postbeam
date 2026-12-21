@@ -1,10 +1,10 @@
 /**
  * connections.ts — which social accounts are connected to Postbeam.
  *
- * TODAY: YouTube has a real OAuth connection. The Accounts page
- * records only its public handle + date here after the server
- * confirms the connection. Other platforms still read
- * { connected: false } until their APIs are approved.
+ * TODAY: YouTube, Facebook + Instagram (one Meta login) and
+ * TikTok have real OAuth connections. The Accounts page records
+ * only public handle + date here after the server confirms each
+ * connection. X/LinkedIn read { connected: false } (coming soon).
  *
  * The analytics adapters in analytics.ts read connected accounts
  * through server routes automatically.

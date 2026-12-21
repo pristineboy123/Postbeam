@@ -3,9 +3,10 @@
 /**
  * (marketing)/status/page.tsx — the Status page, at "/status".
  *
- * Public page, no sidebar. Honest preview status: the website
- * works, while sign-in, payments and platform publishing are
- * still being connected (Phase 2). X / LinkedIn coming soon.
+ * Public page, no sidebar. Honest status: Google sign-in and
+ * YouTube/Facebook/Instagram/TikTok connections are wired;
+ * publishing approvals and Stripe are still in progress.
+ * X / LinkedIn coming soon.
  *
  * "use client" so the "last checked" time renders in the
  * visitor's browser (their timezone, no prerender mismatch).
@@ -71,8 +72,8 @@ const SYSTEMS: {
   },
   {
     name: "Sign-in (Google / Apple)",
-    detail: "Buttons are in place; real Google and Apple sign-in is being connected. No passwords, ever.",
-    label: "Connecting",
+    detail: "Google sign-in is live. Apple sign-in is coming soon. No passwords, ever.",
+    label: "Google live",
     tone: "connecting",
   },
   {
@@ -82,9 +83,9 @@ const SYSTEMS: {
     tone: "connecting",
   },
   {
-    name: "Platform publishing",
-    detail: "YouTube OAuth connection and test uploads are wired up; TikTok, Instagram and Facebook follow through their official APIs.",
-    label: "YouTube connecting",
+    name: "Platform connections",
+    detail: "YouTube, Facebook + Instagram (one Meta login) and TikTok connect from Accounts. Publishing approvals (Meta App Review, TikTok audit) are still in progress.",
+    label: "Connecting",
     tone: "connecting",
   },
 ];
@@ -100,19 +101,19 @@ const PLATFORM_STATUS: Record<
     detail: "Connect from Accounts; Google may keep API uploads private until Postbeam is audited.",
   },
   tiktok: {
-    label: "Phase 2 connection",
+    label: "OAuth ready",
     tone: "connecting",
-    detail: "Needs TikTok developer app approval before auto-posting.",
+    detail: "Connect from Accounts. Until TikTok audits Postbeam, only app admins/testers can connect and API posts may stay private.",
   },
   instagram: {
-    label: "Phase 2 connection",
+    label: "OAuth ready",
     tone: "connecting",
-    detail: "Via Meta's Instagram API; needs a professional account.",
+    detail: "Connects through Meta with your Facebook Page; needs a professional Instagram account linked to the Page. App Review pending for public members.",
   },
   facebook: {
-    label: "Phase 2 connection",
+    label: "OAuth ready",
     tone: "connecting",
-    detail: "Via Meta's Facebook API for Pages you manage.",
+    detail: "Connect your Page (and linked Instagram) from Accounts. App Review pending for public members.",
   },
   x: {
     label: "Coming soon",

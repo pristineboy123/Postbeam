@@ -74,7 +74,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "My video didn't post. What went wrong?",
     answer:
-      "First, check whether the platform is connected on Accounts. YouTube can connect and test-upload now; TikTok, Instagram and Facebook are still Phase 2, so queued posts for them are saved in Postbeam as a preview. Second, check your plan includes that platform (Free = YouTube only; Basic adds TikTok; Creator = 4 video platforms; Professional = 4 video platforms + pro features; X + LinkedIn coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
+      "First, check whether the platform is connected on Accounts. YouTube, Facebook + Instagram (one Meta login) and TikTok can connect on Accounts now; automatic publishing still waits on Meta App Review / TikTok audit, so queued posts are saved in Postbeam until publishing switches on. Second, check your plan includes that platform (Free = YouTube only; Basic adds TikTok; Creator = 4 video platforms; Professional = 4 video platforms + pro features; X + LinkedIn coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
   },
   {
     question: "Are there limits on TikTok, Instagram, X or LinkedIn posting?",

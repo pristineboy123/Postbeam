@@ -17,17 +17,6 @@
  */
 export const OWNER_EMAIL: string = "postbeamhq@gmail.com";
 
-export const OWNER_CHANGED_EVENT = "postbeam-owner-changed";
-
-/**
- * Owner access is determined by the server-side Google session, not
- * localStorage. Keep this client helper false so retired unlock code
- * cannot grant Admin access.
- */
-export function isOwnerUnlocked(): boolean {
-  return false;
-}
-
 /**
  * Remove the old preview-unlock flag from browsers that used it,
  * so the retired unlock can never show Admin again.

@@ -127,7 +127,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#25f4ee",
     logo: "/platforms/tiktok.png",
     apiNote:
-      "TikTok Content Posting API. Needs a TikTok developer app and an audit/approval before posts can go public automatically.",
+      "TikTok Login Kit + Content Posting API. Connect on the Accounts page; until TikTok audits Postbeam, only app admins/testers can connect and API posts may stay private.",
   },
   {
     id: "instagram",
@@ -135,7 +135,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#e1306c",
     logo: "/platforms/instagram.png",
     apiNote:
-      "Instagram Graph API (through Meta). Needs a Meta developer app, a professional Instagram account, and app review. Note: some accounts cannot schedule content through the API.",
+      "Instagram through Meta: one Facebook login links your Page + Instagram professional account. Until Meta App Review approves publishing, only app admins/testers can connect.",
   },
   {
     id: "facebook",
@@ -143,7 +143,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#1877f2",
     logo: "/platforms/facebook.png",
     apiNote:
-      "Facebook Graph API (through Meta). Needs a Meta developer app, a Facebook Page you manage, and app review for publishing permissions.",
+      "Facebook through Meta: connect your Page (and linked Instagram) with one login. Until Meta App Review approves publishing, only app admins/testers can connect.",
   },
   {
     id: "x",

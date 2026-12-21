@@ -3,14 +3,14 @@
 /**
  * accounts/page.tsx — platform connections, at "/accounts".
  *
- * YouTube is the first REAL connection: the server routes under
- * /api/auth/youtube/* run Google OAuth, keep the tokens on the
- * server, and report the connected channel back to this page.
- * The other platforms are still Phase 2 (X + LinkedIn coming
- * soon, included in Professional at launch).
+ * YouTube, Facebook + Instagram (one Meta login) and TikTok are
+ * REAL connections: the server routes under /api/auth/* run each
+ * platform's OAuth, keep tokens on the server, and report the
+ * connected account back to this page. X + LinkedIn stay coming
+ * soon, included in Professional at launch.
  *
- * ⚠️ The Google client secret lives ONLY in .env.local on the
- * server. This page never sees it and must never ask for it.
+ * ⚠️ Platform secrets live ONLY in .env.local / host env vars on
+ * the server. This page never sees them and must never ask.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -59,10 +59,50 @@ interface YouTubeStatus {
   message?: string;
 }
 
+interface MetaStatus {
+  configured: boolean;
+  connected: boolean;
+  missing?: string[];
+  redirectUri?: string;
+  connectedAt?: string | null;
+  user?: { id: string; name: string; pictureUrl: string | null } | null;
+  pages?: Array<{
+    id: string; name: string; pictureUrl: string | null;
+    instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
+  }>;
+  instagram?: { id: string; username: string | null; pictureUrl: string | null } | null;
+  reconnectRequired?: boolean;
+  message?: string;
+}
+
+interface TikTokStatus {
+  configured: boolean;
+  connected: boolean;
+  missing?: string[];
+  redirectUri?: string;
+  connectedAt?: string | null;
+  user?: {
+    openId: string; displayName: string; avatarUrl: string | null;
+    followerCount: number | null; videoCount: number | null;
+  } | null;
+  reconnectRequired?: boolean;
+  message?: string;
+}
+
 type BannerKind = "success" | "info" | "error";
 interface Banner {
   kind: BannerKind;
   text: string;
+}
+
+function platformBanners(name: string, consoleName: string): Record<string, Banner> {
+  return {
+    connected: { kind: "success", text: `🎉 ${name} connected! Your account is linked to Postbeam below.` },
+    cancelled: { kind: "info", text: `${name} sign-in was cancelled — nothing was connected. You can try again whenever you're ready.` },
+    "not-configured": { kind: "error", text: `${name} isn't configured on the server yet. Add the keys to .env.local (names on the card below), restart the app, then connect.` },
+    "invalid-state": { kind: "error", text: `That ${name} sign-in link expired or didn't match. Please click Connect and try again.` },
+    error: { kind: "error", text: `Something went wrong connecting ${name}. Please try again — if it keeps failing, check the redirect URI in ${consoleName} matches the one on the card below.` },
+  };
 }
 
 const CALLBACK_BANNERS: Record<string, Banner> = {
@@ -112,6 +152,12 @@ export default function AccountsPage() {
   const [ytChecking, setYtChecking] = useState(true);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [metaStatus, setMetaStatus] = useState<MetaStatus | null>(null);
+  const [metaChecking, setMetaChecking] = useState(true);
+  const [metaDisconnecting, setMetaDisconnecting] = useState(false);
+  const [tiktokStatus, setTiktokStatus] = useState<TikTokStatus | null>(null);
+  const [tiktokChecking, setTiktokChecking] = useState(true);
+  const [tiktokDisconnecting, setTiktokDisconnecting] = useState(false);
 
   /* Test-upload form state */
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -158,6 +204,50 @@ export default function AccountsPage() {
     }
   }, []);
 
+  const refreshMetaStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/meta/status", { cache: "no-store" });
+      const data = (await res.json()) as MetaStatus;
+      setMetaStatus(data);
+      const page = data.pages?.[0];
+      saveConnection("facebook", {
+        connected: data.connected === true && Boolean(page),
+        handle: page?.name ?? null,
+        connectedAt: data.connectedAt ?? null,
+      });
+      setConnections(
+        saveConnection("instagram", {
+          connected: data.connected === true && Boolean(data.instagram),
+          handle: data.instagram?.username ? `@${data.instagram.username}` : null,
+          connectedAt: data.connectedAt ?? null,
+        }),
+      );
+    } catch {
+      setMetaStatus({ configured: false, connected: false, message: "Couldn't reach the Meta connection service. Is the app server running?" });
+    } finally {
+      setMetaChecking(false);
+    }
+  }, []);
+
+  const refreshTikTokStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/tiktok/status", { cache: "no-store" });
+      const data = (await res.json()) as TikTokStatus;
+      setTiktokStatus(data);
+      setConnections(
+        saveConnection("tiktok", {
+          connected: data.connected === true,
+          handle: data.user?.displayName ?? null,
+          connectedAt: data.connectedAt ?? null,
+        }),
+      );
+    } catch {
+      setTiktokStatus({ configured: false, connected: false, message: "Couldn't reach the TikTok connection service. Is the app server running?" });
+    } finally {
+      setTiktokChecking(false);
+    }
+  }, []);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is browser-only
     setConnections(loadConnections());
@@ -166,20 +256,28 @@ export default function AccountsPage() {
     // show it once as a banner, then clean the URL so a refresh
     // doesn't repeat it.
     const params = new URLSearchParams(window.location.search);
-    const result = params.get("youtube");
-    if (result && CALLBACK_BANNERS[result]) {
-      setBanner(CALLBACK_BANNERS[result]);
-      params.delete("youtube");
-      const query = params.toString();
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + (query ? `?${query}` : ""),
-      );
+    const bannerSets: Array<[string, Record<string, Banner>]> = [
+      ["youtube", CALLBACK_BANNERS],
+      ["meta", platformBanners("Facebook + Instagram", "the Meta developer console")],
+      ["tiktok", platformBanners("TikTok", "the TikTok developer console")],
+    ];
+    for (const [key, banners] of bannerSets) {
+      const result = params.get(key);
+      if (result && banners[result]) {
+        setBanner(banners[result]);
+        params.delete(key);
+      }
     }
+    const query = params.toString();
+    window.history.replaceState(
+      null, "",
+      window.location.pathname + (query ? `?${query}` : ""),
+    );
 
     void refreshYouTubeStatus();
-  }, [refreshYouTubeStatus]);
+    void refreshMetaStatus();
+    void refreshTikTokStatus();
+  }, [refreshYouTubeStatus, refreshMetaStatus, refreshTikTokStatus]);
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -201,6 +299,34 @@ export default function AccountsPage() {
       });
     } finally {
       setDisconnecting(false);
+    }
+  }
+
+  async function handleMetaDisconnect() {
+    setMetaDisconnecting(true);
+    try {
+      const res = await fetch("/api/auth/meta/disconnect", { method: "POST" });
+      if (!res.ok) throw new Error("disconnect failed");
+      setBanner({ kind: "info", text: "Facebook + Instagram disconnected. Postbeam can no longer post there until you reconnect." });
+      await refreshMetaStatus();
+    } catch {
+      setBanner({ kind: "error", text: "Couldn't disconnect Facebook just now. Please try again." });
+    } finally {
+      setMetaDisconnecting(false);
+    }
+  }
+
+  async function handleTikTokDisconnect() {
+    setTiktokDisconnecting(true);
+    try {
+      const res = await fetch("/api/auth/tiktok/disconnect", { method: "POST" });
+      if (!res.ok) throw new Error("disconnect failed");
+      setBanner({ kind: "info", text: "TikTok disconnected. Postbeam can no longer post to your TikTok until you reconnect." });
+      await refreshTikTokStatus();
+    } catch {
+      setBanner({ kind: "error", text: "Couldn't disconnect TikTok just now. Please try again." });
+    } finally {
+      setTiktokDisconnecting(false);
     }
   }
 
@@ -410,6 +536,8 @@ export default function AccountsPage() {
 
   const ytConnected = ytStatus?.connected === true;
   const ytChannel = ytStatus?.channel ?? null;
+  const metaConnected = metaStatus?.connected === true;
+  const tiktokConnected = tiktokStatus?.connected === true;
 
   return (
     <div>
@@ -443,25 +571,45 @@ export default function AccountsPage() {
 
       <div className="mb-8 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-5">
         <h2 className="font-medium text-emerald-800 dark:text-emerald-200">
-          YouTube is live — the rest are Phase 2
+          YouTube, Facebook, Instagram and TikTok connect for real
         </h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-          <strong>YouTube now connects for real</strong> through Google
-          sign-in (OAuth) — click Connect on the YouTube card below and
-          approve access to your channel. TikTok, Instagram and Facebook
-          each still need a developer app and platform approval/review
-          before Postbeam may publish for you, so they arrive in Phase 2,
-          one at a time. X and LinkedIn are coming soon and are included
-          in Professional at launch.
+          Click <strong>Connect</strong> on a card below and approve access
+          on the platform&apos;s own sign-in page — Postbeam never sees your
+          password. <strong>Facebook and Instagram share one Meta
+          login</strong>: connect once and both link. Honest limit: until
+          Meta App Review and TikTok&apos;s audit approve Postbeam, only
+          app admins/testers can connect those, and TikTok posts made
+          through the API may stay private. X and LinkedIn are coming
+          soon and are included in Professional at launch.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         {PLATFORMS.map((platform) => {
           const isYouTube = platform.id === "youtube";
+          const isMeta = platform.id === "facebook" || platform.id === "instagram";
+          const isTikTok = platform.id === "tiktok";
+          const checking = isYouTube ? ytChecking : isMeta ? metaChecking : isTikTok ? tiktokChecking : false;
           const connected = isYouTube
             ? ytConnected
-            : connections[platform.id].connected;
+            : platform.id === "facebook"
+              ? metaConnected && Boolean(metaStatus?.pages?.length)
+              : platform.id === "instagram"
+                ? metaConnected && Boolean(metaStatus?.instagram)
+                : isTikTok
+                  ? tiktokConnected
+                  : connections[platform.id].connected;
+          const connectedLabel =
+            isYouTube && ytChannel?.handle
+              ? ytChannel.handle
+              : platform.id === "facebook" && metaStatus?.pages?.[0]
+                ? metaStatus.pages[0].name
+                : platform.id === "instagram" && metaStatus?.instagram?.username
+                  ? `@${metaStatus.instagram.username}`
+                  : isTikTok && tiktokStatus?.user?.displayName
+                    ? tiktokStatus.user.displayName
+                    : connections[platform.id].handle;
           return (
             <section
               key={platform.id}
@@ -477,18 +625,14 @@ export default function AccountsPage() {
                   <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                     Coming soon
                   </span>
-                ) : isYouTube && ytChecking ? (
+                ) : checking ? (
                   <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Checking…
                   </span>
                 ) : connected ? (
                   <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                     ✓ Connected
-                    {isYouTube && ytChannel?.handle
-                      ? ` · ${ytChannel.handle}`
-                      : !isYouTube && connections[platform.id].handle
-                        ? ` · ${connections[platform.id].handle}`
-                        : ""}
+                    {connectedLabel ? ` · ${connectedLabel}` : ""}
                   </span>
                 ) : (
                   <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -548,23 +692,30 @@ export default function AccountsPage() {
                   }}
                   fileInputRef={fileInputRef}
                 />
+              ) : isMeta ? (
+                <MetaCardBody
+                  platformId={platform.id as "facebook" | "instagram"}
+                  status={metaStatus}
+                  checking={metaChecking}
+                  disconnecting={metaDisconnecting}
+                  onDisconnect={handleMetaDisconnect}
+                />
+              ) : isTikTok ? (
+                <TikTokCardBody
+                  status={tiktokStatus}
+                  checking={tiktokChecking}
+                  disconnecting={tiktokDisconnecting}
+                  onDisconnect={handleTikTokDisconnect}
+                />
               ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled
-                    title={platform.comingSoon ? `${platform.name} is coming soon` : "API connection comes in Phase 2"}
-                    className="mt-4 cursor-not-allowed rounded-xl border border-zinc-900/10 dark:border-white/10 px-5 py-2.5 text-sm font-medium text-zinc-500"
-                  >
-                    {platform.comingSoon ? "Coming soon" : `Connect ${platform.name} (Phase 2)`}
-                  </button>
-                  {!platform.comingSoon && (
-                    <p className="mt-3 text-xs text-zinc-500">
-                      📊 Beam will learn your best posting times automatically once
-                      connected — the analytics reading system is already installed.
-                    </p>
-                  )}
-                </>
+                <button
+                  type="button"
+                  disabled
+                  title={`${platform.name} is coming soon`}
+                  className="mt-4 cursor-not-allowed rounded-xl border border-zinc-900/10 dark:border-white/10 px-5 py-2.5 text-sm font-medium text-zinc-500"
+                >
+                  Coming soon
+                </button>
               )}
             </section>
           );
@@ -580,14 +731,16 @@ export default function AccountsPage() {
             above. Connect your channel and try a private test upload.
           </li>
           <li>
-            <strong className="text-zinc-800 dark:text-zinc-200">Facebook + Instagram (Phase 2)</strong> —
-            one Meta developer app covers both; needs app review for
-            publishing permissions. Note: some Instagram accounts cannot
-            schedule through the API, only post immediately.
+            <strong className="text-zinc-800 dark:text-zinc-200">Facebook + Instagram — connect above.</strong>{" "}
+            One Meta login covers both. Until Meta App Review approves
+            publishing, only app admins/testers can connect. Instagram
+            must be a professional account linked to your Facebook Page.
           </li>
           <li>
-            <strong className="text-zinc-800 dark:text-zinc-200">TikTok (Phase 2)</strong> — TikTok
-            developer app + Content Posting API audit before public posts.
+            <strong className="text-zinc-800 dark:text-zinc-200">TikTok — connect above.</strong>{" "}
+            Until TikTok audits Postbeam&apos;s Content Posting API access,
+            only app admins/testers can connect and API posts may stay
+            private.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — LinkedIn
@@ -1008,6 +1161,288 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
             You&apos;ll sign in on Google&apos;s own page and approve access
             to your channel — Postbeam never sees your password. 📊 Once
             connected, Beam learns your best posting times automatically.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared setup-needed box for Meta / TikTok (names + URI only)       */
+/* ------------------------------------------------------------------ */
+
+function SetupNeeded({
+  name, envLines, missing, redirectUri, consoleName, message,
+}: {
+  name: string;
+  envLines: string;
+  missing?: string[];
+  redirectUri?: string;
+  consoleName: string;
+  message?: string;
+}) {
+  return (
+    <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
+      <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+        One setup step left (owner only)
+      </h3>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        Postbeam can&apos;t start {name} sign-in until the server has its
+        keys. Add these lines to{" "}
+        <code className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-xs dark:bg-white/10">.env.local</code>{" "}
+        locally (or your host&apos;s environment variables live), with your
+        own values after the <code className="font-mono text-xs">=</code>:
+      </p>
+      <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">{envLines}</pre>
+      {missing && missing.length > 0 && (
+        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+          Still missing:{" "}
+          {missing.map((n) => (
+            <code key={n} className="mr-1 rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">{n}</code>
+          ))}
+        </p>
+      )}
+      {redirectUri && (
+        <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          In {consoleName}, the authorised redirect URI must be exactly:{" "}
+          <code className="break-all rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">{redirectUri}</code>
+        </p>
+      )}
+      <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+        🔒 Never paste the secret into chat, a screenshot, or GitHub. Then
+        restart the app (<code className="font-mono">npm run dev</code>) and
+        refresh this page.
+      </p>
+      {message && <p className="mt-2 text-xs text-zinc-500">{message}</p>}
+    </div>
+  );
+}
+
+function ConnectedActions({
+  startHref, reconnectLabel, disconnecting, onDisconnect,
+}: {
+  startHref: string;
+  reconnectLabel: string;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+}) {
+  return (
+    <div className="mt-4 flex flex-wrap gap-3">
+      <a href={startHref} className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/[0.05] dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/[0.06]">
+        {reconnectLabel}
+      </a>
+      <button
+        type="button"
+        onClick={onDisconnect}
+        disabled={disconnecting}
+        className="rounded-xl border border-red-600/40 bg-red-600/10 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-300"
+      >
+        {disconnecting ? "Disconnecting…" : "Disconnect"}
+      </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Meta card body (Facebook + Instagram share one login)              */
+/* ------------------------------------------------------------------ */
+
+function MetaCardBody({
+  platformId, status, checking, disconnecting, onDisconnect,
+}: {
+  platformId: "facebook" | "instagram";
+  status: MetaStatus | null;
+  checking: boolean;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+}) {
+  if (checking || !status) {
+    return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your Facebook connection…</p>;
+  }
+  if (!status.configured) {
+    return (
+      <SetupNeeded
+        name="Facebook"
+        envLines={"META_APP_ID=your-meta-app-id\nMETA_APP_SECRET=your-meta-app-secret"}
+        missing={status.missing}
+        redirectUri={status.redirectUri}
+        consoleName="the Meta developer console (Facebook Login settings)"
+        message={status.message}
+      />
+    );
+  }
+  const page = status.pages?.[0] ?? null;
+  const ig = status.instagram ?? null;
+  const thisConnected = status.connected && (platformId === "facebook" ? Boolean(page) : Boolean(ig));
+
+  return (
+    <div className="mt-4">
+      {status.reconnectRequired && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
+          ⚠️ Your Facebook access expired or was revoked
+          {status.message ? ` — ${status.message}` : ""}. Click{" "}
+          <strong>Reconnect</strong> below to sign in again.
+        </div>
+      )}
+
+      {status.connected && status.user ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+            {(platformId === "instagram" ? ig?.pictureUrl : page?.pictureUrl) || status.user.pictureUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- avatar from Meta
+              <img
+                src={(platformId === "instagram" ? ig?.pictureUrl : page?.pictureUrl) || status.user.pictureUrl || ""}
+                alt=""
+                width={56}
+                height={56}
+                referrerPolicy="no-referrer"
+                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-xl font-bold text-red-600 dark:text-red-400">
+                {(platformId === "instagram" ? ig?.username : page?.name)?.charAt(0).toUpperCase() ?? "F"}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-zinc-900 dark:text-white">
+                {platformId === "instagram"
+                  ? ig?.username ? `@${ig.username}` : "No Instagram linked yet"
+                  : page?.name ?? "No Facebook Page found"}
+              </p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                Signed in as {status.user.name}
+                {platformId === "facebook" && ig?.username ? ` · Instagram @${ig.username}` : ""}
+                {platformId === "instagram" && page ? ` · via Page ${page.name}` : ""}
+              </p>
+              {!thisConnected && (
+                <p className="mt-1 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+                  {platformId === "instagram"
+                    ? "No Instagram professional account is linked to your Page yet. Link it in Meta Business Suite, then reconnect."
+                    : "No Facebook Page was shared. Reconnect and tick your Page on Meta's approval screen."}
+                </p>
+              )}
+            </div>
+          </div>
+          <ConnectedActions
+            startHref="/api/auth/meta/start"
+            reconnectLabel="Reconnect Facebook + Instagram"
+            disconnecting={disconnecting}
+            onDisconnect={onDisconnect}
+          />
+          <p className="mt-3 text-xs text-zinc-500">
+            Disconnecting removes both Facebook and Instagram — they share
+            one Meta login. 📊 Beam will learn your best posting times once
+            publishing is approved.
+          </p>
+        </>
+      ) : (
+        <>
+          {status.message && !status.reconnectRequired && (
+            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
+          )}
+          <a href="/api/auth/meta/start" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
+            {status.reconnectRequired ? "Reconnect Facebook + Instagram" : "Connect Facebook + Instagram"}
+          </a>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            {platformId === "instagram"
+              ? "Instagram connects through Meta: you'll sign in with Facebook and approve your Page + linked Instagram professional account. "
+              : "One Meta login also links your Instagram professional account. "}
+            Postbeam never sees your password. Until Meta App Review
+            approves Postbeam, only app admins/testers can connect.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* TikTok card body                                                   */
+/* ------------------------------------------------------------------ */
+
+function TikTokCardBody({
+  status, checking, disconnecting, onDisconnect,
+}: {
+  status: TikTokStatus | null;
+  checking: boolean;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+}) {
+  if (checking || !status) {
+    return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your TikTok connection…</p>;
+  }
+  if (!status.configured) {
+    return (
+      <SetupNeeded
+        name="TikTok"
+        envLines={"TIKTOK_CLIENT_KEY=your-tiktok-client-key\nTIKTOK_CLIENT_SECRET=your-tiktok-client-secret"}
+        missing={status.missing}
+        redirectUri={status.redirectUri}
+        consoleName="the TikTok developer console (Login Kit redirect URI)"
+        message={status.message}
+      />
+    );
+  }
+  return (
+    <div className="mt-4">
+      {status.reconnectRequired && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
+          ⚠️ Your TikTok access expired or was revoked
+          {status.message ? ` — ${status.message}` : ""}. Click{" "}
+          <strong>Reconnect TikTok</strong> below to sign in again.
+        </div>
+      )}
+      {status.connected && status.user ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+            {status.user.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- avatar from TikTok
+              <img
+                src={status.user.avatarUrl}
+                alt=""
+                width={56}
+                height={56}
+                referrerPolicy="no-referrer"
+                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-xl font-bold text-red-600 dark:text-red-400">
+                {status.user.displayName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-zinc-900 dark:text-white">{status.user.displayName}</p>
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                {formatCount(status.user.followerCount)} followers · {formatCount(status.user.videoCount)} videos
+              </p>
+            </div>
+          </div>
+          <ConnectedActions
+            startHref="/api/auth/tiktok/start"
+            reconnectLabel="Reconnect TikTok"
+            disconnecting={disconnecting}
+            onDisconnect={onDisconnect}
+          />
+          <p className="mt-3 text-xs text-zinc-500">
+            ⚠️ Until TikTok audits Postbeam, API posts may stay private.
+            📊 Beam will learn your best posting times once publishing is
+            approved.
+          </p>
+        </>
+      ) : (
+        <>
+          {status.message && !status.reconnectRequired && (
+            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
+          )}
+          <a href="/api/auth/tiktok/start" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
+            {status.reconnectRequired ? "Reconnect TikTok" : "Connect TikTok"}
+          </a>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            You&apos;ll sign in on TikTok&apos;s own page and approve access
+            — Postbeam never sees your password. Until TikTok audits
+            Postbeam, only app admins/testers can connect and API posts may
+            stay private.
           </p>
         </>
       )}

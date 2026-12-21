@@ -1,0 +1,225 @@
+/**
+ * tiktok.ts — SERVER-ONLY TikTok Login Kit OAuth.
+ *
+ * Never import from a client component. Tokens live only in an
+ * encrypted httpOnly cookie; the browser gets display data
+ * (display name, avatar, follower counts) — never tokens.
+ *
+ * Honest limit: until TikTok audits Postbeam's Content Posting
+ * API access, only app admins/testers can connect and posts
+ * made through the API may be forced private.
+ */
+
+import type { NextRequest, NextResponse } from "next/server";
+import {
+  cleanEnv, clearCookie, cookieOptions, PlatformApiError,
+  sealPayload, siteUrlFor, unsealPayload,
+} from "./oauthShared";
+
+export { clearCookie, cookieOptions, PlatformApiError };
+export const TIKTOK_STATE_COOKIE = "postbeam_tiktok_oauth_state";
+export const TIKTOK_CONNECTION_COOKIE = "postbeam_tiktok_connection";
+const SEAL_LABEL = "postbeam-tiktok-cookie-v1";
+const AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
+const TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
+const REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/";
+const USER_INFO_URL = "https://open.tiktokapis.com/v2/user/info/";
+
+export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"];
+
+export interface TikTokConfig {
+  clientKey: string; clientSecret: string; siteUrl: string;
+  redirectUri: string; configured: boolean; missing: string[];
+}
+
+export interface TikTokUser {
+  openId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  followerCount: number | null;
+  videoCount: number | null;
+}
+
+export interface TikTokConnection {
+  user: TikTokUser;
+  connectedAt: string;
+  accessToken: string;
+  refreshToken: string | null;
+  accessTokenExpiresAt: number;
+  scope: string;
+}
+
+export interface PublicTikTokConnection {
+  connected: true;
+  connectedAt: string;
+  user: TikTokUser;
+}
+
+export function getTikTokConfig(request: NextRequest): TikTokConfig {
+  const clientKey = cleanEnv(process.env.TIKTOK_CLIENT_KEY);
+  const clientSecret = cleanEnv(process.env.TIKTOK_CLIENT_SECRET);
+  const siteUrl = siteUrlFor(request);
+  const missing: string[] = [];
+  if (!clientKey) missing.push("TIKTOK_CLIENT_KEY");
+  if (!clientSecret) missing.push("TIKTOK_CLIENT_SECRET");
+  return {
+    clientKey, clientSecret, siteUrl,
+    redirectUri: `${siteUrl}/api/auth/tiktok/callback`,
+    configured: missing.length === 0, missing,
+  };
+}
+
+export function buildTikTokAuthorizationUrl(config: TikTokConfig, state: string): string {
+  const params = new URLSearchParams({
+    client_key: config.clientKey,
+    response_type: "code",
+    scope: TIKTOK_SCOPES.join(","),
+    redirect_uri: config.redirectUri,
+    state,
+  });
+  return `${AUTHORIZE_URL}?${params.toString()}`;
+}
+
+interface TikTokTokenResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  scope?: string;
+  open_id?: string;
+  error?: string;
+  error_description?: string;
+}
+
+async function postTokenForm(body: URLSearchParams): Promise<TikTokTokenResponse> {
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body, cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as TikTokTokenResponse;
+  if (!res.ok || !data.access_token) {
+    throw new PlatformApiError(
+      "TikTok could not complete the connection. Check the client key, secret and redirect URI, then try again.",
+      res.status === 400 || res.status === 401 ? 401 : 502,
+      data.error || "tiktok_token_error",
+    );
+  }
+  return data;
+}
+
+export async function exchangeTikTokCode(
+  config: TikTokConfig, code: string,
+): Promise<TikTokTokenResponse> {
+  return postTokenForm(new URLSearchParams({
+    client_key: config.clientKey,
+    client_secret: config.clientSecret,
+    code,
+    grant_type: "authorization_code",
+    redirect_uri: config.redirectUri,
+  }));
+}
+
+export async function refreshTikTokConnection(
+  config: TikTokConfig, connection: TikTokConnection,
+): Promise<TikTokConnection> {
+  if (!connection.refreshToken) {
+    throw new PlatformApiError(
+      "Your TikTok connection has expired. Please reconnect it.",
+      401, "tiktok_reconnect_required",
+    );
+  }
+  const token = await postTokenForm(new URLSearchParams({
+    client_key: config.clientKey,
+    client_secret: config.clientSecret,
+    grant_type: "refresh_token",
+    refresh_token: connection.refreshToken,
+  }));
+  return {
+    ...connection,
+    accessToken: token.access_token as string,
+    refreshToken: token.refresh_token || connection.refreshToken,
+    accessTokenExpiresAt: Date.now() + (token.expires_in ?? 86400) * 1000,
+    scope: token.scope || connection.scope,
+  };
+}
+
+export async function ensureFreshTikTokConnection(
+  config: TikTokConfig, connection: TikTokConnection, force = false,
+): Promise<{ connection: TikTokConnection; changed: boolean }> {
+  if (!force && connection.accessTokenExpiresAt > Date.now() + 60_000) {
+    return { connection, changed: false };
+  }
+  return { connection: await refreshTikTokConnection(config, connection), changed: true };
+}
+
+export async function fetchTikTokUser(accessToken: string): Promise<TikTokUser> {
+  const fields = "open_id,display_name,avatar_url,follower_count,video_count";
+  const res = await fetch(`${USER_INFO_URL}?fields=${fields}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    data?: { user?: {
+      open_id?: string; display_name?: string; avatar_url?: string;
+      follower_count?: number; video_count?: number;
+    } };
+    error?: { code?: string; message?: string };
+  };
+  const user = data.data?.user;
+  if (!res.ok || !user?.open_id) {
+    throw new PlatformApiError(
+      res.status === 401
+        ? "Your TikTok connection has expired. Please reconnect it."
+        : "Postbeam connected to TikTok but could not read your profile.",
+      res.status === 401 ? 401 : 502,
+      "tiktok_user_error",
+    );
+  }
+  return {
+    openId: user.open_id,
+    displayName: user.display_name?.trim() || "TikTok account",
+    avatarUrl: user.avatar_url ?? null,
+    followerCount: typeof user.follower_count === "number" ? user.follower_count : null,
+    videoCount: typeof user.video_count === "number" ? user.video_count : null,
+  };
+}
+
+export async function readTikTokConnection(
+  request: NextRequest, config: TikTokConfig,
+): Promise<TikTokConnection | null> {
+  const sealed = request.cookies.get(TIKTOK_CONNECTION_COOKIE)?.value;
+  if (!sealed) return null;
+  const parsed = await unsealPayload<TikTokConnection>(SEAL_LABEL, config.clientSecret, sealed);
+  if (!parsed?.user?.openId || !parsed.accessToken) return null;
+  return parsed;
+}
+
+export async function writeTikTokConnection(
+  response: NextResponse, request: NextRequest,
+  connection: TikTokConnection, config: TikTokConfig,
+) {
+  response.cookies.set(
+    TIKTOK_CONNECTION_COOKIE,
+    await sealPayload(SEAL_LABEL, config.clientSecret, connection),
+    cookieOptions(request, 60 * 60 * 24 * 30),
+  );
+}
+
+export function publicTikTokConnection(c: TikTokConnection): PublicTikTokConnection {
+  return { connected: true, connectedAt: c.connectedAt, user: c.user };
+}
+
+export async function revokeTikTokConnection(
+  config: TikTokConfig, c: TikTokConnection,
+): Promise<void> {
+  await fetch(REVOKE_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_key: config.clientKey,
+      client_secret: config.clientSecret,
+      access_token: c.accessToken,
+    }),
+    cache: "no-store",
+  }).catch(() => undefined);
+}

@@ -340,13 +340,13 @@ lets a tool publish for you. Planned order (easiest first):
    scheduler for automatic queued publishing, and moving tokens
    from the encrypted preview cookie into the member database.
 2. **Facebook + Instagram** — one [Meta developer app](https://developers.facebook.com)
-   covers both (Graph API). Needs app review for publishing
-   permissions, a Facebook Page you manage, and a professional
-   Instagram account. **Note:** some Instagram accounts cannot schedule
-   content through the API — only post immediately.
+   covers both (Graph API). OAuth connection is built (Accounts page);
+   remaining: Meta App Review for publishing permissions so public
+   members can connect/post, plus cloud storage + scheduler.
 3. **TikTok** — [Content Posting API](https://developers.tiktok.com).
-   Needs a TikTok developer app and an audit/approval before posts can
-   go public automatically.
+   Login Kit OAuth connection is built (Accounts page); remaining:
+   TikTok audit before public members can connect and posts can go
+   public automatically, plus cloud storage + scheduler.
 4. **LinkedIn (coming soon)** — [LinkedIn developer app](https://www.linkedin.com/developers)
    + approval for posting permissions (`w_member_social` for your
    profile, `w_organization_social` for a Company Page you manage).
@@ -496,6 +496,70 @@ per platform, caption templates, and a public PristinesFilm page.
    and approve access.
 5. Use the test-upload form with **Private** first. Google may
    keep API uploads private until Postbeam passes its audit.
+
+## Connecting Facebook + Instagram (Meta)
+
+One Facebook Login links both: your Facebook Page and the
+Instagram professional account linked to that Page. Do these
+steps one at a time.
+
+> 🔒 Secret warning first: the Meta **App Secret** must never be
+> screenshot or pasted into chat/GitHub. It goes only in
+> `.env.local` locally, or your host's environment variables live.
+
+1. Go to **developers.facebook.com** → **My Apps** → **Create App**.
+   Choose the app type that includes **Facebook Login** (Consumer /
+   "Authenticate and request data from users" style), name it
+   **Postbeam**, and create it with your Postbeam email.
+2. In the app dashboard, add the **Facebook Login** product.
+3. Facebook Login → **Settings** → **Valid OAuth Redirect URIs** —
+   add BOTH lines exactly, then Save:
+   - `http://localhost:3000/api/auth/meta/callback`
+   - `https://www.postbeamhq.com/api/auth/meta/callback`
+4. Also add **Instagram** product / Graph API permissions your app
+   offers for: `pages_show_list`, `pages_manage_posts`,
+   `pages_read_engagement`, `instagram_basic`,
+   `instagram_content_publish`, `business_management`.
+5. Make sure your Instagram is a **professional (Creator/Business)
+   account linked to your Facebook Page** (Meta Business Suite →
+   Settings → Instagram accounts).
+6. App Settings → **Basic**: copy the **App ID** and **App Secret**
+   privately into `.env.local` (and live host env vars):
+   `META_APP_ID=...` and `META_APP_SECRET=...`.
+7. Restart `npm run dev`, open **Accounts**, click
+   **Connect Facebook + Instagram**, sign in on Meta's page, and
+   tick your Page + Instagram account on the approval screen.
+8. **App Review (for public members):** until Meta approves the
+   publishing permissions, only people with a role on the app
+   (admins/developers/testers — add testers under App Roles) can
+   connect. Submit for review with a screencast of the connect +
+   posting flow before opening to members.
+
+## Connecting TikTok
+
+> 🔒 Secret warning first: the TikTok **Client Secret** must never
+> be screenshot or pasted into chat/GitHub. It goes only in
+> `.env.local` locally, or your host's environment variables live.
+
+1. Go to **developers.tiktok.com** → log in → **Manage apps** →
+   **Connect an app** (create app), name it **Postbeam**.
+2. Add the **Login Kit** product and the **Content Posting API**
+   product to the app.
+3. Login Kit settings → **Redirect URI** — add BOTH lines exactly:
+   - `http://localhost:3000/api/auth/tiktok/callback`
+   - `https://www.postbeamhq.com/api/auth/tiktok/callback`
+4. Request scopes: `user.info.basic`, `video.publish`,
+   `video.upload`.
+5. Copy the **Client Key** and **Client Secret** privately into
+   `.env.local` (and live host env vars):
+   `TIKTOK_CLIENT_KEY=...` and `TIKTOK_CLIENT_SECRET=...`.
+6. Restart `npm run dev`, open **Accounts**, click
+   **Connect TikTok**, and approve on TikTok's own page.
+7. **Audit (for public members):** until TikTok audits Postbeam's
+   Content Posting API access, only app admins/testers can connect
+   and API posts may be forced **private**. Submit the app for
+   review/audit before opening to members.
+
 
 ## Deploying to Cloudflare
 

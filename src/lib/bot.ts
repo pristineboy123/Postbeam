@@ -97,21 +97,21 @@ const RULES: BotRule[] = [
   {
     keywords: ["tiktok"],
     reply:
-      "TikTok needs a TikTok developer app plus a Content Posting API audit before posts can go public automatically — that approval is part of Phase 2, after YouTube and Meta. Until then TikTok shows \"Not connected\". TikTok posting is included in the Basic ($1 first month, then $8/month, or $57.60/year), Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
+      "TikTok connects on the Accounts page through TikTok Login Kit. Until TikTok audits Postbeam, only app admins/testers can connect and API posts may stay private. TikTok posting is included in the Basic ($1 first month, then $8/month, or $57.60/year), Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   // --- Connect Instagram ---------------------------------------
   {
     keywords: ["instagram", "reels", "reel"],
     reply:
-      "Instagram connects through one Meta developer app (the same app as Facebook) and needs app review for publishing permissions, plus a professional Instagram account. One honest limit: some Instagram accounts cannot schedule through the API, only post immediately — Postbeam would hold your video and post it at the scheduled time. Instagram is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%. Connection is Phase 2, after YouTube.",
+      "Instagram connects through Meta on the Accounts page — one Facebook login links your Page and Instagram professional account. Until Meta App Review approves publishing, only app admins/testers can connect. Instagram is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   // --- Connect Facebook ----------------------------------------
   {
     keywords: ["facebook", "meta"],
     reply:
-      "Facebook connects through one Meta developer app (the same app as Instagram) and needs app review for publishing permissions, plus a Facebook Page you manage. That's Phase 2, after YouTube. Facebook is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%. Until approval lands, it shows \"Not connected\".",
+      "Facebook connects through Meta on the Accounts page — one login links your Page and Instagram. Until Meta App Review approves publishing, only app admins/testers can connect. Facebook is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   // --- Connect X (formerly Twitter) -----------------------------
@@ -139,7 +139,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["not posting", "didn't post", "didnt post", "did not post", "not post", "didn't go out", "not go out", "failed", "stuck", "not working", "error"],
     reply:
-      "Sorry about that. Quick checks: 1) Is the platform connected on the Accounts page? YouTube connects with Google OAuth; TikTok, Instagram and Facebook are still Phase 2, so scheduled posts for them save in Postbeam as a preview. 2) Is the platform included in your plan? (Free = YouTube only.) 3) Check the Calendar/Posts page for the post's status and time. For a YouTube test upload, also check whether Google kept it private until Postbeam is audited. If it's still wrong, open a support ticket with the post title and what happened.",
+      "Sorry about that. Quick checks: 1) Is the platform connected on the Accounts page? YouTube, Facebook + Instagram and TikTok connect on Accounts; automatic publishing still waits on platform approvals, so scheduled posts save in Postbeam until then. 2) Is the platform included in your plan? (Free = YouTube only.) 3) Check the Calendar/Posts page for the post's status and time. For a YouTube test upload, also check whether Google kept it private until Postbeam is audited. If it's still wrong, open a support ticket with the post title and what happened.",
     action: { label: "Open Support", href: "/support" },
   },
   // --- Scheduling / posting ------------------------------------
