@@ -252,7 +252,9 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
   const options = creator.privacy_level_options ?? ["SELF_ONLY"];
   const privacy = options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
   const chunkBytes = Math.min(TIKTOK_CHUNK_BYTES, fileSize);
-  const totalChunks = Math.ceil(fileSize / chunkBytes);
+  // TikTok rule: remainder merges into the final chunk, so
+  // total = floor(size/chunk) (not ceil) when size > chunk.
+  const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
     post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 1000 },
     source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },

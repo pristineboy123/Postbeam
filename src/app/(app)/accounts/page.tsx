@@ -477,7 +477,8 @@ export default function AccountsPage() {
       let offset = 0;
       let failures = 0;
       while (offset < file.size) {
-        const chunk = file.slice(offset, offset + chunkBytes);
+        const remaining = file.size - offset;
+        const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
         try {
           const result = await sendChunk(offset, chunk);
           failures = 0;
@@ -1476,7 +1477,8 @@ function TikTokTestPost() {
       const chunkBytes = init.chunkBytes || 10 * 1024 * 1024;
       let offset = 0;
       while (offset < file.size) {
-        const chunk = file.slice(offset, offset + chunkBytes);
+        const remaining = file.size - offset;
+        const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
         const res = await fetch(`/api/tiktok/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
         const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
         if (!res.ok) throw new Error(data.error ?? "Chunk upload failed.");
