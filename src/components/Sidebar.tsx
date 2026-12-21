@@ -32,7 +32,7 @@ import {
   SupportIcon,
   type IconProps,
 } from "@/components/icons";
-import { useEffect, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 
 // Professional stroke icons (components/icons.tsx) — one per item,
 // all 20px, inheriting the link colour so the active item's icon
@@ -63,13 +63,29 @@ export default function Sidebar() {
   useEffect(() => {
     clearLegacyOwnerUnlock();
   }, []);
+  // Phone: sidebar is a slide-in drawer from the left.
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
 
   return (
-    // Full labelled sidebar from the md breakpoint up (768px), fixed
-    // 16rem wide and flex-none so main content can never squeeze it
-    // and clip the nav labels. Below md it becomes a top bar with a
-    // horizontally scrolling nav (labels stay whole, never truncated).
-    <aside className="flex w-full flex-col border-b border-zinc-900/10 dark:border-white/10 bg-white dark:bg-zinc-950 md:sticky md:top-0 md:h-screen md:w-64 md:min-w-64 md:flex-none md:overflow-y-auto md:border-b-0 md:border-r">
+    <>
+    {/* Phone top bar: logo + hamburger only. The menu itself
+        slides in from the side (drawer below). */}
+    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-zinc-900/10 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95 md:hidden">
+      <div className="flex items-center gap-2.5">
+        <Image src="/postbeam-logo.jpg" alt="Postbeam logo" width={34} height={34} className="h-[34px] w-[34px] rounded-lg object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
+        <p className="font-semibold leading-tight text-zinc-900 dark:text-white">Postbeam</p>
+      </div>
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-xl border border-zinc-900/10 px-3 py-2 text-lg leading-none text-zinc-800 dark:border-white/15 dark:text-white">☰</button>
+    </div>
+    {open && (
+      <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/50 md:hidden" />
+    )}
+    <aside className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-zinc-900/10 bg-white shadow-2xl transition-transform duration-300 dark:border-white/10 dark:bg-zinc-950 ${open ? "translate-x-0" : "-translate-x-full"} md:sticky md:top-0 md:z-auto md:h-screen md:w-64 md:min-w-64 md:flex-none md:translate-x-0 md:shadow-none`}>
       <div className="flex items-center gap-3 px-5 py-5">
         <Image
           src="/postbeam-logo.jpg"
@@ -78,13 +94,14 @@ export default function Sidebar() {
           height={40}
           className="h-10 w-10 rounded-xl object-cover ring-1 ring-zinc-900/10 dark:ring-white/10"
         />
-        <div>
+        <div className="flex-1">
           <p className="font-semibold leading-tight text-zinc-900 dark:text-white">Postbeam</p>
           <p className="text-xs text-zinc-500">Plan once. Post everywhere.</p>
         </div>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="rounded-xl border border-zinc-900/10 px-3 py-2 text-base leading-none text-zinc-800 dark:border-white/15 dark:text-white md:hidden">✕</button>
       </div>
 
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-4 md:flex-col md:overflow-visible md:pb-0">
+      <nav className="flex flex-col gap-1 px-3 pb-2">
         {LINKS.map((link) => {
           const active =
             link.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(link.href);
@@ -205,5 +222,6 @@ export default function Sidebar() {
         </p>
       </div>
     </aside>
+    </>
   );
 }
