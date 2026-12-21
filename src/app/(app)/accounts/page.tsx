@@ -1409,7 +1409,7 @@ function TikTokCardBody({
             {status.user.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- avatar from TikTok
               <img
-                src={status.user.avatarUrl}
+                src="/api/tiktok/avatar"
                 alt=""
                 width={56}
                 height={56}
