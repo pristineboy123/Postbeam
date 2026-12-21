@@ -23,3 +23,12 @@ if (existsSync(oldAdmin) && existsSync(newAdmin)) {
     "[postbeam] Removed leftover old Admin folder (src/app/(app)/admin). Admin now lives in its standalone console at src/app/admin.",
   );
 }
+
+// The old preview-unlock hook was deleted when Admin became
+// owner-email-only; a leftover copy breaks the type check
+// (it imports exports owner.ts no longer has).
+const staleUseOwner = join(root, "src", "lib", "useOwner.ts");
+if (existsSync(staleUseOwner)) {
+  rmSync(staleUseOwner, { force: true });
+  console.log("[postbeam] Removed leftover src/lib/useOwner.ts.");
+}
