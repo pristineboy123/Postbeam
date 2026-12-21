@@ -153,7 +153,8 @@ export async function ensureFreshTikTokConnection(
 }
 
 export async function fetchTikTokUser(accessToken: string): Promise<TikTokUser> {
-  const fields = "open_id,display_name,avatar_url,follower_count,video_count";
+  // follower/video counts need user.info.stats; basic scope only.
+  const fields = "open_id,display_name,avatar_url";
   const res = await fetch(`${USER_INFO_URL}?fields=${fields}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
