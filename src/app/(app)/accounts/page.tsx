@@ -1424,6 +1424,7 @@ function TikTokCardBody({
             disconnecting={disconnecting}
             onDisconnect={onDisconnect}
           />
+          <TikTokTestPost />
           <p className="mt-3 text-xs text-zinc-500">
             ⚠️ Until TikTok audits Postbeam, API posts may stay private.
             📊 Beam will learn your best posting times once publishing is
@@ -1446,6 +1447,55 @@ function TikTokCardBody({
           </p>
         </>
       )}
+    </div>
+  );
+}
+
+function TikTokTestPost() {
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  async function post() {
+    if (!file || !title.trim()) { setErr("Pick a video and give it a title first."); return; }
+    setBusy(true); setErr(null); setMsg("Starting TikTok post…");
+    try {
+      const initRes = await fetch("/api/tiktok/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), fileSize: file.size }) });
+      const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
+      if (!initRes.ok || !init.started) throw new Error(init.error ?? "Could not start the TikTok post.");
+      const chunkBytes = init.chunkBytes || 10 * 1024 * 1024;
+      let offset = 0;
+      while (offset < file.size) {
+        const chunk = file.slice(offset, offset + chunkBytes);
+        const res = await fetch(`/api/tiktok/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
+        const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
+        if (!res.ok) throw new Error(data.error ?? "Chunk upload failed.");
+        offset = data.receivedBytes ?? offset + chunk.size;
+        setMsg(`Uploading to TikTok… ${Math.round((offset / file.size) * 100)}%`);
+      }
+      setMsg("Uploaded — TikTok is processing…");
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const res = await fetch("/api/tiktok/publish/status", { method: "POST" });
+        const data = (await res.json().catch(() => ({}))) as { status?: string; failReason?: string | null; error?: string };
+        if (data.status === "PUBLISH_COMPLETE") { setMsg("✅ Posted to TikTok (private until audit approves public posting). Check your TikTok profile."); return; }
+        if (data.status === "FAILED") throw new Error(`TikTok processing failed${data.failReason ? `: ${data.failReason}` : ""}.`);
+        setMsg(`TikTok processing… (${data.status ?? "working"})`);
+      }
+      setMsg("Still processing on TikTok — check your profile in a few minutes.");
+    } catch (e) { setErr(e instanceof Error ? e.message : "TikTok post failed."); setMsg(null); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="mt-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
+      <p className="text-sm font-semibold text-zinc-900 dark:text-white">Post a video to TikTok</p>
+      <p className="mt-1 text-xs text-zinc-500">Direct Post via Content Posting API. Privacy: only you, until TikTok audit approves.</p>
+      <input type="file" accept="video/*" className="mt-3 block w-full text-sm" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ")); }} />
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Video title / caption" className="mt-3 w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700" />
+      <button type="button" disabled={busy} onClick={post} className="mt-3 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-50">{busy ? "Posting…" : "Post to TikTok"}</button>
+      {msg && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">{msg}</p>}
+      {err && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{err}</p>}
     </div>
   );
 }

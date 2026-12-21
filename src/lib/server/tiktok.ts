@@ -224,3 +224,53 @@ export async function revokeTikTokConnection(
     cache: "no-store",
   }).catch(() => undefined);
 }
+
+/* ---- Content Posting API (Direct Post, FILE_UPLOAD) ---- */
+export const TIKTOK_UPLOAD_COOKIE = "postbeam_tiktok_upload";
+const CREATOR_INFO_URL = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/";
+const PUBLISH_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/";
+const PUBLISH_STATUS_URL = "https://open.tiktokapis.com/v2/post/publish/status/fetch/";
+export const TIKTOK_CHUNK_BYTES = 10 * 1024 * 1024;
+
+export interface TikTokUploadSession { uploadUrl: string; publishId: string; fileSize: number; chunkBytes: number; totalChunks: number; }
+
+async function tiktokPost(url: string, accessToken: string, body?: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json; charset=UTF-8" },
+    body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown>; error?: { code?: string; message?: string } };
+  if (!res.ok || (data.error?.code && data.error.code !== "ok")) {
+    throw new PlatformApiError(data.error?.message || "TikTok rejected the post. Please try again.", res.status === 401 ? 401 : 502, data.error?.code || "tiktok_publish_error");
+  }
+  return data.data ?? {};
+}
+
+export async function initTikTokDirectPost(accessToken: string, title: string, fileSize: number): Promise<TikTokUploadSession> {
+  const creator = await tiktokPost(CREATOR_INFO_URL, accessToken) as { privacy_level_options?: string[] };
+  const options = creator.privacy_level_options ?? ["SELF_ONLY"];
+  const privacy = options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
+  const chunkBytes = Math.min(TIKTOK_CHUNK_BYTES, fileSize);
+  const totalChunks = Math.ceil(fileSize / chunkBytes);
+  const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
+    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 1000 },
+    source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },
+  }) as { publish_id?: string; upload_url?: string };
+  if (!data.publish_id || !data.upload_url) throw new PlatformApiError("TikTok did not start the upload. Please try again.", 502, "tiktok_init_error");
+  return { uploadUrl: data.upload_url, publishId: data.publish_id, fileSize, chunkBytes, totalChunks };
+}
+
+export async function fetchTikTokPublishStatus(accessToken: string, publishId: string) {
+  return tiktokPost(PUBLISH_STATUS_URL, accessToken, { publish_id: publishId }) as Promise<{ status?: string; fail_reason?: string; publicaly_available_post_id?: string[] }>;
+}
+
+export async function writeTikTokUploadSession(response: NextResponse, request: NextRequest, session: TikTokUploadSession, config: TikTokConfig) {
+  response.cookies.set(TIKTOK_UPLOAD_COOKIE, await sealPayload(SEAL_LABEL, config.clientSecret, session), cookieOptions(request, 60 * 60 * 6));
+}
+export async function readTikTokUploadSession(request: NextRequest, config: TikTokConfig): Promise<TikTokUploadSession | null> {
+  const sealed = request.cookies.get(TIKTOK_UPLOAD_COOKIE)?.value;
+  if (!sealed) return null;
+  const parsed = await unsealPayload<TikTokUploadSession>(SEAL_LABEL, config.clientSecret, sealed);
+  return parsed?.uploadUrl && parsed.publishId ? parsed : null;
+}
