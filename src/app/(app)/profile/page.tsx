@@ -370,24 +370,6 @@ function ProfileForm({
 
           <TeamSection />
 
-          {/* Danger zone */}
-          <section className="rounded-2xl border border-red-400/25 bg-red-400/[0.04] p-5 sm:p-6">
-            <h2 className="font-semibold text-red-700 dark:text-red-300">Danger zone</h2>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => router.push("/")}
-                className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
-              >
-                Sign out (preview)
-              </button>
-              <DeleteAccountButton />
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              Sign-in is not connected yet, so signing out simply returns to
-              the landing page. Account deletion activates with real accounts.
-            </p>
-          </section>
         </div>
 
         {/* Side summary: plan + account */}
@@ -450,6 +432,25 @@ function ProfileForm({
           </section>
         </aside>
       </div>
+
+          {/* Danger zone */}
+          <section className="mt-6 rounded-2xl border border-red-400/25 bg-red-400/[0.04] p-5 sm:p-6">
+            <h2 className="font-semibold text-red-700 dark:text-red-300">Danger zone</h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => router.push("/")}
+                className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
+              >
+                Sign out (preview)
+              </button>
+              <DeleteAccountButton />
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+              Sign-in is not connected yet, so signing out simply returns to
+              the landing page. Account deletion activates with real accounts.
+            </p>
+          </section>
     </div>
   );
 }
