@@ -32,13 +32,28 @@ const geistMono = Geist_Mono({
  * Once Postbeam is deployed, this metadata is what Google
  * will use for the title, description and logo.
  */
+/** Tolerate a site URL pasted without https:// or with quotes. */
+function siteUrl(): URL {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL ?? "")
+    .trim()
+    .replace(/^["']|["']$/g, "");
+  const withProtocol = raw
+    ? /^https?:\/\//.test(raw)
+      ? raw
+      : `https://${raw}`
+    : "http://localhost:3000";
+  try {
+    return new URL(withProtocol);
+  } catch {
+    return new URL("http://localhost:3000");
+  }
+}
+
 export const metadata: Metadata = {
   // Absolute base for share/OG links. Set NEXT_PUBLIC_SITE_URL
   // to the live domain on Cloudflare (see .env.example);
   // falls back to localhost while developing.
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  ),
+  metadataBase: siteUrl(),
   title: {
     default: "Postbeam — Beam your videos to every platform",
     template: "%s · Postbeam",
