@@ -257,7 +257,7 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
   // total = floor(size/chunk) (not ceil) when size > chunk.
   const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
-    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 1000 },
+    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },
     source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },
   }) as { publish_id?: string; upload_url?: string };
   if (!data.publish_id || !data.upload_url) throw new PlatformApiError("TikTok did not start the upload. Please try again.", 502, "tiktok_init_error");
