@@ -33,6 +33,7 @@ import { PLATFORMS, type PlatformId, type PostStatus } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
+import { publishToTikTok, publishToYouTube } from "@/lib/publish";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -130,6 +131,7 @@ export default function CreatePostPage() {
     setScheduleValue(defaultScheduleValue());
   }, []);
   const [error, setError] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState<string | null>(null);
 
   // The chosen video file and a temporary preview URL for it.
   // URL.createObjectURL makes a local link the <video> tag can play
@@ -298,8 +300,8 @@ export default function CreatePostPage() {
     toast(`Template “${template.name}” deleted`, "info");
   }
 
-  /** Validate the form, save the post, go back to the dashboard. */
-  function save(status: PostStatus) {
+  /** Validate, really publish on Post now, save, go to dashboard. */
+  async function save(status: PostStatus) {
     if (!title.trim()) {
       setError("Give your post a title first.");
       return;
@@ -311,6 +313,28 @@ export default function CreatePostPage() {
     if (status === "scheduled" && !scheduleValue) {
       setError("Pick a date and time to schedule for.");
       return;
+    }
+    setError(null);
+    if (status === "posted") {
+      if (!videoFile) { setError("Pick a video file first — Post now uploads it for real."); return; }
+      const results: string[] = []; const failures: string[] = [];
+      setPublishing("Posting…");
+      try {
+        if (platforms.includes("youtube")) {
+          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`YouTube ✓ ${url}`); }
+          catch (e) { failures.push(`YouTube: ${e instanceof Error ? e.message : "failed"}`); }
+        }
+        if (platforms.includes("tiktok")) {
+          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing); results.push("TikTok ✓ (private until audit)"); }
+          catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
+        }
+        for (const p of platforms) {
+          if (p === "facebook" || p === "instagram") failures.push(`${p === "facebook" ? "Facebook" : "Instagram"}: publishing opens after Meta App Review — not posted there yet.`);
+        }
+      } finally { setPublishing(null); }
+      if (results.length === 0) { setError(failures.join(" ") || "Nothing was posted."); return; }
+      if (failures.length) setError(failures.join(" "));
+      toast(results.join(" · "));
     }
 
     addPost({
@@ -336,7 +360,7 @@ export default function CreatePostPage() {
         ? "Draft saved"
         : status === "scheduled"
           ? "Post scheduled"
-          : "Post saved (preview — publishing activates when platforms connect)",
+          : "Posted for real — see results above",
     );
     router.push(status === "scheduled" ? "/calendar" : "/dashboard");
   }
@@ -962,14 +986,15 @@ export default function CreatePostPage() {
           <div className="mt-5 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => save(mode === "now" ? "posted" : "scheduled")}
-              className="rounded-xl bg-violet-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
+              onClick={() => void save(mode === "now" ? "posted" : "scheduled")}
+              disabled={publishing !== null}
+              className="rounded-xl bg-violet-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-violet-500 disabled:opacity-50"
             >
-              {mode === "now" ? "Post now" : "Schedule post"}
+              {publishing ?? (mode === "now" ? "Post now" : "Schedule post")}
             </button>
             <button
               type="button"
-              onClick={() => save("draft")}
+              onClick={() => void save("draft")}
               className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-6 py-3 text-sm font-medium text-zinc-800 dark:text-zinc-200 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
             >
               Save as draft
@@ -977,10 +1002,11 @@ export default function CreatePostPage() {
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-            Honest note: in this MVP, “Post now” and “Schedule” save the post
-            in this app only — nothing is sent to YouTube, TikTok, Instagram,
-            Facebook yet (X and LinkedIn are coming soon). Real publishing needs each platform&apos;s
-            developer approval (Phase 2, see the Accounts page).
+            “Post now” really uploads to connected YouTube + TikTok
+            (TikTok stays private until its audit approves; YouTube may
+            stay private until Google verification). Facebook/Instagram
+            publishing opens after Meta App Review. Scheduled posts are
+            saved here until cloud storage + scheduler land.
           </p>
         </section>
       </div>

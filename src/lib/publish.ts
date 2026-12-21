@@ -1,0 +1,55 @@
+/** Real publishing from Create post: YouTube + TikTok.
+ * Facebook/Instagram publishing lands after Meta App Review. */
+export type PublishProgress = (msg: string) => void;
+
+export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+  onProgress("YouTube: starting upload…");
+  const initRes = await fetch("/api/youtube/upload", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileSize: file.size, fileType: file.type || "video/*", title, description: caption, tags: "", privacyStatus: "private" }),
+  });
+  const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
+  if (!initRes.ok || !init.started) throw new Error(init.error ?? "YouTube upload could not start. Connect YouTube in Accounts first.");
+  const chunkBytes = init.chunkBytes || 8 * 1024 * 1024;
+  let offset = 0;
+  while (offset < file.size) {
+    const chunk = file.slice(offset, offset + chunkBytes);
+    const res = await fetch(`/api/youtube/upload/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: chunk });
+    const data = (await res.json().catch(() => ({}))) as { complete?: boolean; receivedBytes?: number; video?: { url: string }; error?: string };
+    if (!res.ok) throw new Error(data.error ?? "YouTube chunk upload failed.");
+    if (data.complete && data.video?.url) { onProgress("YouTube: posted ✓"); return data.video.url; }
+    offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
+    onProgress(`YouTube: uploading ${Math.round((offset / file.size) * 100)}%`);
+  }
+  throw new Error("YouTube upload finished without a video link.");
+}
+
+export async function publishToTikTok(file: File, title: string, onProgress: PublishProgress): Promise<void> {
+  onProgress("TikTok: starting post…");
+  const initRes = await fetch("/api/tiktok/publish", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, fileSize: file.size }),
+  });
+  const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
+  if (!initRes.ok || !init.started) throw new Error(init.error ?? "TikTok post could not start. Connect TikTok in Accounts first.");
+  const chunkBytes = init.chunkBytes || 10 * 1024 * 1024;
+  let offset = 0;
+  while (offset < file.size) {
+    const remaining = file.size - offset;
+    const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
+    const res = await fetch(`/api/tiktok/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
+    const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
+    if (!res.ok) throw new Error(data.error ?? "TikTok chunk upload failed.");
+    offset = data.receivedBytes ?? offset + chunk.size;
+    onProgress(`TikTok: uploading ${Math.round((offset / file.size) * 100)}%`);
+  }
+  onProgress("TikTok: processing…");
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const res = await fetch("/api/tiktok/publish/status", { method: "POST" });
+    const data = (await res.json().catch(() => ({}))) as { status?: string; failReason?: string | null };
+    if (data.status === "PUBLISH_COMPLETE") { onProgress("TikTok: posted ✓ (private until audit)"); return; }
+    if (data.status === "FAILED") throw new Error(`TikTok processing failed${data.failReason ? `: ${data.failReason}` : ""}.`);
+  }
+  onProgress("TikTok: still processing — check your profile soon.");
+}
