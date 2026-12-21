@@ -59,7 +59,13 @@ export interface PostbeamSession {
 }
 
 function cleanEnv(value: string | undefined): string {
-  return value?.trim() ?? "";
+  return value?.trim().replace(/^["']|["']$/g, "") ?? "";
+}
+
+function normalizeSiteUrl(value: string): string {
+  const clean = value.replace(/\/+$/, "");
+  if (!clean) return "";
+  return /^https?:\/\//.test(clean) ? clean : `https://${clean}`;
 }
 
 export function getGoogleAuthConfig(
@@ -71,9 +77,8 @@ export function getGoogleAuthConfig(
   const clientSecret =
     cleanEnv(process.env.GOOGLE_CLIENT_SECRET) ||
     cleanEnv(process.env.YOUTUBE_CLIENT_SECRET);
-  const configuredSiteUrl = cleanEnv(process.env.NEXT_PUBLIC_SITE_URL).replace(
-    /\/+$/,
-    "",
+  const configuredSiteUrl = normalizeSiteUrl(
+    cleanEnv(process.env.NEXT_PUBLIC_SITE_URL),
   );
   const siteUrl = configuredSiteUrl || request.nextUrl.origin;
   const missing: string[] = [];

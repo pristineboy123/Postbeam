@@ -122,15 +122,20 @@ export class YouTubeApiError extends Error {
 }
 
 function cleanEnv(value: string | undefined): string {
-  return value?.trim() ?? "";
+  return value?.trim().replace(/^["']|["']$/g, "") ?? "";
+}
+
+function normalizeSiteUrl(value: string): string {
+  const clean = value.replace(/\/+$/, "");
+  if (!clean) return "";
+  return /^https?:\/\//.test(clean) ? clean : `https://${clean}`;
 }
 
 export function getYouTubeConfig(request: NextRequest): YouTubeConfig {
   const clientId = cleanEnv(process.env.YOUTUBE_CLIENT_ID);
   const clientSecret = cleanEnv(process.env.YOUTUBE_CLIENT_SECRET);
-  const configuredSiteUrl = cleanEnv(process.env.NEXT_PUBLIC_SITE_URL).replace(
-    /\/+$/,
-    "",
+  const configuredSiteUrl = normalizeSiteUrl(
+    cleanEnv(process.env.NEXT_PUBLIC_SITE_URL),
   );
   const siteUrl = configuredSiteUrl || request.nextUrl.origin;
   const missing: string[] = [];

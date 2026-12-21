@@ -21,11 +21,18 @@ export class PlatformApiError extends Error {
 }
 
 export function cleanEnv(value: string | undefined): string {
-  return value?.trim() ?? "";
+  return value?.trim().replace(/^["']|["']$/g, "") ?? "";
+}
+
+/** Add https:// when the site URL was pasted as a bare domain. */
+export function normalizeSiteUrl(value: string): string {
+  const clean = value.replace(/\/+$/, "");
+  if (!clean) return "";
+  return /^https?:\/\//.test(clean) ? clean : `https://${clean}`;
 }
 
 export function siteUrlFor(request: NextRequest): string {
-  const configured = cleanEnv(process.env.NEXT_PUBLIC_SITE_URL).replace(/\/+$/, "");
+  const configured = normalizeSiteUrl(cleanEnv(process.env.NEXT_PUBLIC_SITE_URL));
   return configured || request.nextUrl.origin;
 }
 
