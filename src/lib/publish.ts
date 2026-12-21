@@ -6,7 +6,7 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   onProgress("YouTube: starting upload…");
   const initRes = await fetch("/api/youtube/upload", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileSize: file.size, fileType: file.type || "video/*", title, description: caption, tags: "", privacyStatus: "private" }),
+    body: JSON.stringify({ fileSize: file.size, fileType: file.type || "video/*", title, description: caption, tags: "", privacyStatus: "public" }),
   });
   const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
   if (!initRes.ok || !init.started) throw new Error(init.error ?? "YouTube upload could not start. Connect YouTube in Accounts first.");
