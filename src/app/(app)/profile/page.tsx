@@ -1,0 +1,1006 @@
+"use client";
+
+/**
+ * profile/page.tsx — personal settings, at "/profile".
+ *
+ * Reached by clicking your picture or name in the sidebar.
+ * Here a member can change their profile picture, name,
+ * username, email, bio and timezone. Changes save to
+ * localStorage (lib/profile.ts) and update the sidebar and
+ * dashboard immediately.
+ *
+ * Sign-in is Google or Apple only — Postbeam has no passwords.
+ * Account settings therefore cover sign-in methods, notification
+ * preferences and default posting preferences.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import Avatar from "@/components/Avatar";
+import { saveProfile, type Profile } from "@/lib/profile";
+import { useProfile } from "@/lib/useProfile";
+import { GOOGLE_SIGN_IN_URL, signOut, useSession } from "@/lib/useSession";
+import { formatMoney, loadPlanState, planIncludes, planInfo, planNeededFor, yearlyMonthlyEquivalent, yearlyPrice } from "@/lib/plan";
+import { loadTickets } from "@/lib/support";
+import { loadTemplates } from "@/lib/templates";
+import PlatformIcon from "@/components/PlatformIcon";
+import { PLATFORMS, type PlatformId } from "@/lib/types";
+import { loadPosts } from "@/lib/store";
+import { useBillingPeriod, usePlan } from "@/lib/usePlan";
+import { useToasts } from "@/components/Toasts";
+import { useUpgradePrompt } from "@/components/UpgradeModal";
+import {
+  addTeamMember,
+  loadTeam,
+  removeTeamMember,
+  TEAM_CHANGED_EVENT,
+  TEAM_ROLES,
+  type TeamMember,
+  type TeamRole,
+} from "@/lib/team";
+
+const TIMEZONES = [
+  "Africa/Lagos",
+  "Africa/Accra",
+  "Africa/Nairobi",
+  "Africa/Johannesburg",
+  "Europe/London",
+  "Europe/Paris",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Asia/Dubai",
+  "Asia/Karachi",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+  "UTC",
+];
+
+const inputClass =
+  "mt-1 w-full rounded-xl border border-zinc-900/10 dark:border-white/10 bg-white dark:bg-zinc-900 px-3 py-2.5 text-sm text-zinc-900 dark:text-white outline-none transition focus:border-red-500/60 focus:ring-2 focus:ring-red-600/20";
+const labelClass = "block text-sm font-medium text-zinc-700 dark:text-zinc-300";
+const cardClass =
+  "rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 sm:p-6";
+
+export default function ProfilePage() {
+  // The saved profile (from localStorage). The `key` makes the
+  // form below restart with fresh values whenever the saved
+  // profile loads or changes — a clean React pattern for forms.
+  const savedProfile = useProfile();
+  const session = useSession();
+  const { toast } = useToasts();
+
+  // First Google sign-in fills the empty email field for you.
+  useEffect(() => {
+    if (session?.signedIn && session.user && !savedProfile.email) {
+      saveProfile({ ...savedProfile, email: session.user.email });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.signedIn]);
+  // The "saved" message lives here, above the form, so it is
+  // still visible after the form restarts with the new values.
+  const [savedMessage, setSavedMessage] = useState("");
+  return (
+    <div>
+      <ProfileForm
+        savedMessage={savedMessage}
+        key={JSON.stringify(savedProfile)}
+        initialProfile={savedProfile}
+        onSaved={() => {
+          setSavedMessage(
+            "Profile saved ✓ Your sidebar and dashboard now show the update.",
+          );
+          toast("Profile saved");
+        }}
+        onEdit={() => setSavedMessage("")}
+      />
+    </div>
+  );
+}
+
+function ProfileForm({
+  initialProfile,
+  savedMessage,
+  onSaved,
+  onEdit,
+}: {
+  initialProfile: Profile;
+  savedMessage: string;
+  onSaved: () => void;
+  onEdit: () => void;
+}) {
+  const router = useRouter();
+  const plan = planInfo(usePlan());
+  const billingPeriod = useBillingPeriod();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Form state starts as a copy of the saved profile; edits only
+  // become permanent when Save is pressed.
+  const [form, setForm] = useState<Profile>(initialProfile);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  /** Update one field of the form. */
+  function update<K extends keyof Profile>(key: K, value: Profile[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    onEdit();
+  }
+
+  /**
+   * Change profile picture: read the chosen image, shrink it to
+   * at most 256×256 with a canvas (so localStorage doesn't fill
+   * up), and keep it in the form until Save is pressed.
+   */
+  function onPickPicture(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrorMessage("That file is not an image. Choose a JPG or PNG picture.");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      const max = 256;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      update("avatarDataUrl", canvas.toDataURL("image/jpeg", 0.85));
+      setErrorMessage("");
+    };
+    img.onerror = () => setErrorMessage("Could not read that picture. Try another one.");
+    img.src = url;
+  }
+
+  function onSave() {
+    if (!form.name.trim()) {
+      setErrorMessage("Your name cannot be empty.");
+      return;
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      setErrorMessage("That email address does not look complete.");
+      return;
+    }
+    try {
+      saveProfile({ ...form, name: form.name.trim(), username: form.username.trim() });
+      setErrorMessage("");
+      onSaved();
+    } catch {
+      setErrorMessage(
+        "Could not save — the picture may be too large for browser storage. Try a smaller picture.",
+      );
+    }
+  }
+
+  const dirty = JSON.stringify(form) !== JSON.stringify(initialProfile);
+
+  // Ctrl/Cmd+S saves from anywhere on the page.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        onSave();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form]);
+
+  return (
+    <div>
+      {/* Sticky top bar: ONE Save changes for the whole page,
+          top-right beside the current plan, always in reach. */}
+      <div className="sticky top-4 z-30 mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-900/10 bg-white/85 px-5 py-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/85">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Profile</h1>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            Your picture, name and personal details.
+            {dirty && (
+              <span className="ml-2 font-medium text-amber-600 dark:text-amber-400">
+                ● Unsaved changes
+              </span>
+            )}
+          </p>
+        </div>
+        <span className="rounded-full border border-zinc-900/10 bg-zinc-900/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:border-white/10 dark:bg-white/[0.06] dark:text-zinc-200">
+          Current plan: {plan.name}
+        </span>
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={!dirty}
+          title={dirty ? "Save all profile changes (Ctrl/Cmd+S)" : "No unsaved changes"}
+          className={
+            dirty
+              ? "rounded-xl bg-red-600 px-6 py-3 text-sm font-semibold text-white shadow transition hover:bg-red-500"
+              : "cursor-default rounded-xl bg-zinc-900/10 px-6 py-3 text-sm font-semibold text-zinc-500 dark:bg-white/10 dark:text-zinc-400"
+          }
+        >
+          {dirty ? "Save changes" : "Saved ✓"}
+        </button>
+      </div>
+      {savedMessage && !dirty && (
+        <p
+          role="status"
+          className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-800 dark:text-emerald-200"
+        >
+          {savedMessage}
+        </p>
+      )}
+      {errorMessage && (
+        <p
+          role="alert"
+          className="mb-6 rounded-2xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-800 dark:text-red-200"
+        >
+          {errorMessage}
+        </p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          {/* Picture + name */}
+          <section className={cardClass}>
+            <div className="flex flex-wrap items-center gap-5">
+              <Avatar src={form.avatarDataUrl} name={form.name} size={96} />
+              <div>
+                <h2 className="font-semibold text-zinc-900 dark:text-white">
+                  Profile picture
+                </h2>
+                <p className="mt-1 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
+                  {form.avatarDataUrl
+                    ? "This is your own picture. Remove it to go back to the red Postbeam P."
+                    : "Every new member starts with the red Postbeam P. Upload your own picture anytime."}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500"
+                  >
+                    Change picture
+                  </button>
+                  {form.avatarDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => update("avatarDataUrl", null)}
+                      className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-4 py-2 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+                {/* Hidden file picker, opened by the button above */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => onPickPicture(e.target.files?.[0])}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Personal details */}
+          <section className={cardClass}>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">
+              Personal details
+            </h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>
+                Full name
+                <input
+                  value={form.name}
+                  onChange={(e) => update("name", e.target.value)}
+                  placeholder="Pristine"
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Username
+                <span className="relative mt-1 block">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">
+                    @
+                  </span>
+                  <input
+                    value={form.username}
+                    onChange={(e) =>
+                      update("username", e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))
+                    }
+                    placeholder="pristine"
+                    className={`${inputClass} mt-0 pl-7`}
+                  />
+                </span>
+              </label>
+              <label className={labelClass}>
+                Email
+                <input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => update("email", e.target.value)}
+                  placeholder="you@example.com"
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Timezone
+                <select
+                  value={form.timezone}
+                  onChange={(e) => update("timezone", e.target.value)}
+                  className={inputClass}
+                >
+                  {TIMEZONES.map((tz) => (
+                    <option key={tz} value={tz}>
+                      {tz.replace("_", " ")}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-zinc-500">
+                  Scheduled posts go out in this timezone.
+                </span>
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Bio
+                <textarea
+                  value={form.bio}
+                  onChange={(e) => update("bio", e.target.value)}
+                  placeholder="Tell people what you post…"
+                  rows={3}
+                  maxLength={280}
+                  className={inputClass}
+                />
+                <span className="mt-1 block text-right text-xs font-normal text-zinc-500">
+                  {form.bio.length}/280
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <SocialHandlesSection form={form} update={update} />
+
+          <AccountSettingsSection form={form} update={update} />
+
+          <TeamSection />
+
+          {/* Danger zone */}
+          <section className="rounded-2xl border border-red-400/25 bg-red-400/[0.04] p-5 sm:p-6">
+            <h2 className="font-semibold text-red-700 dark:text-red-300">Danger zone</h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => router.push("/")}
+                className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
+              >
+                Sign out (preview)
+              </button>
+              <DeleteAccountButton />
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+              Sign-in is not connected yet, so signing out simply returns to
+              the landing page. Account deletion activates with real accounts.
+            </p>
+          </section>
+        </div>
+
+        {/* Side summary: plan + account */}
+        <aside className="space-y-6">
+          <section className={cardClass}>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Current plan</p>
+            <p className="mt-1 text-xl font-semibold text-zinc-900 dark:text-white">
+              {plan.name}
+              <span className="ml-2 text-sm font-normal text-zinc-500">
+                {plan.pricePerMonth === 0
+                  ? "$0/month"
+                  : billingPeriod === "yearly"
+                    ? `${formatMoney(yearlyPrice(plan))}/year (${formatMoney(yearlyMonthlyEquivalent(plan))}/month, billed yearly)`
+                    : `${formatMoney(plan.pricePerMonth)}/month`}
+              </span>
+            </p>
+            <Link
+              href="/billing"
+              className="mt-4 inline-block rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+            >
+              View plans &amp; upgrade
+            </Link>
+          </section>
+          <section className={cardClass}>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">Account</h2>
+            <dl className="mt-3 space-y-2 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">Username</dt>
+                <dd className="font-medium text-zinc-900 dark:text-white">
+                  @{form.username || "—"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">Timezone</dt>
+                <dd className="font-medium text-zinc-900 dark:text-white">
+                  {form.timezone.replace("_", " ")}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">Sign-in</dt>
+                <dd className="font-medium text-zinc-900 dark:text-white">
+                  Google
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">Member</dt>
+                <dd className="font-medium text-zinc-900 dark:text-white">
+                  New member
+                </dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-zinc-500">Plan</dt>
+                <dd className="font-medium text-zinc-900 dark:text-white">
+                  <Link href="/billing" className="underline underline-offset-2">
+                    {plan.name} — view plans
+                  </Link>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Account settings — Postbeam sign-in is Google or Apple ONLY.
+ * There are no Postbeam passwords, so instead of a password
+ * section this shows: connected sign-in methods, notification
+ * preferences, and default posting preferences. Toggles edit
+ * the same form state, so "Save changes" at the top persists them.
+ */
+function AccountSettingsSection({
+  form,
+  update,
+}: {
+  form: Profile;
+  update: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
+}) {
+  const planId = usePlan();
+  const session = useSession();
+  const { promptIfLocked } = useUpgradePrompt();
+  const { toast } = useToasts();
+  function toggleNotification(key: keyof Profile["notifications"]) {
+    update("notifications", {
+      ...form.notifications,
+      [key]: !form.notifications[key],
+    });
+  }
+
+  function toggleDefaultPlatform(id: PlatformId) {
+    const has = form.defaultPlatforms.includes(id);
+    // Removing always works; adding a platform the plan lacks
+    // (or a coming-soon one) pops the upgrade/coming-soon modal.
+    if (promptIfLocked(id, has)) return;
+    update(
+      "defaultPlatforms",
+      has
+        ? form.defaultPlatforms.filter((p) => p !== id)
+        : [...form.defaultPlatforms, id],
+    );
+  }
+
+  /**
+   * Download a JSON copy of everything Postbeam holds for you
+   * in this browser: profile, posts, plan, caption templates,
+   * support tickets and team invites. Real local data — the
+   * same export will read from the database once accounts land.
+   * The avatar image itself is omitted (it is just a picture).
+   */
+  function exportData() {
+    const data = {
+      exportedAt: new Date().toISOString(),
+      profile: { ...form, avatarDataUrl: form.avatarDataUrl ? "(image omitted)" : null },
+      posts: loadPosts(),
+      plan: loadPlanState(),
+      templates: loadTemplates(),
+      supportTickets: loadTickets(),
+      team: loadTeam(),
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `postbeam-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("Your Postbeam data was downloaded as JSON");
+  }
+
+  return (
+    <>
+      {/* Connected sign-in methods */}
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">
+          Sign-in methods
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          Postbeam uses Google sign-in — there is no Postbeam
+          password to remember or change. Your account security is
+          managed by Google. Apple sign-in is coming soon.
+        </p>
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 dark:border-white/10 px-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                Google
+              </p>
+              <p className="text-xs text-zinc-500">
+                {session?.signedIn
+                  ? `Signed in as ${session.user?.email}`
+                  : "Sign in with your Google account"}
+              </p>
+            </div>
+            {session?.signedIn ? (
+              <span className="inline-flex items-center gap-3">
+                <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  Connected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void signOut()}
+                  className="text-xs font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline dark:hover:text-white"
+                >
+                  Sign out
+                </button>
+              </span>
+            ) : (
+              <a
+                href={GOOGLE_SIGN_IN_URL}
+                className="inline-flex rounded-full bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500"
+              >
+                Sign in with Google
+              </a>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 dark:border-white/10 px-4 py-3">
+            <div>
+              <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                Apple
+              </p>
+              <p className="text-xs text-zinc-500">
+                Sign in with your Apple ID
+              </p>
+            </div>
+            <span className="inline-flex rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+              Coming soon
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Notification preferences */}
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">
+          Notifications
+        </h2>
+        <div className="mt-2 divide-y divide-zinc-900/10 dark:divide-white/10">
+          <ToggleRow
+            label="Post published"
+            hint="Tell me when a scheduled post goes live"
+            checked={form.notifications.postPublished}
+            onToggle={() => toggleNotification("postPublished")}
+          />
+          <ToggleRow
+            label="Post failed"
+            hint="Alert me immediately if a post cannot publish"
+            checked={form.notifications.postFailed}
+            onToggle={() => toggleNotification("postFailed")}
+          />
+          <ToggleRow
+            label="Weekly summary"
+            hint="Views, likes and your best post, every Monday"
+            checked={form.notifications.weeklySummary}
+            onToggle={() => toggleNotification("weeklySummary")}
+          />
+        </div>
+      </section>
+
+      {/* Default posting preferences */}
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">
+          Default posting preferences
+        </h2>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Platforms ticked automatically when you create a post, and
+          hashtags added to every caption. Press “Save changes”
+          at the top of the page after editing.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {PLATFORMS.map((platform) => {
+            const active = !platform.comingSoon && form.defaultPlatforms.includes(platform.id);
+            const locked = !platform.comingSoon && !planIncludes(planId, platform.id);
+            return (
+              <button
+                key={platform.id}
+                type="button"
+                title={platform.comingSoon ? `${platform.name} is coming soon` : locked ? `Needs the ${planNeededFor(platform.id).name} plan` : undefined}
+                aria-pressed={active}
+                onClick={() => toggleDefaultPlatform(platform.id)}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition ${
+                  platform.comingSoon
+                    ? "border-zinc-900/10 dark:border-white/10 text-zinc-400 opacity-70 grayscale hover:opacity-100"
+                    : active
+                    ? "border-red-600/50 bg-red-600/10 text-zinc-900 dark:text-white"
+                    : "border-zinc-900/10 dark:border-white/10 text-zinc-500 hover:bg-zinc-900/5 dark:hover:bg-white/5"
+                }`}
+              >
+                <PlatformIcon id={platform.id} size={20} />
+                {platform.name}
+                {platform.comingSoon && (
+                  <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    Coming soon
+                  </span>
+                )}
+                {locked && !active && (
+                  <span className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                    🔒 {planNeededFor(platform.id).name}
+                  </span>
+                )}
+                {active && <span aria-hidden className="text-emerald-500">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+        <label className={`${labelClass} mt-4`}>
+          Default hashtags
+          <input
+            value={form.defaultHashtags}
+            onChange={(e) => update("defaultHashtags", e.target.value)}
+            placeholder="#shorts #fyp #animation"
+            className={inputClass}
+          />
+        </label>
+      </section>
+
+      {/* Your data */}
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">Your data</h2>
+        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          Download a copy of everything Postbeam holds for you — profile,
+          posts, plan, caption templates and support tickets — as a JSON
+          file. See how we protect it on the{" "}
+          <Link href="/security" className="font-medium text-red-600 underline decoration-red-500/50 underline-offset-4 hover:text-red-500 dark:text-red-400">
+            Security page
+          </Link>
+          .
+        </p>
+        <button
+          type="button"
+          onClick={exportData}
+          className="mt-4 rounded-xl border border-zinc-900/15 dark:border-white/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
+        >
+          Export my data
+        </button>
+      </section>
+    </>
+  );
+}
+
+/** One labelled on/off switch row. */
+function ToggleRow({
+  label,
+  hint,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div>
+        <p className="text-sm font-medium text-zinc-900 dark:text-white">{label}</p>
+        <p className="text-xs text-zinc-500">{hint}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+          checked ? "bg-red-600" : "bg-zinc-300 dark:bg-zinc-700"
+        }`}
+      >
+        <span
+          aria-hidden
+          className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+            checked ? "left-6" : "left-1"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+/** Delete account: confirm modal with an honest note. */
+function DeleteAccountButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="rounded-xl border border-red-400/40 px-4 py-2.5 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-400/10"
+      >
+        Delete account
+      </button>
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete account"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+              Delete your account?
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Real accounts are not connected yet, so there is nothing to
+              delete on a server. Your posts and profile currently live only
+              in this browser. Account deletion will be available here once
+              sign-in is live.
+            </p>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+            >
+              Keep my account
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Social handles — shown on the public link-in-bio page
+ * (/u/{username}). Saved with "Save changes" at the top, like the
+ * rest of the form. X / LinkedIn handles can be added now even
+ * though posting there is coming soon.
+ */
+function SocialHandlesSection({
+  form,
+  update,
+}: {
+  form: Profile;
+  update: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
+}) {
+  function setHandle(id: PlatformId, value: string) {
+    update("socialHandles", { ...form.socialHandles, [id]: value });
+  }
+
+  return (
+    <section className={cardClass}>
+      <h2 className="font-semibold text-zinc-900 dark:text-white">
+        Social handles &amp; link-in-bio
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+        Your public handles, shown on your link-in-bio page. Press “Save changes” at the top of
+        the page after editing.
+      </p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        {PLATFORMS.map((platform) => (
+          <label key={platform.id} className={labelClass}>
+            <span className="flex items-center gap-2">
+              <PlatformIcon id={platform.id} size={18} />
+              {platform.name}
+              {platform.comingSoon && (
+                <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  Coming soon
+                </span>
+              )}
+            </span>
+            <span className="relative mt-1 block">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400">
+                @
+              </span>
+              <input
+                value={form.socialHandles[platform.id] ?? ""}
+                onChange={(e) =>
+                  setHandle(platform.id, e.target.value.replace(/^@+/, ""))
+                }
+                placeholder={
+                  platform.comingSoon
+                    ? "Optional — add it ready for launch"
+                    : "yourhandle"
+                }
+                aria-label={`${platform.name} handle`}
+                className={`${inputClass} mt-0 pl-7`}
+              />
+            </span>
+          </label>
+        ))}
+      </div>
+      <Link
+        href={`/u/${form.username || "pristine"}`}
+        className="mt-5 inline-block rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
+      >
+        Preview link-in-bio →
+      </Link>
+      <p className="mt-2 text-xs text-zinc-500">
+        Opens /u/{form.username || "pristine"} — save first if you just
+        changed your username or handles.
+      </p>
+    </section>
+  );
+}
+
+/**
+ * Team seats — Professional plan only. Invites are saved in
+ * this browser (lib/team.ts) as a preview; real invite emails
+ * and shared access activate when the backend + email sending
+ * are connected.
+ */
+function TeamSection() {
+  const planId = usePlan();
+  const { toast } = useToasts();
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<TeamRole>("Editor");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setMembers(loadTeam());
+    refresh();
+    window.addEventListener(TEAM_CHANGED_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(TEAM_CHANGED_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  if (planId !== "professional") {
+    return (
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">
+          Team seats
+          <span className="ml-2 rounded-full bg-red-600/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+            Professional
+          </span>
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          Invite editors, managers and viewers to help run your channels.
+          Team seats are part of the Professional plan.
+        </p>
+        <Link
+          href="/billing"
+          className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+        >
+          Upgrade to Professional →
+        </Link>
+      </section>
+    );
+  }
+
+  function invite() {
+    const email = inviteEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Enter a valid email address to invite.");
+      return;
+    }
+    if (members.some((m) => m.email === email)) {
+      setError("That person is already on your team list.");
+      return;
+    }
+    setError("");
+    setMembers(addTeamMember(email, inviteRole));
+    setInviteEmail("");
+    toast(`Invite saved for ${email} (preview)`);
+  }
+
+  return (
+    <section className={cardClass}>
+      <h2 className="font-semibold text-zinc-900 dark:text-white">
+        Team seats
+        <span className="ml-2 rounded-full bg-red-600/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+          Professional
+        </span>
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+        Invite people to help run your channels. Honest preview: invites
+        are saved in this browser for now — invite emails and shared
+        access send/activate when the backend + email service are
+        connected.
+      </p>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <input
+          type="email"
+          value={inviteEmail}
+          onChange={(e) => setInviteEmail(e.target.value)}
+          placeholder="teammate@example.com"
+          aria-label="Invite email"
+          className="min-w-0 flex-1 rounded-xl border border-zinc-900/10 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-red-500/60 focus:ring-2 focus:ring-red-600/20 dark:border-white/10 dark:bg-zinc-900 dark:text-white"
+        />
+        <select
+          value={inviteRole}
+          onChange={(e) => setInviteRole(e.target.value as TeamRole)}
+          aria-label="Team role"
+          className="rounded-xl border border-zinc-900/10 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-red-500/60 dark:border-white/10 dark:bg-zinc-900 dark:text-white"
+        >
+          {TEAM_ROLES.map((role) => (
+            <option key={role} value={role}>
+              {role}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={invite}
+          className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+        >
+          Invite
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+
+      {members.length === 0 ? (
+        <p className="mt-4 rounded-xl border border-dashed border-zinc-900/15 p-4 text-center text-sm text-zinc-500 dark:border-white/15">
+          No team members yet — invite your first teammate above.
+        </p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {members.map((member) => (
+            <li
+              key={member.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-900/10 px-4 py-3 dark:border-white/10"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-zinc-900 dark:text-white">
+                  {member.email}
+                </span>
+                <span className="block text-xs text-zinc-500">
+                  Invite pending (preview) · invited{" "}
+                  {new Date(member.invitedAt).toLocaleDateString()}
+                </span>
+              </span>
+              <span className="rounded-full border border-zinc-400/25 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                {member.role}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMembers(removeTeamMember(member.id));
+                  toast(`Removed ${member.email} from your team list`, "info");
+                }}
+                className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-400/10 dark:text-red-400"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,1016 @@
+"use client";
+
+/**
+ * accounts/page.tsx — platform connections, at "/accounts".
+ *
+ * YouTube is the first REAL connection: the server routes under
+ * /api/auth/youtube/* run Google OAuth, keep the tokens on the
+ * server, and report the connected channel back to this page.
+ * The other platforms are still Phase 2 (X + LinkedIn coming
+ * soon, included in Professional at launch).
+ *
+ * ⚠️ The Google client secret lives ONLY in .env.local on the
+ * server. This page never sees it and must never ask for it.
+ */
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { PageHeader } from "@/components/ui";
+import { PLATFORMS } from "@/lib/types";
+import PlatformIcon from "@/components/PlatformIcon";
+import { planIncludes, planInfo, planNeededFor } from "@/lib/plan";
+import { usePlan } from "@/lib/usePlan";
+import {
+  DEFAULT_CONNECTIONS,
+  loadConnections,
+  saveConnection,
+  type Connections,
+} from "@/lib/connections";
+import {
+  isVideoFile,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_LABEL,
+  useVideoDrop,
+  VIDEO_ACCEPT,
+} from "@/lib/useVideoDrop";
+
+/* ------------------------------------------------------------------ */
+/* YouTube status shape returned by GET /api/auth/youtube/status      */
+/* ------------------------------------------------------------------ */
+
+interface YouTubeChannel {
+  id: string;
+  title: string;
+  handle: string | null;
+  thumbnailUrl: string | null;
+  subscriberCount: number | string | null;
+  videoCount: number | string | null;
+  viewCount: number | string | null;
+}
+
+interface YouTubeStatus {
+  configured: boolean;
+  connected: boolean;
+  missing?: string[];
+  redirectUri?: string;
+  connectedAt?: string | null;
+  channel?: YouTubeChannel | null;
+  reconnectRequired?: boolean;
+  message?: string;
+}
+
+type BannerKind = "success" | "info" | "error";
+interface Banner {
+  kind: BannerKind;
+  text: string;
+}
+
+const CALLBACK_BANNERS: Record<string, Banner> = {
+  connected: {
+    kind: "success",
+    text: "🎉 YouTube connected! Your channel is linked to Postbeam below.",
+  },
+  cancelled: {
+    kind: "info",
+    text: "YouTube sign-in was cancelled — nothing was connected. You can try again whenever you're ready.",
+  },
+  "not-configured": {
+    kind: "error",
+    text: "YouTube isn't configured on the server yet. Add the two keys to .env.local (names below), restart the app, then connect.",
+  },
+  "invalid-state": {
+    kind: "error",
+    text: "That YouTube sign-in link expired or didn't match. Please click Connect YouTube and try again.",
+  },
+  error: {
+    kind: "error",
+    text: "Something went wrong connecting YouTube. Please try again — if it keeps failing, check the redirect URI in Google Cloud matches the one below.",
+  },
+};
+
+
+function formatCount(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return new Intl.NumberFormat("en", { notation: "compact" }).format(n);
+}
+
+const inputClass =
+  "w-full rounded-xl border border-zinc-900/10 bg-white/60 px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-red-600/50 focus:ring-2 focus:ring-red-600/20 dark:border-white/10 dark:bg-white/[0.04] dark:text-white";
+const labelClass =
+  "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
+
+export default function AccountsPage() {
+  const planId = usePlan();
+  const plan = planInfo(planId);
+  const [connections, setConnections] =
+    useState<Connections>(DEFAULT_CONNECTIONS);
+
+  /* YouTube live state */
+  const [ytStatus, setYtStatus] = useState<YouTubeStatus | null>(null);
+  const [ytChecking, setYtChecking] = useState(true);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+
+  /* Test-upload form state */
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadDescription, setUploadDescription] = useState("");
+  const [uploadTags, setUploadTags] = useState("");
+  const [uploadPrivacy, setUploadPrivacy] = useState<
+    "private" | "unlisted" | "public"
+  >("private");
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadResult, setUploadResult] = useState<{
+    url: string;
+    privacyStatus?: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const refreshYouTubeStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/youtube/status", {
+        cache: "no-store",
+      });
+      const data = (await res.json()) as YouTubeStatus;
+      setYtStatus(data);
+      // Mirror the harmless display state (handle + date, never
+      // tokens) so the dashboard and analytics know YouTube is on.
+      setConnections(
+        saveConnection("youtube", {
+          connected: data.connected === true,
+          handle: data.channel?.handle ?? data.channel?.title ?? null,
+          connectedAt: data.connectedAt ?? null,
+        }),
+      );
+    } catch {
+      setYtStatus({
+        configured: false,
+        connected: false,
+        message:
+          "Couldn't reach the YouTube connection service. Is the app server running?",
+      });
+    } finally {
+      setYtChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is browser-only
+    setConnections(loadConnections());
+
+    // Read the OAuth callback result (?youtube=connected etc.),
+    // show it once as a banner, then clean the URL so a refresh
+    // doesn't repeat it.
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("youtube");
+    if (result && CALLBACK_BANNERS[result]) {
+      setBanner(CALLBACK_BANNERS[result]);
+      params.delete("youtube");
+      const query = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + (query ? `?${query}` : ""),
+      );
+    }
+
+    void refreshYouTubeStatus();
+  }, [refreshYouTubeStatus]);
+
+  async function handleDisconnect() {
+    setDisconnecting(true);
+    try {
+      const res = await fetch("/api/auth/youtube/disconnect", {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error("disconnect failed");
+      setUploadResult(null);
+      setBanner({
+        kind: "info",
+        text: "YouTube disconnected. Postbeam can no longer post to your channel until you reconnect.",
+      });
+      await refreshYouTubeStatus();
+    } catch {
+      setBanner({
+        kind: "error",
+        text: "Couldn't disconnect YouTube just now. Please try again.",
+      });
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
+  /** One gate for picked AND drag-and-dropped test-upload files. */
+  function handleUploadFile(file: File | null) {
+    if (!file) {
+      setUploadFile(null);
+      return;
+    }
+    if (!isVideoFile(file)) {
+      setUploadError("That file is not a video — drop an MP4 or MOV instead.");
+      return;
+    }
+    if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setUploadFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setUploadError(
+        `That file is over the ${MAX_VIDEO_UPLOAD_LABEL} upload limit. Pick a smaller video.`,
+      );
+      return;
+    }
+    setUploadFile(file);
+    setUploadError(null);
+    setUploadResult(null);
+    if (!uploadTitle.trim()) {
+      setUploadTitle(
+        file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+      );
+    }
+  }
+
+  /**
+   * Chunked upload: Postbeam's server opens a Google resumable
+   * session, then the browser sends the file in 8 MB chunks.
+   * A 2 GB video therefore never loads into memory at once,
+   * progress is real, and a dropped connection resumes from
+   * the byte Google confirms it has.
+   */
+  async function handleTestUpload(event: React.FormEvent) {
+    event.preventDefault();
+    setUploadError(null);
+    setUploadResult(null);
+
+    if (!uploadFile) {
+      setUploadError("Choose a video file first.");
+      return;
+    }
+    if (uploadFile.size > MAX_VIDEO_UPLOAD_BYTES) {
+      setUploadError(
+        `That file is over the ${MAX_VIDEO_UPLOAD_LABEL} upload limit. Pick a smaller video.`,
+      );
+      return;
+    }
+    if (!uploadTitle.trim()) {
+      setUploadError("Give the video a title first.");
+      return;
+    }
+
+    const file = uploadFile;
+    setUploading(true);
+    setUploadProgress(0);
+
+    type ChunkResponse = {
+      complete?: boolean;
+      receivedBytes?: number;
+      video?: { id: string; url: string; privacyStatus?: string };
+      error?: string;
+    };
+
+    const sendChunk = (offset: number, chunk: Blob) =>
+      new Promise<ChunkResponse>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", `/api/youtube/upload/chunk?offset=${offset}`);
+        xhr.setRequestHeader(
+          "Content-Type",
+          file.type || "application/octet-stream",
+        );
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const sent = Math.min(file.size, offset + e.loaded);
+            setUploadProgress(Math.round((sent / file.size) * 100));
+          }
+        };
+        xhr.onload = () => {
+          let data: ChunkResponse = {};
+          try {
+            data = JSON.parse(xhr.responseText) as ChunkResponse;
+          } catch {
+            /* fall through to the status check below */
+          }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(data);
+          } else {
+            reject(
+              new Error(
+                data.error ??
+                  `Upload failed (server said ${xhr.status}). Please try again.`,
+              ),
+            );
+          }
+        };
+        xhr.onerror = () =>
+          reject(new Error("network-drop"));
+        xhr.send(chunk);
+      });
+
+    const checkStatus = async (): Promise<ChunkResponse | null> => {
+      try {
+        const res = await fetch("/api/youtube/upload/status", {
+          method: "POST",
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as ChunkResponse;
+      } catch {
+        return null;
+      }
+    };
+
+    try {
+      // Step 1: metadata only — the server opens the Google session.
+      const initRes = await fetch("/api/youtube/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileSize: file.size,
+          fileType: file.type || "video/*",
+          title: uploadTitle.trim(),
+          description: uploadDescription,
+          tags: uploadTags,
+          privacyStatus: uploadPrivacy,
+        }),
+      });
+      const init = (await initRes.json().catch(() => ({}))) as {
+        started?: boolean;
+        chunkBytes?: number;
+        error?: string;
+      };
+      if (!initRes.ok || !init.started) {
+        throw new Error(
+          init.error ?? "The upload could not start. Please try again.",
+        );
+      }
+      const chunkBytes = init.chunkBytes || 8 * 1024 * 1024;
+
+      // Step 2: stream the file chunk by chunk, resuming on drops.
+      let offset = 0;
+      let failures = 0;
+      while (offset < file.size) {
+        const chunk = file.slice(offset, offset + chunkBytes);
+        try {
+          const result = await sendChunk(offset, chunk);
+          failures = 0;
+          if (result.complete && result.video?.url) {
+            setUploadProgress(100);
+            setUploadResult({
+              url: result.video.url,
+              privacyStatus: result.video.privacyStatus,
+            });
+            setUploadFile(null);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+          }
+          const received =
+            typeof result.receivedBytes === "number"
+              ? result.receivedBytes
+              : offset + chunk.size;
+          offset = Math.max(offset + 1, Math.min(received, file.size));
+          setUploadProgress(Math.round((offset / file.size) * 100));
+        } catch (error) {
+          failures += 1;
+          if (failures > 3) throw error;
+          // Ask Google where it stopped, then resume from there.
+          await new Promise((resolve) =>
+            setTimeout(resolve, failures * 1500),
+          );
+          const status = await checkStatus();
+          if (status?.complete && status.video?.url) {
+            setUploadProgress(100);
+            setUploadResult({
+              url: status.video.url,
+              privacyStatus: status.video.privacyStatus,
+            });
+            setUploadFile(null);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+          }
+          if (typeof status?.receivedBytes === "number") {
+            offset = Math.min(status.receivedBytes, file.size);
+            setUploadProgress(Math.round((offset / file.size) * 100));
+          }
+        }
+      }
+      throw new Error(
+        "The upload did not finish. Please try again — big files need a steady connection.",
+      );
+    } catch (error) {
+      setUploadError(
+        error instanceof Error && error.message !== "network-drop"
+          ? error.message
+          : "Upload failed — the connection dropped. Check your internet and try again.",
+      );
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
+    }
+  }
+
+  const ytConnected = ytStatus?.connected === true;
+  const ytChannel = ytStatus?.channel ?? null;
+
+  return (
+    <div>
+      <PageHeader
+        title="Accounts"
+        subtitle="Connect the platforms you want to post to."
+      />
+
+      {banner && (
+        <div
+          role="status"
+          className={`mb-6 flex items-start justify-between gap-3 rounded-2xl border p-4 text-sm leading-relaxed ${
+            banner.kind === "success"
+              ? "border-emerald-400/30 bg-emerald-400/[0.08] text-emerald-800 dark:text-emerald-200"
+              : banner.kind === "error"
+                ? "border-red-500/30 bg-red-500/[0.07] text-red-800 dark:text-red-200"
+                : "border-amber-400/30 bg-amber-400/[0.08] text-amber-800 dark:text-amber-200"
+          }`}
+        >
+          <p>{banner.text}</p>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss"
+            className="shrink-0 rounded-lg px-2 py-0.5 font-semibold opacity-70 transition hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div className="mb-8 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-5">
+        <h2 className="font-medium text-emerald-800 dark:text-emerald-200">
+          YouTube is live — the rest are Phase 2
+        </h2>
+        <p className="mt-1 max-w-3xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+          <strong>YouTube now connects for real</strong> through Google
+          sign-in (OAuth) — click Connect on the YouTube card below and
+          approve access to your channel. TikTok, Instagram and Facebook
+          each still need a developer app and platform approval/review
+          before Postbeam may publish for you, so they arrive in Phase 2,
+          one at a time. X and LinkedIn are coming soon and are included
+          in Professional at launch.
+        </p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {PLATFORMS.map((platform) => {
+          const isYouTube = platform.id === "youtube";
+          const connected = isYouTube
+            ? ytConnected
+            : connections[platform.id].connected;
+          return (
+            <section
+              key={platform.id}
+              className={`rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 ${platform.comingSoon ? "opacity-75" : ""} ${isYouTube && ytConnected ? "md:col-span-2" : ""}`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  {/* Real platform logo (supplied by Pristine) */}
+                  <PlatformIcon id={platform.id} size={40} />
+                  <h2 className="font-semibold text-zinc-900 dark:text-white">{platform.name}</h2>
+                </div>
+                {platform.comingSoon ? (
+                  <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    Coming soon
+                  </span>
+                ) : isYouTube && ytChecking ? (
+                  <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Checking…
+                  </span>
+                ) : connected ? (
+                  <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    ✓ Connected
+                    {isYouTube && ytChannel?.handle
+                      ? ` · ${ytChannel.handle}`
+                      : !isYouTube && connections[platform.id].handle
+                        ? ` · ${connections[platform.id].handle}`
+                        : ""}
+                  </span>
+                ) : (
+                  <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                    Not connected
+                  </span>
+                )}
+              </div>
+
+              {/* Plan tag: is this platform in the member's plan? */}
+              <div className="mt-3">
+                {platform.comingSoon ? (
+                  <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    Coming soon — included in Professional at launch
+                  </span>
+                ) : planIncludes(planId, platform.id) ? (
+                  <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    ✓ Included in your {plan.name} plan
+                  </span>
+                ) : (
+                  <Link
+                    href="/billing"
+                    title="View plans"
+                    className="inline-flex rounded-full border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs font-semibold text-red-700 transition hover:scale-105 hover:bg-red-600/20 dark:text-red-300"
+                  >
+                    🔒 {planNeededFor(platform.id).name} plan ↗
+                  </Link>
+                )}
+              </div>
+
+              <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                {platform.apiNote}
+              </p>
+
+              {isYouTube ? (
+                <YouTubeCardBody
+                  status={ytStatus}
+                  checking={ytChecking}
+                  disconnecting={disconnecting}
+                  onDisconnect={handleDisconnect}
+                  upload={{
+                    file: uploadFile,
+                    setFile: handleUploadFile,
+                    setError: setUploadError,
+                    title: uploadTitle,
+                    setTitle: setUploadTitle,
+                    description: uploadDescription,
+                    setDescription: setUploadDescription,
+                    tags: uploadTags,
+                    setTags: setUploadTags,
+                    privacy: uploadPrivacy,
+                    setPrivacy: setUploadPrivacy,
+                    uploading,
+                    progress: uploadProgress,
+                    error: uploadError,
+                    result: uploadResult,
+                    onSubmit: handleTestUpload,
+                  }}
+                  fileInputRef={fileInputRef}
+                />
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled
+                    title={platform.comingSoon ? `${platform.name} is coming soon` : "API connection comes in Phase 2"}
+                    className="mt-4 cursor-not-allowed rounded-xl border border-zinc-900/10 dark:border-white/10 px-5 py-2.5 text-sm font-medium text-zinc-500"
+                  >
+                    {platform.comingSoon ? "Coming soon" : `Connect ${platform.name} (Phase 2)`}
+                  </button>
+                  {!platform.comingSoon && (
+                    <p className="mt-3 text-xs text-zinc-500">
+                      📊 Beam will learn your best posting times automatically once
+                      connected — the analytics reading system is already installed.
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      <section className="mt-8 rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
+        <h2 className="font-medium text-zinc-900 dark:text-white">The connection order</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <li>
+            <strong className="text-zinc-800 dark:text-zinc-200">YouTube — live now.</strong>{" "}
+            Google Cloud project + YouTube Data API + OAuth sign-in, working
+            above. Connect your channel and try a private test upload.
+          </li>
+          <li>
+            <strong className="text-zinc-800 dark:text-zinc-200">Facebook + Instagram (Phase 2)</strong> —
+            one Meta developer app covers both; needs app review for
+            publishing permissions. Note: some Instagram accounts cannot
+            schedule through the API, only post immediately.
+          </li>
+          <li>
+            <strong className="text-zinc-800 dark:text-zinc-200">TikTok (Phase 2)</strong> — TikTok
+            developer app + Content Posting API audit before public posts.
+          </li>
+          <li>
+            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — LinkedIn
+            developer app + approval for posting to your profile or a
+            Company Page you manage. Paused for now; included in
+            Professional at launch.
+          </li>
+          <li>
+            <strong className="text-zinc-800 dark:text-zinc-200">X (coming soon)</strong> — paused
+            while we work out API costs: X charges per post (more for
+            posts with links), so we want pricing to stay fair before
+            switching it on. Included in Professional at launch.
+          </li>
+        </ol>
+      </section>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* YouTube card body: checking / setup help / connect / channel /     */
+/* test upload                                                        */
+/* ------------------------------------------------------------------ */
+
+interface UploadFormState {
+  file: File | null;
+  setFile: (file: File | null) => void;
+  setError: (error: string | null) => void;
+  title: string;
+  setTitle: (value: string) => void;
+  description: string;
+  setDescription: (value: string) => void;
+  tags: string;
+  setTags: (value: string) => void;
+  privacy: "private" | "unlisted" | "public";
+  setPrivacy: (value: "private" | "unlisted" | "public") => void;
+  uploading: boolean;
+  progress: number | null;
+  error: string | null;
+  result: { url: string; privacyStatus?: string } | null;
+  onSubmit: (event: React.FormEvent) => void;
+}
+
+function YouTubeCardBody({
+  status,
+  checking,
+  disconnecting,
+  onDisconnect,
+  upload,
+  fileInputRef,
+}: {
+  status: YouTubeStatus | null;
+  checking: boolean;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+  upload: UploadFormState;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  // Drag & drop for the test-upload video (disabled mid-upload).
+  const { isDragging, dropHandlers } = useVideoDrop({
+    disabled: upload.uploading,
+    onFiles: (files) => {
+      upload.setFile(files[0]);
+      if (files.length > 1) {
+        upload.setError("Only the first video was used — the test takes one video.");
+      }
+    },
+    onInvalid: () =>
+      upload.setError("That file is not a video — drop an MP4 or MOV instead."),
+  });
+
+  if (checking || !status) {
+    return (
+      <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+        Checking your YouTube connection…
+      </p>
+    );
+  }
+
+  /* Server keys missing — owner setup instructions (names only). */
+  if (!status.configured) {
+    return (
+      <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
+        <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+          One setup step left (owner only)
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+          Postbeam can&apos;t start Google sign-in until the server has its
+          YouTube keys. In the project folder, create a file named{" "}
+          <code className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-xs dark:bg-white/10">
+            .env.local
+          </code>{" "}
+          with these two lines (your own values after the{" "}
+          <code className="font-mono text-xs">=</code>):
+        </p>
+        <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
+          {`YOUTUBE_CLIENT_ID=your-client-id
+YOUTUBE_CLIENT_SECRET=your-new-secret`}
+        </pre>
+        {status.missing && status.missing.length > 0 && (
+          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+            Still missing:{" "}
+            {status.missing.map((name) => (
+              <code
+                key={name}
+                className="mr-1 rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10"
+              >
+                {name}
+              </code>
+            ))}
+          </p>
+        )}
+        {status.redirectUri && (
+          <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+            In Google Cloud, your OAuth client&apos;s authorised redirect URI
+            must be exactly:{" "}
+            <code className="break-all rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">
+              {status.redirectUri}
+            </code>
+          </p>
+        )}
+        <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          🔒 Never paste the secret into chat, a screenshot, or GitHub — it
+          belongs only in <code className="font-mono">.env.local</code> on
+          your computer. Then restart the app (<code className="font-mono">npm run dev</code>)
+          and refresh this page.
+        </p>
+        {status.message && (
+          <p className="mt-2 text-xs text-zinc-500">{status.message}</p>
+        )}
+      </div>
+    );
+  }
+
+  const channel = status.channel ?? null;
+
+  return (
+    <div className="mt-4">
+      {status.reconnectRequired && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
+          ⚠️ Your YouTube access expired or was revoked
+          {status.message ? ` — ${status.message}` : ""}. Click{" "}
+          <strong>Reconnect YouTube</strong> below to sign in again.
+        </div>
+      )}
+
+      {status.connected && channel ? (
+        <>
+          {/* Connected channel */}
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+            {channel.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- channel avatar from Google
+              <img
+                src={channel.thumbnailUrl}
+                alt={`${channel.title} channel picture`}
+                width={56}
+                height={56}
+                className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-red-600/15 text-xl font-bold text-red-600 dark:text-red-400">
+                {channel.title.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-zinc-900 dark:text-white">
+                {channel.title}
+              </p>
+              {channel.handle && (
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  {channel.handle}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                {formatCount(channel.subscriberCount)} subscribers ·{" "}
+                {formatCount(channel.videoCount)} videos ·{" "}
+                {formatCount(channel.viewCount)} views
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href="/api/auth/youtube/start"
+              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/[0.05] dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+            >
+              Reconnect YouTube
+            </a>
+            <button
+              type="button"
+              onClick={onDisconnect}
+              disabled={disconnecting}
+              className="rounded-xl border border-red-600/40 bg-red-600/10 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-600/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-300"
+            >
+              {disconnecting ? "Disconnecting…" : "Disconnect"}
+            </button>
+          </div>
+
+          <p className="mt-3 text-xs text-zinc-500">
+            📊 Beam will learn your best posting times from this channel
+            automatically — the analytics reading system is already installed.
+          </p>
+
+          {/* Test upload */}
+          <form
+            onSubmit={upload.onSubmit}
+            className="mt-6 rounded-xl border border-zinc-900/10 p-4 dark:border-white/10"
+          >
+            <h3 className="font-semibold text-zinc-900 dark:text-white">
+              🧪 Test upload to YouTube
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              Prove the connection works: send one video straight to{" "}
+              {channel.handle ?? channel.title}. It defaults to{" "}
+              <strong>private</strong>, so nobody sees it but you.
+            </p>
+            <p className="mt-2 rounded-lg bg-amber-400/[0.08] px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              ⚠️ Heads-up: until Google audits Postbeam, YouTube may keep
+              API-uploaded videos <strong>private</strong> even if you pick
+              public here. Uploads are limited to{" "}
+              <strong>{MAX_VIDEO_UPLOAD_LABEL}</strong> per video and
+              stream in chunks, so big files do not crash the app.
+            </p>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <span className={labelClass}>
+                  Video file (max {MAX_VIDEO_UPLOAD_LABEL})
+                </span>
+                <input
+                  id="yt-test-file"
+                  ref={fileInputRef}
+                  type="file"
+                  accept={VIDEO_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    upload.setFile(e.target.files?.[0] ?? null);
+                    e.target.value = ""; // allow re-picking the same file
+                  }}
+                />
+                <button
+                  type="button"
+                  {...dropHandlers}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={upload.uploading}
+                  aria-label="Test upload video — drag and drop, or click to browse"
+                  className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isDragging
+                      ? "border-red-400 bg-red-500/15 ring-4 ring-red-500/15"
+                      : "border-zinc-900/20 hover:border-red-500/50 hover:bg-red-500/5 dark:border-white/20"
+                  }`}
+                >
+                  <span
+                    className={`text-2xl transition-transform ${isDragging ? "scale-125" : ""}`}
+                    aria-hidden
+                  >
+                    ⬆
+                  </span>
+                  <span className="mt-1.5 text-sm font-medium text-zinc-900 dark:text-white">
+                    {isDragging
+                      ? "Drop your video here"
+                      : upload.file
+                        ? "Drag a different video here"
+                        : "Drag & drop your video here"}
+                  </span>
+                  <span className="mt-0.5 text-xs text-zinc-500">
+                    {isDragging
+                      ? "Let go to load it for the test upload"
+                      : `or click to browse — MP4 or MOV, up to ${MAX_VIDEO_UPLOAD_LABEL}`}
+                  </span>
+                </button>
+                {upload.file && (
+                  <p className="mt-1.5 text-xs text-zinc-500">
+                    {upload.file.name} ·{" "}
+                    {upload.file.size >= 1024 * 1024 * 1024
+                      ? `${(upload.file.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
+                      : `${(upload.file.size / (1024 * 1024)).toFixed(1)} MB`}
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="yt-test-title" className={labelClass}>
+                  Title
+                </label>
+                <input
+                  id="yt-test-title"
+                  type="text"
+                  value={upload.title}
+                  onChange={(e) => upload.setTitle(e.target.value)}
+                  placeholder="e.g. Postbeam test upload"
+                  maxLength={100}
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="yt-test-description" className={labelClass}>
+                  Description
+                </label>
+                <textarea
+                  id="yt-test-description"
+                  value={upload.description}
+                  onChange={(e) => upload.setDescription(e.target.value)}
+                  placeholder="What is this video about?"
+                  rows={3}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="yt-test-tags" className={labelClass}>
+                  Tags (comma separated)
+                </label>
+                <input
+                  id="yt-test-tags"
+                  type="text"
+                  value={upload.tags}
+                  onChange={(e) => upload.setTags(e.target.value)}
+                  placeholder="postbeam, test, shorts"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="yt-test-privacy" className={labelClass}>
+                  Privacy
+                </label>
+                <select
+                  id="yt-test-privacy"
+                  value={upload.privacy}
+                  onChange={(e) =>
+                    upload.setPrivacy(
+                      e.target.value as "private" | "unlisted" | "public",
+                    )
+                  }
+                  className={inputClass}
+                >
+                  <option value="private">Private (only me)</option>
+                  <option value="unlisted">Unlisted (anyone with link)</option>
+                  <option value="public">Public</option>
+                </select>
+              </div>
+            </div>
+
+            {upload.uploading && upload.progress !== null && (
+              <div className="mt-4">
+                <div className="h-2.5 overflow-hidden rounded-full bg-zinc-900/10 dark:bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-red-600 transition-[width] duration-200"
+                    style={{ width: `${upload.progress}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  Uploading… {upload.progress}%
+                  {upload.progress >= 100
+                    ? " — now YouTube is processing it, hang on."
+                    : ""}
+                </p>
+              </div>
+            )}
+
+            {upload.error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg border border-red-500/30 bg-red-500/[0.07] px-3 py-2 text-sm text-red-800 dark:text-red-200"
+              >
+                {upload.error}
+              </p>
+            )}
+
+            {upload.result && (
+              <p
+                role="status"
+                className="mt-4 rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] px-3 py-2 text-sm text-emerald-800 dark:text-emerald-200"
+              >
+                🎉 Uploaded
+                {upload.result.privacyStatus
+                  ? ` (${upload.result.privacyStatus})`
+                  : ""}
+                ! Watch it on YouTube:{" "}
+                <a
+                  href={upload.result.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold underline underline-offset-2"
+                >
+                  {upload.result.url}
+                </a>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={upload.uploading}
+              className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {upload.uploading ? "Uploading…" : "Upload test video"}
+            </button>
+          </form>
+        </>
+      ) : (
+        <>
+          {status.message && !status.reconnectRequired && (
+            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+              {status.message}
+            </p>
+          )}
+          <a
+            href="/api/auth/youtube/start"
+            className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+          >
+            {status.reconnectRequired
+              ? "Reconnect YouTube"
+              : "Connect YouTube"}
+          </a>
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            You&apos;ll sign in on Google&apos;s own page and approve access
+            to your channel — Postbeam never sees your password. 📊 Once
+            connected, Beam learns your best posting times automatically.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

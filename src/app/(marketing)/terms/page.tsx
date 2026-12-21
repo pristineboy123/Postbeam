@@ -1,0 +1,310 @@
+/**
+ * (marketing)/terms/page.tsx — the Terms of Service, at "/terms".
+ *
+ * Public page, no sidebar. Honest about the preview: publishing
+ * connections are Phase 2, Stripe billing is not connected yet,
+ * and X / LinkedIn are coming soon. Pricing matches lib/plan.ts.
+ */
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import LegalPage from "@/components/LegalPage";
+
+export const metadata: Metadata = {
+  title: "Terms of service",
+  description:
+    "The rules for using Postbeam: Google/Apple sign-in, plans and pricing, your content, platform rules, scheduling, cancellation and support.",
+};
+
+export default function TermsPage() {
+  return (
+    <LegalPage
+      title="Terms of service"
+      intro={
+        <>
+          These terms are the agreement between you and Postbeam when you use
+          the service. Postbeam is currently in <strong>preview</strong>:
+          platform publishing connections and payments are still being wired
+          up, so some features described here switch on in phases — we say so
+          where it matters. By using Postbeam you agree to these terms and to
+          our <Link href="/privacy">privacy policy</Link>.
+        </>
+      }
+      summary={[
+        "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon.",
+        "You sign in with Google or Apple — there are no Postbeam passwords.",
+        "Plans: Free, Basic $8/month ($1 for your first month), Creator $21/month, Professional $50/month. Yearly billing is 40% off. Cancel anytime.",
+        "Your videos are yours. You give us permission to publish them only where and when you tell us to.",
+        "You must follow each platform's own rules, and only post content you have the rights to post.",
+        "Scheduling is best-effort: platforms can delay, restrict or remove posts, and we cannot guarantee views.",
+      ]}
+      sections={[
+        {
+          heading: "The service",
+          body: (
+            <>
+              <p>
+                Postbeam is a scheduling and publishing tool for video
+                creators. You upload a video, write one title and caption, pick
+                your platforms, and either post instantly or schedule it for a
+                set date and time. Postbeam prepares the post for each
+                platform, keeps your queue and calendar, suggests posting
+                times, titles and hashtags, and — once your channels are
+                connected — shows your posts&apos; analytics in one dashboard.
+              </p>
+              <p>
+                The live platforms are <strong>YouTube, TikTok, Instagram and
+                Facebook</strong>. <strong>X and LinkedIn are coming
+                soon</strong>: they are shown in the app with a &ldquo;coming
+                soon&rdquo; badge, cannot be posted to yet, and are not part of
+                any plan until they launch (Professional will include them at
+                launch).
+              </p>
+              <p>
+                During the preview, platform publishing connections are being
+                built (Phase 2). Until they go live, posts you create are saved
+                in the app and in your browser, and are not yet published to
+                the platforms automatically. Features may change, move or be
+                removed during the preview.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "Your account",
+          body: (
+            <>
+              <p>
+                You create an account by signing in with{" "}
+                <strong>Google</strong> or <strong>Apple</strong>. Postbeam has
+                no passwords of its own. You are responsible for keeping your
+                Google or Apple account secure and for everything that happens
+                under your Postbeam account. Give accurate profile information,
+                and tell us through <Link href="/support">Support</Link> if you
+                believe your account has been used without your permission.
+              </p>
+              <p>
+                You must be old enough to use Postbeam and each platform you
+                connect under their rules, and you may only connect platform
+                accounts that you own or are authorised to manage.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "Plans, pricing and billing",
+          body: (
+            <>
+              <ul>
+                <li>
+                  <strong>Free</strong> — $0. YouTube posting, 10 scheduled
+                  posts a month, 1 connected account.
+                </li>
+                <li>
+                  <strong>Basic</strong> — $8/month. YouTube + TikTok, 100
+                  scheduled posts a month, 2 connected accounts. New members
+                  on monthly billing pay <strong>$1 for the first month</strong>,
+                  then $8/month.
+                </li>
+                <li>
+                  <strong>Creator</strong> — $21/month. All 4 video platforms,
+                  unlimited scheduled posts and connected accounts.
+                </li>
+                <li>
+                  <strong>Professional</strong> — $50/month. All 4 video
+                  platforms plus pro features; X and LinkedIn included when
+                  they launch.
+                </li>
+              </ul>
+              <p>
+                Yearly billing is <strong>40% off</strong> the monthly price
+                (billed once a year). Prices are in US dollars and may change;
+                we will give notice before a price change affects your renewal.
+              </p>
+              <p>
+                Payments will be processed by <strong>Stripe</strong>, which is
+                not connected yet — no charges are taken during the preview,
+                and choosing a plan in the preview does not bill you. When
+                billing launches, paid plans renew automatically until you
+                cancel, and taxes may apply depending on where you live.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "Your content",
+          body: (
+            <>
+              <p>
+                <strong>You own your videos and everything you write in
+                Postbeam.</strong> By creating a post you give Postbeam a
+                limited permission to store, copy, format and publish that
+                content to the platforms you select, at the times you set —
+                nothing more. We do not claim ownership and we do not use your
+                content for advertising.
+              </p>
+              <p>
+                You are responsible for your content: only upload videos,
+                music, images and text you have the rights to publish, and make
+                sure your posts follow the law and each platform&apos;s rules
+                (including copyright, advertising disclosure and community
+                guidelines). If a platform removes or restricts your post, that
+                is between you and the platform, though we will help where we
+                reasonably can.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "Platform rules and connections",
+          body: (
+            <p>
+              Postbeam connects to YouTube, TikTok, Instagram and Facebook
+              through their official APIs and your approved permissions. Your
+              use of those platforms is governed by their own terms, and they
+              can change their APIs, limits or rules at any time — which may
+              affect what Postbeam can publish or read. Some accounts cannot
+              schedule through a platform&apos;s API at all; where that
+              happens we will tell you rather than silently failing. You can
+              disconnect a platform at any time, which stops future publishing
+              to it.
+            </p>
+          ),
+        },
+        {
+          heading: "Scheduling — best effort, honestly",
+          body: (
+            <p>
+              We work hard to publish at the exact time you set, but scheduling
+              is <strong>best-effort</strong>: platform outages, API limits,
+              expired connections, content reviews or your account&apos;s
+              standing on a platform can delay or prevent a post. Best-time,
+              title and hashtag suggestions are guidance based on general
+              patterns and your Postbeam history — they are not a guarantee of
+              views, reach or income. Please check important posts went live
+              as expected.
+            </p>
+          ),
+        },
+        {
+          heading: "Acceptable use",
+          body: (
+            <>
+              <p>You agree not to use Postbeam to:</p>
+              <ul>
+                <li>
+                  Post illegal, infringing, deceptive or harmful content, or
+                  impersonate someone else.
+                </li>
+                <li>
+                  Spam platforms, artificially inflate views or engagement, or
+                  break a platform&apos;s rules through Postbeam.
+                </li>
+                <li>
+                  Connect accounts you do not own or manage, or share your
+                  account to get around plan limits.
+                </li>
+                <li>
+                  Probe, overload, scrape or interfere with Postbeam&apos;s
+                  systems, or try to access another member&apos;s data.
+                </li>
+              </ul>
+              <p>
+                We may suspend or close accounts that break these rules,
+                especially where a platform or the law requires it.
+              </p>
+            </>
+          ),
+        },
+        {
+          heading: "Referrals",
+          body: (
+            <p>
+              If you join through another member&apos;s invite link and
+              subscribe to the Creator or Professional plan, the member
+              who invited you earns <strong>1 month free</strong> at the
+              plan one tier below yours: the Creator plan earns them a
+              Basic plan free, and the Professional plan earns them a
+              Creator plan free. A Basic subscription earns the inviter
+              no reward. If they are already on a higher plan, that
+              one reward month extends their current plan instead of
+              downgrading them. The inviter earns the free month once per
+              friend, on that friend&apos;s first subscription. Renewals
+              don&apos;t earn another reward. One free month at a time:
+              even if 10 friends subscribe in the same month, the inviter
+              earns one reward month — extra invites during an active
+              reward month don&apos;t bank or stack extra months. After it
+              ends, a new friend&apos;s first subscription can earn them
+              another.
+              Referral rewards cannot be exchanged
+              for cash, and may be withdrawn for abuse (for example, inviting
+              yourself). Because billing is not connected yet, referral rewards
+              will be applied as a free month/coupon when payments launch, and
+              the offer may change before then.
+            </p>
+          ),
+        },
+        {
+          heading: "Cancelling and refunds",
+          body: (
+            <p>
+              You can <strong>cancel anytime</strong> from the{" "}
+              <Link href="/billing">billing page</Link>. Cancelling stops the
+              next renewal; your paid features keep working until the end of
+              the period you already paid for, and your account continues on
+              the Free plan. Scheduled posts beyond Free limits may need to be
+              reduced. If something goes wrong with a charge, contact{" "}
+              <Link href="/support">Support</Link> — we will put genuine
+              billing errors right, and nothing in these terms removes refund
+              rights you have under consumer law where you live.
+            </p>
+          ),
+        },
+        {
+          heading: "Availability and changes",
+          body: (
+            <p>
+              Postbeam is provided &ldquo;as is&rdquo;, especially during the
+              preview. We may update, pause or discontinue features, and we do
+              not guarantee the service will always be available or error-free.
+              To the extent the law allows, Postbeam is not liable for lost
+              views, revenue or data caused by platform outages, API changes or
+              preview limitations, and our total liability is limited to the
+              amount you paid us in the 12 months before the claim. Nothing
+              here limits liability that cannot legally be limited.
+            </p>
+          ),
+        },
+        {
+          heading: "Ending your account",
+          body: (
+            <p>
+              You can stop using Postbeam at any time and ask us through{" "}
+              <Link href="/support">Support</Link> to delete your account and
+              data, as described in the{" "}
+              <Link href="/privacy">privacy policy</Link>. We may suspend or
+              end accounts that break these terms or a platform&apos;s rules.
+              Ending your Postbeam account does not delete posts already
+              published on the platforms.
+            </p>
+          ),
+        },
+        {
+          heading: "Changes to these terms and contact",
+          body: (
+            <p>
+              We will update these terms as Postbeam launches new pieces
+              (platform connections, Stripe billing, X and LinkedIn) and change
+              the effective date at the top. For significant changes we will
+              announce them in the app or by email, and continuing to use
+              Postbeam after a change means you accept the updated terms.
+              Questions? Reach us through <Link href="/support">Support</Link>{" "}
+              — and see the <Link href="/status">status page</Link> for what is
+              live today.
+            </p>
+          ),
+        },
+      ]}
+    />
+  );
+}

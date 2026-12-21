@@ -1,0 +1,23 @@
+{
+  // Postbeam on Cloudflare Workers (via the OpenNext adapter).
+  // Docs: https://opennext.js.org/cloudflare
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "postbeam",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  // Public (non-secret) variables. Secrets like YOUTUBE_CLIENT_SECRET
+  // are set in the Cloudflare dashboard (Workers > postbeam >
+  // Settings > Variables and Secrets) or with `wrangler secret put`.
+  // Never commit real secrets to this file.
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://postbeam.com"
+  }
+}

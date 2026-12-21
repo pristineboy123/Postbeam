@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  clearCookie,
+  ensureFreshConnection,
+  fetchOwnChannel,
+  getYouTubeConfig,
+  publicConnection,
+  readConnection,
+  writeConnection,
+  YouTubeApiError,
+  YOUTUBE_CONNECTION_COOKIE,
+} from "@/lib/server/youtube";
+
+/**
+ * GET /api/auth/youtube/status
+ * Safe status for the Accounts page. Tokens are never returned.
+ * When connected, channel counts are refreshed from YouTube.
+ */
+export async function GET(request: NextRequest) {
+  const config = getYouTubeConfig(request);
+  if (!config.configured) {
+    return NextResponse.json({
+      configured: false,
+      connected: false,
+      missing: config.missing,
+      redirectUri: config.redirectUri,
+    });
+  }
+
+  const stored = await readConnection(request, config);
+  if (!stored) {
+    return NextResponse.json({
+      configured: true,
+      connected: false,
+      redirectUri: config.redirectUri,
+    });
+  }
+
+  try {
+    let { connection, changed } = await ensureFreshConnection(
+      config,
+      stored,
+    );
+    try {
+      connection = {
+        ...connection,
+        channel: await fetchOwnChannel(connection.accessToken),
+      };
+      changed = true;
+    } catch (error) {
+      if (!(error instanceof YouTubeApiError) || error.status !== 401) {
+        throw error;
+      }
+      const refreshed = await ensureFreshConnection(
+        config,
+        connection,
+        true,
+      );
+      connection = {
+        ...refreshed.connection,
+        channel: await fetchOwnChannel(refreshed.connection.accessToken),
+      };
+      changed = true;
+    }
+
+    const response = NextResponse.json({
+      configured: true,
+      redirectUri: config.redirectUri,
+      ...publicConnection(connection),
+    });
+    if (changed) {
+      await writeConnection(response, request, connection, config);
+    }
+    return response;
+  } catch (error) {
+    const reconnectRequired =
+      error instanceof YouTubeApiError && error.status === 401;
+    const response = NextResponse.json({
+      configured: true,
+      connected: false,
+      reconnectRequired,
+      redirectUri: config.redirectUri,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Postbeam could not check the YouTube connection.",
+    });
+    if (reconnectRequired) {
+      clearCookie(response, request, YOUTUBE_CONNECTION_COOKIE);
+    }
+    return response;
+  }
+}
