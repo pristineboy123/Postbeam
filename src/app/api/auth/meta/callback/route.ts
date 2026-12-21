@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "@/lib/server/oauthShared";
 import {
   clearCookie, exchangeMetaCode, fetchMetaProfile, getMetaConfig,
-  META_SCOPES, META_STATE_COOKIE, writeMetaConnection,
+  META_PLATFORM_SCOPES, META_STATE_COOKIE, readMetaConnection, writeMetaConnection, type MetaPlatform,
   type MetaConnection,
 } from "@/lib/server/meta";
 
@@ -37,13 +37,19 @@ export async function GET(request: NextRequest) {
   try {
     const token = await exchangeMetaCode(config, code);
     const profile = await fetchMetaProfile(token.accessToken);
+    const platform: MetaPlatform = state.endsWith(".instagram") ? "instagram" : "facebook";
+    const existing = await readMetaConnection(request, config);
     const connection: MetaConnection = {
       user: profile.user,
       pages: profile.pages,
       connectedAt: new Date().toISOString(),
       userAccessToken: token.accessToken,
       accessTokenExpiresAt: token.expiresAt,
-      scope: META_SCOPES.join(","),
+      scope: META_PLATFORM_SCOPES[platform].join(","),
+      platforms: {
+        facebook: platform === "facebook" || existing?.platforms?.facebook === true,
+        instagram: platform === "instagram" || existing?.platforms?.instagram === true,
+      },
     };
     const response = accountsRedirect(config.siteUrl, "connected");
     await writeMetaConnection(response, request, connection, config);

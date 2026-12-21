@@ -57,6 +57,7 @@ interface YouTubeStatus {
   channel?: YouTubeChannel | null;
   reconnectRequired?: boolean;
   message?: string;
+  platforms?: { facebook: boolean; instagram: boolean };
 }
 
 interface MetaStatus {
@@ -73,6 +74,7 @@ interface MetaStatus {
   instagram?: { id: string; username: string | null; pictureUrl: string | null } | null;
   reconnectRequired?: boolean;
   message?: string;
+  platforms?: { facebook: boolean; instagram: boolean };
 }
 
 interface TikTokStatus {
@@ -302,15 +304,15 @@ export default function AccountsPage() {
     }
   }
 
-  async function handleMetaDisconnect() {
+  async function handleMetaDisconnect(platform: "facebook" | "instagram") {
     setMetaDisconnecting(true);
     try {
-      const res = await fetch("/api/auth/meta/disconnect", { method: "POST" });
+      const res = await fetch(`/api/auth/meta/disconnect?platform=${platform}`, { method: "POST" });
       if (!res.ok) throw new Error("disconnect failed");
-      setBanner({ kind: "info", text: "Facebook + Instagram disconnected. Postbeam can no longer post there until you reconnect." });
+      setBanner({ kind: "info", text: `${platform === "facebook" ? "Facebook" : "Instagram"} disconnected. Postbeam can no longer post there until you reconnect.` });
       await refreshMetaStatus();
     } catch {
-      setBanner({ kind: "error", text: "Couldn't disconnect Facebook just now. Please try again." });
+      setBanner({ kind: "error", text: "Couldn't disconnect just now. Please try again." });
     } finally {
       setMetaDisconnecting(false);
     }
@@ -594,9 +596,9 @@ export default function AccountsPage() {
           const connected = isYouTube
             ? ytConnected
             : platform.id === "facebook"
-              ? metaConnected && Boolean(metaStatus?.pages?.length)
+              ? metaConnected && metaStatus?.platforms?.facebook === true && Boolean(metaStatus?.pages?.length)
               : platform.id === "instagram"
-                ? metaConnected && Boolean(metaStatus?.instagram)
+                ? metaConnected && metaStatus?.platforms?.instagram === true && Boolean(metaStatus?.instagram)
                 : isTikTok
                   ? tiktokConnected
                   : connections[platform.id].connected;
@@ -704,7 +706,7 @@ export default function AccountsPage() {
                   status={metaStatus}
                   checking={metaChecking}
                   disconnecting={metaDisconnecting}
-                  onDisconnect={handleMetaDisconnect}
+                  onDisconnect={() => void handleMetaDisconnect(platform.id as "facebook" | "instagram")}
                 />
               ) : isTikTok ? (
                 <TikTokCardBody
@@ -1280,7 +1282,8 @@ function MetaCardBody({
   }
   const page = status.pages?.[0] ?? null;
   const ig = status.instagram ?? null;
-  const thisConnected = status.connected && (platformId === "facebook" ? Boolean(page) : Boolean(ig));
+  const label = platformId === "facebook" ? "Facebook" : "Instagram";
+  const thisConnected = status.connected && status.platforms?.[platformId] === true && (platformId === "facebook" ? Boolean(page) : Boolean(ig));
 
   return (
     <div className="mt-4">
@@ -1292,7 +1295,7 @@ function MetaCardBody({
         </div>
       )}
 
-      {status.connected && status.user ? (
+      {thisConnected && status.user ? (
         <>
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
             {(platformId === "instagram" ? ig?.pictureUrl : page?.pictureUrl) || status.user.pictureUrl ? (
@@ -1331,14 +1334,14 @@ function MetaCardBody({
             </div>
           </div>
           <ConnectedActions
-            startHref="/api/auth/meta/start"
-            reconnectLabel="Reconnect Facebook + Instagram"
+            startHref={`/api/auth/meta/start?platform=${platformId}`}
+            reconnectLabel={`Reconnect ${label}`}
             disconnecting={disconnecting}
             onDisconnect={onDisconnect}
           />
           <p className="mt-3 text-xs text-zinc-500">
-            Disconnecting removes both Facebook and Instagram — they share
-            one Meta login. 📊 Beam will learn your best posting times once
+            Disconnecting removes only {label}; the other stays as it is.
+            📊 Beam will learn your best posting times once
             publishing is approved.
           </p>
         </>
@@ -1347,13 +1350,13 @@ function MetaCardBody({
           {status.message && !status.reconnectRequired && (
             <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
           )}
-          <a href="/api/auth/meta/start" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
-            {status.reconnectRequired ? "Reconnect Facebook + Instagram" : "Connect Facebook + Instagram"}
+          <a href={`/api/auth/meta/start?platform=${platformId}`} className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
+            {status.reconnectRequired ? `Reconnect ${label}` : `Connect ${label}`}
           </a>
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">
             {platformId === "instagram"
-              ? "Instagram connects through Meta: you'll sign in with Facebook and approve your Page + linked Instagram professional account. "
-              : "One Meta login also links your Instagram professional account. "}
+              ? "You'll sign in with Facebook (Meta owns Instagram) and approve only your Instagram professional account. "
+              : "You'll sign in with Facebook and approve only your Facebook Page. "}
             Postbeam never sees your password. Until Meta App Review
             approves Postbeam, only app admins/testers can connect.
           </p>

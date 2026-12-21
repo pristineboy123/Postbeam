@@ -34,6 +34,14 @@ export const META_SCOPES = [
   "instagram_content_publish",
   "business_management",
 ];
+/** Separate connect flows: Facebook card asks only Facebook
+ * permissions; Instagram card only Instagram (+ Page list,
+ * which Meta requires to find the linked IG account). */
+export type MetaPlatform = "facebook" | "instagram";
+export const META_PLATFORM_SCOPES: Record<MetaPlatform, string[]> = {
+  facebook: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
+  instagram: ["public_profile", "pages_show_list", "instagram_basic", "instagram_content_publish", "business_management"],
+};
 
 export interface MetaConfig {
   appId: string; appSecret: string; siteUrl: string;
@@ -54,6 +62,8 @@ export interface MetaConnection {
   userAccessToken: string;
   accessTokenExpiresAt: number;
   scope: string;
+  /** Which cards the member connected separately. */
+  platforms?: { facebook: boolean; instagram: boolean };
 }
 
 export interface PublicMetaConnection {
@@ -62,6 +72,7 @@ export interface PublicMetaConnection {
   user: MetaConnection["user"];
   pages: Array<Omit<MetaPage, "accessToken">>;
   instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
+  platforms: { facebook: boolean; instagram: boolean };
 }
 
 export function getMetaConfig(request: NextRequest): MetaConfig {
@@ -78,12 +89,12 @@ export function getMetaConfig(request: NextRequest): MetaConfig {
   };
 }
 
-export function buildMetaAuthorizationUrl(config: MetaConfig, state: string): string {
+export function buildMetaAuthorizationUrl(config: MetaConfig, state: string, platform: MetaPlatform = "facebook"): string {
   const params = new URLSearchParams({
     client_id: config.appId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: META_SCOPES.join(","),
+    scope: META_PLATFORM_SCOPES[platform].join(","),
     state,
   });
   return `${DIALOG}?${params.toString()}`;
@@ -220,6 +231,7 @@ export function publicMetaConnection(c: MetaConnection): PublicMetaConnection {
     user: c.user,
     pages,
     instagram: pages.find((p) => p.instagram)?.instagram ?? null,
+    platforms: c.platforms ?? { facebook: true, instagram: true },
   };
 }
 
