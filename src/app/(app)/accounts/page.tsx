@@ -625,6 +625,10 @@ export default function AccountsPage() {
                   <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                     Coming soon
                   </span>
+                ) : !planIncludes(planId, platform.id) ? (
+                  <span className="inline-flex rounded-full border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300">
+                    🔒 Locked on {plan.name}
+                  </span>
                 ) : checking ? (
                   <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     Checking…
@@ -666,7 +670,9 @@ export default function AccountsPage() {
                 {platform.apiNote}
               </p>
 
-              {isYouTube ? (
+              {!platform.comingSoon && !planIncludes(planId, platform.id) ? (
+                <LockedPlanBody platformName={platform.name} planName={plan.name} neededName={planNeededFor(platform.id).name} connected={connected} />
+              ) : isYouTube ? (
                 <YouTubeCardBody
                   status={ytStatus}
                   checking={ytChecking}
@@ -1496,6 +1502,22 @@ function TikTokTestPost() {
       <button type="button" disabled={busy} onClick={post} className="mt-3 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-50">{busy ? "Posting…" : "Post to TikTok"}</button>
       {msg && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">{msg}</p>}
       {err && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{err}</p>}
+    </div>
+  );
+}
+
+function LockedPlanBody({ platformName, planName, neededName, connected }: { platformName: string; planName: string; neededName: string; connected: boolean }) {
+  return (
+    <div className="mt-4 rounded-xl border border-red-600/25 bg-red-600/[0.05] p-4">
+      <p className="text-sm font-semibold text-zinc-900 dark:text-white">🔒 {platformName} is not included in your {planName} plan</p>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+        {connected
+          ? `Your ${platformName} account stays connected, but posting is locked until you upgrade to ${neededName} or higher.`
+          : `You can't connect ${platformName} on the ${planName} plan. Upgrade to ${neededName} or higher to unlock it.`}
+      </p>
+      <Link href="/billing" className="mt-3 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
+        Upgrade to {neededName} ↗
+      </Link>
     </div>
   );
 }
