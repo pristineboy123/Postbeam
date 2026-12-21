@@ -17,7 +17,7 @@ import {
 } from "@/lib/useVideoDrop";
 
 /** Browser sends the file in 8 MB chunks (multiple of 256 KB). */
-export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; // under Vercel's ~4.5MB body limit
 
 interface UploadInitBody {
   fileSize?: unknown;

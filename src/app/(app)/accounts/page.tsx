@@ -1469,32 +1469,11 @@ function TikTokTestPost() {
   const [err, setErr] = useState<string | null>(null);
   async function post() {
     if (!file || !title.trim()) { setErr("Pick a video and give it a title first."); return; }
-    setBusy(true); setErr(null); setMsg("Starting TikTok post…");
+    setBusy(true); setErr(null);
     try {
-      const initRes = await fetch("/api/tiktok/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), fileSize: file.size }) });
-      const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
-      if (!initRes.ok || !init.started) throw new Error(init.error ?? "Could not start the TikTok post.");
-      const chunkBytes = init.chunkBytes || 10 * 1024 * 1024;
-      let offset = 0;
-      while (offset < file.size) {
-        const remaining = file.size - offset;
-        const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
-        const res = await fetch(`/api/tiktok/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
-        const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
-        if (!res.ok) throw new Error(data.error ?? "Chunk upload failed.");
-        offset = data.receivedBytes ?? offset + chunk.size;
-        setMsg(`Uploading to TikTok… ${Math.round((offset / file.size) * 100)}%`);
-      }
-      setMsg("Uploaded — TikTok is processing…");
-      for (let i = 0; i < 30; i++) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const res = await fetch("/api/tiktok/publish/status", { method: "POST" });
-        const data = (await res.json().catch(() => ({}))) as { status?: string; failReason?: string | null; error?: string };
-        if (data.status === "PUBLISH_COMPLETE") { setMsg("✅ Posted to TikTok (private until audit approves public posting). Check your TikTok profile."); return; }
-        if (data.status === "FAILED") throw new Error(`TikTok processing failed${data.failReason ? `: ${data.failReason}` : ""}.`);
-        setMsg(`TikTok processing… (${data.status ?? "working"})`);
-      }
-      setMsg("Still processing on TikTok — check your profile in a few minutes.");
+      const { publishToTikTok } = await import("@/lib/publish");
+      await publishToTikTok(file, title.trim(), setMsg);
+      setMsg("✅ Posted to TikTok (private until audit approves public posting). Check your TikTok profile.");
     } catch (e) { setErr(e instanceof Error ? e.message : "TikTok post failed."); setMsg(null); }
     finally { setBusy(false); }
   }

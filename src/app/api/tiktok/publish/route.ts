@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     if (!title || !fileSize || fileSize > 2 * 1024 * 1024 * 1024) return NextResponse.json({ error: "Give the video a title and pick a file under 2 GB." }, { status: 400 });
     const fresh = await ensureFreshTikTokConnection(config, connection);
     const session = await initTikTokDirectPost(fresh.connection.accessToken, title, fileSize);
-    const res = NextResponse.json({ started: true, chunkBytes: session.chunkBytes, publishId: session.publishId });
+    const res = NextResponse.json({ started: true, chunkBytes: session.chunkBytes, publishId: session.publishId, uploadUrl: session.uploadUrl });
     await writeTikTokUploadSession(res, request, session, config);
     if (fresh.changed) await writeTikTokConnection(res, request, fresh.connection, config);
     return res;
