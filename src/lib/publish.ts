@@ -49,7 +49,8 @@ export async function publishToTikTok(file: File, title: string, onProgress: Pub
     const res = await fetch("/api/tiktok/publish/status", { method: "POST" });
     const data = (await res.json().catch(() => ({}))) as { status?: string; failReason?: string | null };
     if (data.status === "PUBLISH_COMPLETE") { onProgress("TikTok: posted ✓ (private until audit)"); return; }
+    onProgress(`TikTok: ${data.status ?? "processing"}…`);
     if (data.status === "FAILED") throw new Error(`TikTok processing failed${data.failReason ? `: ${data.failReason}` : ""}.`);
   }
-  onProgress("TikTok: still processing — check your profile soon.");
+  throw new Error("TikTok is still processing after 2 minutes — check TikTok Inbox/private tab, it may appear shortly.");
 }
