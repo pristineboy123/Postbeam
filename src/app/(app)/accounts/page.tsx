@@ -169,6 +169,7 @@ export default function AccountsPage() {
   const [uploadPrivacy, setUploadPrivacy] = useState<
     "private" | "unlisted" | "public"
   >("private");
+  const [uploadFormat, setUploadFormat] = useState<"shorts" | "long">("shorts");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -467,8 +468,14 @@ export default function AccountsPage() {
         body: JSON.stringify({
           fileSize: file.size,
           fileType: file.type || "video/*",
-          title: uploadTitle.trim(),
-          description: uploadDescription,
+          title:
+            uploadFormat === "shorts" && !/#shorts/i.test(uploadTitle)
+              ? `${uploadTitle.trim()} #Shorts`
+              : uploadTitle.trim(),
+          description:
+            uploadFormat === "shorts" && !/#shorts/i.test(uploadDescription)
+              ? `${uploadDescription}\n\n#Shorts`.trim()
+              : uploadDescription,
           tags: uploadTags,
           privacyStatus: uploadPrivacy,
         }),
@@ -705,6 +712,8 @@ export default function AccountsPage() {
                     setTags: setUploadTags,
                     privacy: uploadPrivacy,
                     setPrivacy: setUploadPrivacy,
+                    format: uploadFormat,
+                    setFormat: setUploadFormat,
                     uploading,
                     progress: uploadProgress,
                     previewUrl: uploadPreviewUrl,
@@ -799,6 +808,8 @@ interface UploadFormState {
   setTags: (value: string) => void;
   privacy: "private" | "unlisted" | "public";
   setPrivacy: (value: "private" | "unlisted" | "public") => void;
+  format: "shorts" | "long";
+  setFormat: (value: "shorts" | "long") => void;
   uploading: boolean;
   progress: number | null;
   previewUrl: string | null;
@@ -1109,6 +1120,38 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
               </div>
 
               <div>
+                <span className={labelClass}>Format</span>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Video format">
+                  {(
+                    [
+                      ["shorts", "📱 Shorts"],
+                      ["long", "🎬 Long-form"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={upload.format === value}
+                      onClick={() => upload.setFormat(value)}
+                      className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
+                        upload.format === value
+                          ? "border-red-500 bg-red-500/10 text-zinc-900 dark:text-white"
+                          : "border-zinc-900/15 text-zinc-500 hover:border-red-500/50 dark:border-white/15"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {upload.format === "shorts"
+                    ? "Vertical, up to 3 minutes. Postbeam adds #Shorts for you."
+                    : "Regular YouTube video, any length."}
+                </p>
+              </div>
+
+              <div>
                 <label htmlFor="yt-test-privacy" className={labelClass}>
                   Privacy
                 </label>
@@ -1164,15 +1207,22 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                 {upload.result.privacyStatus
                   ? ` (${upload.result.privacyStatus})`
                   : ""}
-                ! Watch it on YouTube:{" "}
+                !{" "}
                 <a
                   href={upload.result.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="font-semibold underline underline-offset-2"
                 >
-                  {upload.result.url}
+                  Watch on YouTube ↗
                 </a>
+                {upload.result.privacyStatus === "private" && (
+                  <span className="mt-1 block text-xs opacity-80">
+                    It is private, so YouTube only opens it when you are
+                    signed in with the same Google account as this channel.
+                    If YouTube asks you to sign in, switch to that account.
+                  </span>
+                )}
               </p>
             )}
 
