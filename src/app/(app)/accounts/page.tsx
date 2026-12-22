@@ -962,7 +962,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
               ▶️ Upload to YouTube
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Prove the connection works: send one video straight to{" "}
+              Send one video straight to{" "}
               {channel.handle ?? channel.title}. It defaults to{" "}
               <strong>private</strong>, so nobody sees it but you.
             </p>
@@ -1022,12 +1022,32 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   </span>
                 </button>
                 {upload.file && (
-                  <p className="mt-1.5 text-xs text-zinc-500">
-                    {upload.file.name} ·{" "}
-                    {upload.file.size >= 1024 * 1024 * 1024
-                      ? `${(upload.file.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
-                      : `${(upload.file.size / (1024 * 1024)).toFixed(1)} MB`}
-                  </p>
+                  <div className="relative mt-3 overflow-hidden rounded-xl border border-zinc-900/10 bg-black dark:border-white/10">
+                    <video
+                      key={upload.file.name + upload.file.size}
+                      src={URL.createObjectURL(upload.file)}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="max-h-72 w-full"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Remove video"
+                      title="Remove video"
+                      disabled={upload.uploading}
+                      onClick={() => upload.setFile(null)}
+                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-lg leading-none text-white transition hover:bg-red-600 disabled:opacity-50"
+                    >
+                      ✕
+                    </button>
+                    <p className="px-3 py-2 text-xs text-zinc-400">
+                      {upload.file.name} ·{" "}
+                      {upload.file.size >= 1024 * 1024 * 1024
+                        ? `${(upload.file.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
+                        : `${(upload.file.size / (1024 * 1024)).toFixed(1)} MB`}
+                    </p>
+                  </div>
                 )}
               </div>
 
