@@ -55,15 +55,23 @@ export default function Sidebar() {
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <>
-    <div className="sticky top-0 z-40 flex items-center justify-between border-b border-zinc-900/10 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95 md:hidden">
-      <div className="flex items-center gap-2.5">
-        <Image src="/postbeam-logo.jpg" alt="Postbeam logo" width={34} height={34} className="h-[34px] w-[34px] rounded-lg object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
-        <p className="font-semibold leading-tight text-zinc-900 dark:text-white">Postbeam</p>
+    <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-zinc-900/10 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95 md:hidden">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="rounded-xl border border-zinc-900/10 px-3 py-2 text-lg leading-none text-zinc-800 dark:border-white/15 dark:text-white">☰</button>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Image src="/postbeam-logo.jpg" alt="Postbeam logo" width={34} height={34} className="h-[34px] w-[34px] shrink-0 rounded-lg object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
+        <p className="truncate font-semibold leading-tight text-zinc-900 dark:text-white">Postbeam</p>
       </div>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-xl border border-zinc-900/10 px-3 py-2 text-lg leading-none text-zinc-800 dark:border-white/15 dark:text-white">☰</button>
     </div>
     {open && (
       <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/50 md:hidden" />
