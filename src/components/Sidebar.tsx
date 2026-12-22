@@ -43,7 +43,7 @@ export default function Sidebar() {
   const profile = useProfile();
   const plan = planInfo(usePlan());
   const session = useSession();
-  const showAdmin = session?.isOwner === true;
+  const showAdmin = session?.isOwner === true || session?.isAdmin === true;
   useEffect(() => {
     clearLegacyOwnerUnlock();
   }, []);

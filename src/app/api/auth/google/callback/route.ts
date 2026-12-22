@@ -7,7 +7,7 @@ import {
   GOOGLE_VERIFIER_COOKIE,
 } from "@/lib/server/auth";
 import { clearCookie, timingSafeEqual } from "@/lib/server/youtube";
-import { upsertMember } from "@/lib/server/db";
+import { getMemberForSession, upsertMember } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -39,6 +39,8 @@ export async function GET(request: NextRequest) {
   try {
     const session = await exchangeGoogleCode(config, code, verifier);
     await upsertMember(session).catch(() => false);
+    const member = await getMemberForSession(session).catch(() => null);
+    if (member?.blocked) return finish("/?blocked=1");
     const response = finish("/dashboard?welcome=google");
     await writeSession(response, request, session, config);
     return response;

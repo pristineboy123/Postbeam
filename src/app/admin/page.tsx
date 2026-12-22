@@ -28,12 +28,18 @@ interface AdminMember {
   avatarUrl: string | null;
   plan: string;
   status: string;
+  role: "member" | "admin";
+  blocked: boolean;
+  blockReason: string | null;
+  credits: number;
+  connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
 }
 
 interface MembersResponse {
   databaseConnected: boolean;
+  viewerIsOwner?: boolean;
   databaseError?: string | null;
   checkedAt?: string;
   totalMembers: number;
@@ -134,12 +140,14 @@ export default function AdminPage() {
   const billingPeriod = useBillingPeriod();
   const session = useSession();
   const isOwner = session?.isOwner === true;
+  const isAdmin = isOwner || session?.isAdmin === true;
   const checking = session === null;
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
-  const [selectedMember, setSelectedMember] = useState<{
-    name: string; username: string; email: string; plan: string;
-    joined: string; status: string; avatarUrl?: string | null;
-  } | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeBody, setNoticeBody] = useState("");
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
@@ -164,12 +172,12 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (!isOwner) return;
+    if (!isAdmin) return;
     void refreshMembers();
     const onFocus = () => { void refreshMembers(); };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [isOwner, refreshMembers]);
+  }, [isAdmin, refreshMembers]);
 
   useEffect(() => {
     clearLegacyOwnerUnlock();
@@ -195,9 +203,44 @@ export default function AdminPage() {
   if (checking) {
     return <div aria-hidden className="min-h-[40vh]" />;
   }
-  if (!isOwner) {
+  if (!isAdmin) {
     notFound();
   }
+
+  const selectedMember = (membersData?.members ?? []).find((m) => m.id === selectedId) ?? null;
+  const runAction = async (action: string, value: Record<string, unknown> = {}, confirmText?: string) => {
+    if (!selectedMember) return;
+    if (confirmText && !window.confirm(confirmText)) return;
+    setActionBusy(true); setActionMsg(null);
+    try {
+      const res = await fetch("/api/admin/members/action", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: selectedMember.id, action, value }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error ?? "Action failed.");
+      setActionMsg("Done ✓");
+      if (action === "delete") setSelectedId(null);
+      await refreshMembers();
+    } catch (e) {
+      setActionMsg(e instanceof Error ? e.message : "Action failed.");
+    } finally { setActionBusy(false); }
+  };
+  const sendNoticeAll = async () => {
+    if (!noticeTitle.trim() || !noticeBody.trim()) return;
+    if (!window.confirm("Send this notice to ALL members?")) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch("/api/admin/members/action", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberId: null, action: "send-notice", value: { title: noticeTitle.trim(), body: noticeBody.trim() } }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error ?? "Failed.");
+      setActionMsg("Notice sent to all members ✓"); setNoticeTitle(""); setNoticeBody("");
+    } catch (e) { setActionMsg(e instanceof Error ? e.message : "Failed."); }
+    finally { setActionBusy(false); }
+  };
 
   const databaseConnected = membersData?.databaseConnected === true;
   const dbMembers = membersData?.members ?? [];
@@ -263,9 +306,7 @@ export default function AdminPage() {
       <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="min-w-0 flex-1">
-            <strong className="font-semibold">Owner only.</strong> This panel is
-            hidden from every member — you are seeing it because you
-            signed in as the owner ({OWNER_EMAIL}). Numbers below are
+            <strong className="font-semibold">{isOwner ? "Owner console." : "Admin console."}</strong> This panel is hidden from regular members. Numbers below are
             real: {databaseConnected
               ? "every registered member from the database is listed below. Stripe is not connected yet, so MRR shows paid-plan value, collected once Stripe lands."
               : membersData
@@ -294,7 +335,7 @@ export default function AdminPage() {
           </p>
         )}
         <p className="mt-2 text-xs leading-relaxed opacity-80">
-          Signing out hides Admin again. No other account can open it.
+          Signing out hides Admin again. Only the owner and granted admins can open it; member actions are owner-only.
         </p>
       </div>
 
@@ -443,16 +484,7 @@ export default function AdminPage() {
               {ownerMatches && (
               <tr
                 className="cursor-pointer bg-emerald-400/[0.06] transition hover:bg-emerald-400/[0.1]"
-                onClick={() =>
-                  setSelectedMember({
-                    name: ownerName,
-                    username: ownerUsername,
-                    email: session?.user?.email ?? OWNER_EMAIL,
-                    plan: planInfo(planId).name,
-                    joined: "This browser",
-                    status: "Active · owner",
-                  })
-                }
+                onClick={() => setSelectedId(null)}
               >
                 <td className="py-3 pr-4">
                   <span className="flex items-center gap-3">
@@ -504,19 +536,7 @@ export default function AdminPage() {
                   <tr
                     key={member.id}
                     className={`cursor-pointer transition hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] ${isOwnerRow ? "bg-emerald-400/[0.06]" : ""}`}
-                    onClick={() =>
-                      setSelectedMember({
-                        name: displayName,
-                        username,
-                        email: member.email,
-                        plan: planName,
-                        joined,
-                        status: isOwnerRow
-                          ? `${member.status} · owner`
-                          : member.status,
-                        avatarUrl: member.avatarUrl,
-                      })
-                    }
+                    onClick={() => setSelectedId(member.id)}
                   >
                     <td className="py-3 pr-4">
                       <span className="flex items-center gap-3">
@@ -565,40 +585,92 @@ export default function AdminPage() {
           <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar src={selectedMember.avatarUrl || profile.avatarDataUrl} name={selectedMember.name} size={44} />
+                <Avatar src={selectedMember.avatarUrl} name={selectedMember.name || selectedMember.email} size={44} />
                 <div>
-                  <p className="font-semibold text-zinc-900 dark:text-white">
-                    {selectedMember.name}
-                  </p>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">@{selectedMember.username}</p>
+                  <p className="font-semibold text-zinc-900 dark:text-white">{selectedMember.name || selectedMember.email}</p>
+                  <p className="text-sm text-zinc-600 dark:text-zinc-400">@{usernameOf(selectedMember.email)} · {selectedMember.email}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedMember(null)}
-                className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
-              >
-                Close
-              </button>
+              <button type="button" onClick={() => setSelectedId(null)}
+                className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium dark:border-white/15">Close</button>
             </div>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Email</dt>
-                <dd className="mt-0.5 break-all font-medium text-zinc-900 dark:text-white">{selectedMember.email}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Username</dt>
-                <dd className="mt-0.5 font-medium text-zinc-900 dark:text-white">@{selectedMember.username}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Plan</dt>
-                <dd className="mt-0.5 text-zinc-800 dark:text-zinc-200">{selectedMember.plan}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Joined · Status</dt>
-                <dd className="mt-0.5 text-zinc-800 dark:text-zinc-200">{selectedMember.joined} · {selectedMember.status}</dd>
-              </div>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+              {[
+                ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
+                ["Role", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.role],
+                ["Status", selectedMember.blocked ? `Blocked${selectedMember.blockReason ? ` — ${selectedMember.blockReason}` : ""}` : selectedMember.status],
+                ["Joined", selectedMember.createdAt ? new Date(selectedMember.createdAt).toLocaleDateString() : "—"],
+                ["Last seen", selectedMember.lastSeenAt ? new Date(selectedMember.lastSeenAt).toLocaleString() : "—"],
+                ["Credits", formatMoney(selectedMember.credits)],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{k}</dt>
+                  <dd className="mt-0.5 text-zinc-800 dark:text-zinc-200">{v}</dd>
+                </div>
+              ))}
             </dl>
+            {actionMsg && <p className="mt-3 rounded-lg bg-zinc-900/[0.04] px-3 py-2 text-sm dark:bg-white/[0.06]" role="status">{actionMsg}</p>}
+            {isOwner && selectedMember.email.toLowerCase() !== ownerEmail ? (
+              <div className="mt-5 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Plan</span>
+                  {PLANS.map((pl) => (
+                    <button key={pl.id} type="button" disabled={actionBusy || selectedMember.plan === pl.id}
+                      onClick={() => void runAction("set-plan", { plan: pl.id }, `Set ${selectedMember.email} to ${pl.name}?`)}
+                      className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-white/15">
+                      {pl.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {selectedMember.blocked ? (
+                    <button type="button" disabled={actionBusy} onClick={() => void runAction("unblock", {}, `Unblock ${selectedMember.email}?`)}
+                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Unblock</button>
+                  ) : (
+                    <button type="button" disabled={actionBusy}
+                      onClick={() => { const r = window.prompt("Block reason (shown to member):", ""); if (r !== null) void runAction("block", { reason: r }, `Block ${selectedMember.email}?`); }}
+                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Block</button>
+                  )}
+                  {selectedMember.role === "admin" ? (
+                    <button type="button" disabled={actionBusy} onClick={() => void runAction("revoke-admin", {}, `Remove admin from ${selectedMember.email}?`)}
+                      className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Revoke admin</button>
+                  ) : (
+                    <button type="button" disabled={actionBusy} onClick={() => void runAction("grant-admin", {}, `Grant admin to ${selectedMember.email}? They can open Admin and view members/support.`)}
+                      className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Grant admin</button>
+                  )}
+                  <button type="button" disabled={actionBusy} onClick={() => void runAction("reset-connections", {}, `Force-disconnect all platforms for ${selectedMember.email} on their next visit?`)}
+                    className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Reset connections</button>
+                  <button type="button" disabled={actionBusy}
+                    onClick={() => { const a = window.prompt("Credit amount in $ (e.g. 8):", ""); if (a) void runAction("add-credit", { amount: Number(a) }, `Add $${a} credit to ${selectedMember.email}?`); }}
+                    className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Add credit</button>
+                  <button type="button" disabled={actionBusy}
+                    onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit — Stripe not connected yet):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? No money moves until Stripe connects.`); }}
+                    className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Record refund</button>
+                  <button type="button" disabled={actionBusy}
+                    onClick={() => void runAction("delete", {}, `DELETE ${selectedMember.email} permanently? This cannot be undone.`)}
+                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Delete member</button>
+                </div>
+                <div className="rounded-xl border border-zinc-900/10 p-3 dark:border-white/10">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Send notice</p>
+                  <input value={noticeTitle} onChange={(e) => setNoticeTitle(e.target.value)} placeholder="Title"
+                    className="mt-2 w-full rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+                  <textarea value={noticeBody} onChange={(e) => setNoticeBody(e.target.value)} placeholder="Message shown on their dashboard…" rows={2}
+                    className="mt-2 w-full rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" disabled={actionBusy || !noticeTitle.trim() || !noticeBody.trim()}
+                      onClick={() => void runAction("send-notice", { title: noticeTitle.trim(), body: noticeBody.trim() })}
+                      className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Send to this member</button>
+                    <button type="button" disabled={actionBusy || !noticeTitle.trim() || !noticeBody.trim()}
+                      onClick={() => void sendNoticeAll()}
+                      className="rounded-lg border border-sky-500/40 px-3 py-1.5 text-xs font-semibold text-sky-700 disabled:opacity-50 dark:text-sky-300">Send to all members</button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-zinc-500">
+                {isOwner ? "Owner account — protected from changes here." : "Admin view — member actions are owner-only."}
+              </p>
+            )}
           </div>
         )}
       </section>

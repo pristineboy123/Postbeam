@@ -208,6 +208,7 @@ function AuthBanner() {
   const searchParams = useSearchParams();
   const auth = searchParams.get("auth");
   const deleted = searchParams.get("deleted");
+  const blocked = searchParams.get("blocked");
   const messages: Record<string, string> = {
     cancelled: "Google sign-in was cancelled — no account was created.",
     error: "Google sign-in did not finish. Please try again.",
@@ -216,6 +217,14 @@ function AuthBanner() {
     "not-configured":
       "Google sign-in is not configured on this server yet (missing Google keys).",
   };
+  if (blocked === "1") {
+    return (
+      <div role="alert" className="fade-up mx-auto mb-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-red-500/40 bg-red-500/10 px-5 py-3 text-center text-sm text-red-800 dark:text-red-100">
+        <span aria-hidden>⛔</span>
+        <span>Your Postbeam account is suspended. Contact support at postbeamhq@gmail.com if you believe this is a mistake.</span>
+      </div>
+    );
+  }
   if (deleted === "1") {
     return (
       <div

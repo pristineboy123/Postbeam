@@ -4,14 +4,15 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
-import { isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed } from "@/lib/server/db";
+import { isAdminSession, isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
   const session = await readSession(request, config);
-  if (!isOwnerSession(session, config)) {
+  if (!(await isAdminSession(session, config.ownerEmail))) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+  const viewerIsOwner = isOwnerSession(session, config);
   const databaseConnected = isDatabaseConfigured();
   let members: Awaited<ReturnType<typeof listMembers>> = [];
   let databaseError: string | null = null;
@@ -36,6 +37,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(
     {
       databaseConnected,
+      viewerIsOwner,
       databaseError,
       checkedAt: new Date().toISOString(),
       totalMembers: members.length,

@@ -2,10 +2,20 @@
 
 import { useEffect, useState } from "react";
 
+export interface SessionNotice { id: string; title: string; body: string; createdAt: string }
+
 export interface SessionState {
   signedIn: boolean;
   configured: boolean;
   isOwner: boolean;
+  isAdmin?: boolean;
+  role?: string;
+  plan?: string | null;
+  credits?: number;
+  blocked?: boolean;
+  blockReason?: string | null;
+  connectionsResetAt?: string | null;
+  notices?: SessionNotice[];
   user: { name: string; email: string; picture: string | null } | null;
 }
 

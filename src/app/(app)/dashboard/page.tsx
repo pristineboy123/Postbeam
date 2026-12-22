@@ -9,6 +9,7 @@ import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 import { usePlan } from "@/lib/usePlan";
 import { useToasts } from "@/components/Toasts";
+import { useSession } from "@/lib/useSession";
 import {
   connectedCount,
   DEFAULT_CONNECTIONS,
@@ -26,6 +27,16 @@ export default function DashboardPage() {
   const profile = useProfile();
   const plan = usePlan();
   const { toast } = useToasts();
+  const session = useSession();
+  const [dismissedNotices, setDismissedNotices] = useState<string[]>([]);
+  const notices = (session?.notices ?? []).filter((n) => !dismissedNotices.includes(n.id));
+  const dismissNotice = (id: string) => {
+    setDismissedNotices((prev) => [...prev, id]);
+    void fetch("/api/notices/read", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ noticeId: id }),
+    }).catch(() => {});
+  };
   const [local, setLocal] = useState<{
     connections: Connections;
     onboardingDismissed: boolean;
@@ -98,6 +109,18 @@ export default function DashboardPage() {
 
   return (
     <div>
+      {notices.map((notice) => (
+        <section key={notice.id} className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-sky-400/30 bg-sky-400/[0.08] p-4" role="status">
+          <div>
+            <p className="font-semibold text-zinc-900 dark:text-white">📣 {notice.title}</p>
+            <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">{notice.body}</p>
+          </div>
+          <button type="button" onClick={() => dismissNotice(notice.id)} aria-label="Dismiss notice"
+            className="shrink-0 rounded-lg border border-zinc-900/15 px-2.5 py-1 text-xs font-medium dark:border-white/15">
+            Dismiss
+          </button>
+        </section>
+      ))}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <header className="mb-8 flex items-center gap-4">
           <Avatar src={profile.avatarDataUrl} name={profile.name} size={56} />

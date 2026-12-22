@@ -4,7 +4,12 @@ import {
   publicSession,
   readSession,
 } from "@/lib/server/auth";
-import { upsertMemberDetailed } from "@/lib/server/db";
+import {
+  getMemberForSession,
+  isAdminSession,
+  listUnreadNotices,
+  upsertMemberDetailed,
+} from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -12,9 +17,26 @@ export async function GET(request: NextRequest) {
   const saved = session
     ? await upsertMemberDetailed(session)
     : { ok: false, error: null };
+  const member = session
+    ? await getMemberForSession(session).catch(() => null)
+    : null;
+  const notices = member && !member.blocked
+    ? await listUnreadNotices(member.id).catch(() => [])
+    : [];
   return NextResponse.json(
-    { ...publicSession(session, config), memberSaved: saved.ok, memberError: saved.error },
     {
-    headers: { "Cache-Control": "no-store" },
-  });
+      ...publicSession(session, config),
+      isAdmin: await isAdminSession(session, config.ownerEmail).catch(() => false),
+      role: member?.role ?? "member",
+      plan: member?.plan ?? null,
+      credits: member?.credits ?? 0,
+      blocked: member?.blocked ?? false,
+      blockReason: member?.blockReason ?? null,
+      connectionsResetAt: member?.connectionsResetAt ?? null,
+      notices,
+      memberSaved: saved.ok,
+      memberError: saved.error,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

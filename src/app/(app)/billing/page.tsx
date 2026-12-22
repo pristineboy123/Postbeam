@@ -101,6 +101,16 @@ export default function BillingPage() {
 
   return (
     <div>
+      <section className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5" aria-label="Account credits">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">Account credits</p>
+        <p className="mt-1 text-3xl font-semibold text-zinc-900 dark:text-white">
+          {formatMoney(session?.credits ?? 0)}
+        </p>
+        <p className="mt-1 text-xs text-zinc-500">
+          Credits and recorded refunds from Postbeam support. Stripe is not
+          connected yet, so credits apply once payments open.
+        </p>
+      </section>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader
           title="Choose your plan"
