@@ -114,7 +114,11 @@ export class YouTubeApiError extends Error {
   code: string;
 
   constructor(message: string, status = 502, code = "youtube_api_error") {
-    super(message);
+    super(
+      /exceeded the number of videos they may upload/i.test(message)
+        ? "YouTube says this channel has hit its upload limit for now. This is a YouTube limit on the channel, not a Postbeam limit — admin or not. Wait a few hours (limits reset daily) or upload directly on youtube.com, then try Postbeam again."
+        : message,
+    );
     this.name = "YouTubeApiError";
     this.status = status;
     this.code = code;
