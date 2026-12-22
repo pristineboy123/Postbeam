@@ -27,6 +27,7 @@ export default function ChatWidget() {
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -37,8 +38,8 @@ export default function ChatWidget() {
   } | null>(null);
 
   const clampPos = (x: number, y: number) => {
-    const w = buttonRef.current?.offsetWidth ?? 132;
-    const h = buttonRef.current?.offsetHeight ?? 50;
+    const w = buttonRef.current?.offsetWidth ?? 84;
+    const h = buttonRef.current?.offsetHeight ?? 84;
     return {
       x: Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - w - EDGE)),
       y: Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - h - EDGE)),
@@ -79,11 +80,13 @@ export default function ChatWidget() {
     const dy = e.clientY - drag.startY;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     drag.moved = true;
+    setDragging(true);
     setPos(clampPos(drag.originX + dx, drag.originY + dy));
   }
   function onPointerUp(e: React.PointerEvent<HTMLButtonElement>) {
     const drag = dragRef.current;
     dragRef.current = null;
+    setDragging(false);
     if (!drag || drag.pointerId !== e.pointerId) return;
     if (!drag.moved) {
       setOpen(true); 
@@ -91,7 +94,7 @@ export default function ChatWidget() {
     }
     setPos((prev) => {
       if (!prev) return prev;
-      const w = buttonRef.current?.offsetWidth ?? 132;
+      const w = buttonRef.current?.offsetWidth ?? 84;
       const snapped = clampPos(
         prev.x + w / 2 < window.innerWidth / 2
           ? EDGE
@@ -109,7 +112,7 @@ export default function ChatWidget() {
     if (!pos || typeof window === "undefined") return {};
     const width = Math.min(380, window.innerWidth - 16);
     const height = Math.min(560, window.innerHeight - 16);
-    const btnH = buttonRef.current?.offsetHeight ?? 50;
+    const btnH = buttonRef.current?.offsetHeight ?? 84;
     const left = Math.min(Math.max(8, pos.x), window.innerWidth - width - 8);
     const above = pos.y - height - 12;
     const top = above >= 8
@@ -169,15 +172,23 @@ export default function ChatWidget() {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => { dragRef.current = null; }}
+          onPointerCancel={() => { dragRef.current = null; setDragging(false); }}
           aria-label="Chat with Beam, the Postbeam assistant (drag to move)"
           title="Chat with Beam — drag to move"
           style={pos ? { left: pos.x, top: pos.y } : undefined}
-          className={`fixed z-50 flex touch-none select-none items-center gap-2 rounded-full bg-red-600 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg shadow-red-600/30 hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400 ${pos ? "" : "bottom-5 right-5"}`}
+          className={`beam-pop fixed z-50 h-[84px] w-[84px] touch-none select-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d2e] focus-visible:ring-offset-2 ${dragging ? "cursor-grabbing" : "cursor-grab"} ${pos ? "" : "bottom-5 right-5"}`}
         >
-          <Avatar name="Beam" size={34} className="ring-white/40" />
-          Chat
-          <span aria-hidden>💬</span>
+          <span aria-hidden className="beam-ring absolute inset-[7px] rounded-full border-[3px] border-[#e11d2e]/80" />
+          <span aria-hidden className="beam-ring beam-ring-delay absolute inset-[7px] rounded-full border-2 border-[#f04438]/60" />
+          <span aria-hidden className={`beam-float absolute inset-[11px] block overflow-visible rounded-full bg-black shadow-[0_10px_28px_rgba(225,29,46,0.45)] ring-2 ring-[#e11d2e] ${dragging ? "[animation-play-state:paused]" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/postbeam-logo.jpg" alt="" draggable={false} className="h-full w-full scale-[1.12] rounded-full object-cover" />
+          </span>
+          <span aria-hidden className="absolute bottom-0 right-0 flex h-[32px] w-[32px] items-center justify-center gap-[3px] rounded-full bg-white shadow-lg ring-2 ring-[#e11d2e] dark:bg-zinc-900">
+            <span className="beam-bar h-[13px] w-[3.5px] rounded-full bg-[#e11d2e]" />
+            <span className="beam-bar beam-bar-2 h-[17px] w-[3.5px] rounded-full bg-[#e11d2e]" />
+            <span className="beam-bar beam-bar-3 h-[11px] w-[3.5px] rounded-full bg-[#e11d2e]" />
+          </span>
         </button>
       )}
 

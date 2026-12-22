@@ -53,3 +53,33 @@ input[type="datetime-local"] {
     animation: none;
   }
 }
+
+@keyframes beam-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  60% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.beam-pop { animation: beam-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes beam-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.04); }
+}
+.beam-float { animation: beam-float 2.6s ease-in-out infinite; }
+@keyframes beam-ring {
+  0% { opacity: 0.9; transform: scale(0.92); }
+  70% { opacity: 0.25; }
+  100% { opacity: 0; transform: scale(1.28); }
+}
+.beam-ring { animation: beam-ring 2s ease-out infinite; pointer-events: none; }
+.beam-ring-delay { animation-delay: 1s; }
+@keyframes beam-bar {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+.beam-bar { transform-origin: center; animation: beam-bar 0.9s ease-in-out infinite; }
+.beam-bar-2 { animation-delay: 0.18s; }
+.beam-bar-3 { animation-delay: 0.36s; }
+@media (prefers-reduced-motion: reduce) {
+  .beam-pop, .beam-float, .beam-ring, .beam-bar { animation: none; }
+  .beam-ring { opacity: 0.5; }
+}
