@@ -44,6 +44,7 @@ interface MembersResponse {
   checkedAt?: string;
   totalMembers: number;
   planCounts: Record<string, number>;
+  billing?: { mrr: number; activeSubscriptions: number; collectedSandbox: number; collectedLive: number; paymentsCount: number };
   members: AdminMember[];
   deletionFeedback?: {
     total: number;
@@ -320,13 +321,16 @@ export default function AdminPage() {
     ? matchingDbMembers
     : matchingDbMembers.slice(0, ownerMatches ? 9 : 10);
   const showingCount = visibleDbMembers.length + (ownerMatches ? 1 : 0);
-  const mrr = dbMembers
-    .filter((m) => m.email.toLowerCase() !== ownerEmail)
-    .reduce(
-      (sum, m) =>
-        sum + (PLANS.find((plan) => plan.id === m.plan)?.pricePerMonth ?? 0),
-      0,
-    );
+  const billing = membersData?.billing;
+  const mrr = billing
+    ? billing.mrr
+    : dbMembers
+        .filter((m) => m.email.toLowerCase() !== ownerEmail)
+        .reduce(
+          (sum, m) =>
+            sum + (PLANS.find((plan) => plan.id === m.plan)?.pricePerMonth ?? 0),
+          0,
+        );
   const scheduled = posts.filter((p) => p.status === "scheduled").length;
   const posted = posts.filter((p) => p.status === "posted").length;
   const drafts = posts.filter((p) => p.status === "draft").length;
@@ -355,7 +359,7 @@ export default function AdminPage() {
           <p className="min-w-0 flex-1">
             <strong className="font-semibold">{isOwner ? "Owner console." : "Admin console."}</strong> This panel is hidden from regular members. Numbers below are
             real: {databaseConnected
-              ? "every registered member from the database is listed below. Stripe is not connected yet, so MRR shows paid-plan value, collected once Stripe lands."
+              ? "every registered member from the database is listed below. Payments run through Bachs (sandbox until verification approves live payments); MRR and collected totals come from real Bachs subscriptions and invoices."
               : membersData
                 ? "the member database is not connected yet (DATABASE_URL missing on Vercel), so only your owner row shows. Connect Neon and every registration appears here."
                 : "loading registered members from the database…"}
@@ -396,7 +400,11 @@ export default function AdminPage() {
         <OverviewCard
           label="Monthly recurring revenue (MRR)"
           value={formatMoney(mrr)}
-          hint="Paid-plan value of real members. Collected revenue starts when Stripe connects."
+          hint={
+            billing
+              ? `${billing.activeSubscriptions} active Bachs subscription${billing.activeSubscriptions === 1 ? "" : "s"} · collected $${billing.collectedLive.toFixed(2)} live, $${billing.collectedSandbox.toFixed(2)} in sandbox test payments`
+              : "From real Bachs subscriptions."
+          }
           badge="real"
         />
         <OverviewCard
@@ -432,7 +440,7 @@ export default function AdminPage() {
             <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Real members per plan. Owner has Professional access; collected MRR starts with Stripe.
+            Real members per plan. Owner has Professional access; MRR counts live Bachs subscriptions only.
           </p>
           <div className="mt-4 space-y-4">
             {PLANS.map((plan) => (
@@ -732,7 +740,7 @@ export default function AdminPage() {
                     onClick={() => { const a = window.prompt("Credit amount in $ (e.g. 8):", ""); if (a) void runAction("add-credit", { amount: Number(a) }, `Add $${a} credit to ${selectedMember.email}?`); }}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Add credit</button>
                   <button type="button" disabled={actionBusy}
-                    onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit — Stripe not connected yet):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? No money moves until Stripe connects.`); }}
+                    onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit; refund the card in the Bachs dashboard):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? This records credit only — refund the actual payment in Bachs.`); }}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Record refund</button>
                   <button type="button" disabled={actionBusy}
                     onClick={() => void runAction("delete", {}, `DELETE ${selectedMember.email} permanently? This cannot be undone.`)}

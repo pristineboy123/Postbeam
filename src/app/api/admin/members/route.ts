@@ -4,7 +4,7 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
-import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
+import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, getBillingSummary, listMembers, sanitizeDbError, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   const databaseConnected = isDatabaseConfigured();
   let members: Awaited<ReturnType<typeof listMembers>> = [];
   let deletionFeedback: DeletionFeedbackSummary = { total: 0, counts: [], recent: [] };
+  let billing = { mrr: 0, activeSubscriptions: 0, collectedSandbox: 0, collectedLive: 0, paymentsCount: 0 };
   let databaseError: string | null = null;
   if (databaseConnected && session) {
     const saved = await upsertMemberDetailed(session);
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
     try {
       members = await listMembers();
       deletionFeedback = await getDeletionFeedbackSummary();
+      billing = await getBillingSummary().catch(() => billing);
     } catch (error) {
       databaseError = sanitizeDbError(error);
     }
@@ -46,6 +48,7 @@ export async function GET(request: NextRequest) {
       planCounts,
       members,
       deletionFeedback,
+      billing,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

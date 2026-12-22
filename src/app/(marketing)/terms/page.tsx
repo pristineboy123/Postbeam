@@ -117,11 +117,12 @@ export default function TermsPage() {
                 we will give notice before a price change affects your renewal.
               </p>
               <p>
-                Payments will be processed by <strong>Stripe</strong>, which is
-                not connected yet — no charges are taken during the preview,
-                and choosing a plan in the preview does not bill you. When
-                billing launches, paid plans renew automatically until you
-                cancel, and taxes may apply depending on where you live.
+                Payments are processed by <strong>Bachs</strong>. Paid plans
+                renew automatically until you cancel; cancelling stops the
+                next renewal and you keep the plan until the end of the paid
+                period. Taxes may apply depending on where you live. While
+                Bachs account verification is in progress, checkout runs in
+                test mode and no real charges are taken.
               </p>
             </>
           ),
@@ -289,7 +290,7 @@ export default function TermsPage() {
           body: (
             <p>
               We will update these terms as Postbeam launches new pieces
-              (platform connections, Stripe billing, X and LinkedIn) and change
+              (platform connections, billing, X and LinkedIn) and change
               the effective date at the top. For significant changes we will
               announce them in the app or by email, and continuing to use
               Postbeam after a change means you accept the updated terms.

@@ -61,8 +61,8 @@ const SYSTEMS: {
     tone: "connecting",
   },
   {
-    name: "Payments (Stripe)",
-    detail: "Plans and pricing are set; Stripe billing is not connected yet, so nothing is charged.",
+    name: "Payments (Bachs)",
+    detail: "Bachs checkout and subscriptions are integrated and running in sandbox test mode while account verification completes; no real money is taken yet.",
     label: "Connecting",
     tone: "connecting",
   },

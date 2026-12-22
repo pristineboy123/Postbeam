@@ -31,7 +31,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["cancel", "refund", "money back", "unsubscribe"],
     reply:
-      "You can cancel anytime — there's no lock-in. Right now payments aren't connected yet (Stripe is the next step), so no card has been charged and there's nothing to refund. Once payments are live, cancelling will stop the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Basic monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Professional, there is no discount offer. If something's wrong, open a support ticket and we'll sort it out.",
+      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Basic monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Professional, there is no discount offer. If something's wrong, open a support ticket and we'll sort it out.",
     action: { label: "Open Support", href: "/support" },
   },
   {
@@ -43,13 +43,13 @@ const RULES: BotRule[] = [
   {
     keywords: ["price", "pricing", "plan", "cost", "how much", "basic", "creator", "professional", "free plan", "upgrade", "subscription", "dollar"],
     reply:
-      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Basic — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Professional — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Professional at launch.\nPayments aren't connected yet (Stripe is next), so upgrading is a preview for now — no card is charged.",
+      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Basic — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Professional — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Professional at launch.\nCheckout runs through Bachs secure checkout; while account verification completes it is in test mode, so no real money moves yet.",
     action: { label: "See plans", href: "/billing" },
   },
   {
-    keywords: ["billing", "pay", "payment", "card", "stripe", "charge", "invoice"],
+    keywords: ["billing", "pay", "payment", "card", "bachs", "charge", "invoice"],
     reply:
-      "Billing lives on the Billing & plans page. Honest status: payments are not connected yet — Stripe is the next step. The checkout you see is a labelled preview: card fields are disabled, no card is charged, and card numbers are never collected or stored.",
+      "Billing lives on the Billing & plans page. Checkout runs through Bachs secure checkout — card numbers are never collected or stored by Postbeam. While Bachs account verification completes, checkout is in sandbox test mode and no real money moves.",
     action: { label: "Billing & plans", href: "/billing" },
   },
   {

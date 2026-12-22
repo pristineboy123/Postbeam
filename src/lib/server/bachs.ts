@@ -1,0 +1,271 @@
+import {
+  BACHS_CATALOG,
+  bachsBaseUrl,
+  bachsEnvironment,
+  catalogItem,
+  type BachsEnvironment,
+  type CatalogItem,
+} from "./bachsShared";
+import { cacheBachsProduct, getCachedBachsProduct } from "./db";
+
+/**
+ * Server-only Bachs API client. The secret key comes from the
+ * BACHS_SECRET_KEY environment variable and is never sent to the browser
+ * or written to logs. Environment (sandbox vs live) is derived from the
+ * key prefix, so going live is only a key swap in Vercel.
+ */
+
+export class BachsNotConfiguredError extends Error {
+  constructor() {
+    super("Payments are not configured yet.");
+    this.name = "BachsNotConfiguredError";
+  }
+}
+
+export class BachsApiError extends Error {
+  status: number;
+  code: string | null;
+  constructor(status: number, message: string, code: string | null) {
+    super(message);
+    this.name = "BachsApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function cleanEnv(value: string | undefined): string {
+  return value?.trim().replace(/^["']|["']$/g, "") ?? "";
+}
+
+export function bachsSecretKey(): string {
+  return cleanEnv(process.env.BACHS_SECRET_KEY);
+}
+
+export function bachsWebhookSecret(): string {
+  return cleanEnv(process.env.BACHS_WEBHOOK_SECRET);
+}
+
+export function bachsConfigured(): boolean {
+  return bachsEnvironment(bachsSecretKey()) !== null;
+}
+
+export function currentBachsEnvironment(): BachsEnvironment | null {
+  return bachsEnvironment(bachsSecretKey());
+}
+
+async function bachsRequest<T>(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: Record<string, unknown>,
+): Promise<T> {
+  const key = bachsSecretKey();
+  const env = bachsEnvironment(key);
+  if (!env) throw new BachsNotConfiguredError();
+  const response = await fetch(`${bachsBaseUrl(env)}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...(method === "POST"
+        ? { "Idempotency-Key": crypto.randomUUID() }
+        : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  const data = (await response.json().catch(() => ({}))) as Record<
+    string,
+    unknown
+  >;
+  if (!response.ok) {
+    const errorObj =
+      data.error && typeof data.error === "object"
+        ? (data.error as Record<string, unknown>)
+        : data;
+    const message =
+      typeof errorObj.message === "string"
+        ? errorObj.message
+        : `Bachs request failed (${response.status}).`;
+    const code = typeof errorObj.code === "string" ? errorObj.code : null;
+    // Never log the key or request body — status/code/message only.
+    console.error(
+      `[postbeam] Bachs ${method} ${path} failed: ${response.status} ${code ?? ""} ${message}`.trim(),
+    );
+    throw new BachsApiError(response.status, message, code);
+  }
+  return data as T;
+}
+
+interface BachsProduct {
+  id: string;
+  name?: string;
+  status?: string;
+  metadata?: Record<string, unknown> | null;
+  price?: { amount?: string; currency?: string } | null;
+  billing_cycle?: { interval?: string; frequency?: number } | null;
+}
+
+const productCache = new Map<string, string>();
+
+/**
+ * Resolve a catalog SKU to a Bachs product id, creating the product once
+ * if needed. Idempotent across restarts: DB cache first, then a metadata
+ * lookup (postbeam_sku) in the Bachs catalog, then create.
+ */
+export async function ensureBachsProduct(sku: string): Promise<string> {
+  const item = catalogItem(sku);
+  if (!item) throw new Error(`Unknown Postbeam plan SKU: ${sku}`);
+  const env = currentBachsEnvironment();
+  if (!env) throw new BachsNotConfiguredError();
+  const cacheKey = `${env}:${sku}`;
+  const inMemory = productCache.get(cacheKey);
+  if (inMemory) return inMemory;
+
+  const cached = await getCachedBachsProduct(env, sku).catch(() => null);
+  if (cached) {
+    productCache.set(cacheKey, cached);
+    return cached;
+  }
+
+  // Listing needs products:read; a write-only key gets a 403 here.
+  // That is fine — fall through to create, and the DB cache above makes
+  // sure it only happens once per environment.
+  const existing = await findProductBySku(item).catch((error) => {
+    if (error instanceof BachsApiError && (error.status === 401 || error.status === 403)) {
+      return null;
+    }
+    throw error;
+  });
+  if (existing) {
+    productCache.set(cacheKey, existing);
+    await cacheBachsProduct(env, sku, existing).catch(() => undefined);
+    return existing;
+  }
+
+  const created = await bachsRequest<BachsProduct>("POST", "/v1/products", {
+    name: item.name,
+    description: item.description,
+    price: { price_type: "fixed", currency: "USD", amount: item.amount },
+    billing_cycle: { interval: item.interval, frequency: 1 },
+    metadata: {
+      postbeam_sku: item.sku,
+      postbeam_plan: item.plan,
+      postbeam_period: item.period,
+      postbeam_kind: item.kind,
+    },
+  });
+  if (!created.id) throw new Error("Bachs did not return a product id.");
+  productCache.set(cacheKey, created.id);
+  await cacheBachsProduct(env, sku, created.id).catch(() => undefined);
+  return created.id;
+}
+
+async function findProductBySku(item: CatalogItem): Promise<string | null> {
+  let cursor: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const query = new URLSearchParams({ limit: "100" });
+    if (cursor) query.set("cursor", cursor);
+    const data = await bachsRequest<{
+      items?: BachsProduct[];
+      pagination?: { next_cursor?: string | null; next?: string | null };
+    }>("GET", `/v1/products?${query.toString()}`);
+    for (const product of data.items ?? []) {
+      if (
+        product.status !== "archived" &&
+        product.metadata?.postbeam_sku === item.sku
+      ) {
+        return product.id;
+      }
+    }
+    cursor = data.pagination?.next_cursor ?? data.pagination?.next ?? null;
+    if (!cursor) break;
+  }
+  return null;
+}
+
+export interface CreateCheckoutInput {
+  sku: string;
+  memberId: string;
+  email: string;
+  name: string;
+  bachsCustomerId: string | null;
+  plan: string;
+  period: string;
+  siteUrl: string;
+}
+
+export interface CheckoutSessionResult {
+  checkoutId: string;
+  checkoutUrl: string;
+}
+
+export async function createBachsCheckout(
+  input: CreateCheckoutInput,
+): Promise<CheckoutSessionResult> {
+  const productId = await ensureBachsProduct(input.sku);
+  const body: Record<string, unknown> = {
+    product_cart: [{ product_id: productId, quantity: 1 }],
+    customer: input.bachsCustomerId
+      ? { customer_id: input.bachsCustomerId }
+      : { email: input.email, name: input.name || undefined },
+    reference: `postbeam-${input.memberId}-${Date.now()}`.slice(0, 128),
+    metadata: {
+      member_id: input.memberId,
+      plan: input.plan,
+      period: input.period,
+      sku: input.sku,
+    },
+  };
+  // Bachs refuses localhost/private redirect URLs, even in sandbox.
+  if (/^https:\/\//.test(input.siteUrl)) {
+    body.success_url = `${input.siteUrl}/billing/success`;
+    body.cancel_url = `${input.siteUrl}/billing/cancelled`;
+  }
+  const session = await bachsRequest<{
+    checkout_id?: string;
+    id?: string;
+    checkout_url?: string;
+  }>("POST", "/v1/checkout-sessions", body);
+  if (!session.checkout_url) {
+    throw new Error("Bachs did not return a checkout URL.");
+  }
+  return {
+    checkoutId: session.checkout_id ?? session.id ?? "",
+    checkoutUrl: session.checkout_url,
+  };
+}
+
+/**
+ * Move a subscription to another catalog product. proration "none" is
+ * used for the intro→$8 and retention→$8 switches (no mid-cycle charge);
+ * "invoice_now" for member-chosen plan changes.
+ */
+export async function switchBachsSubscriptionProduct(
+  subscriptionId: string,
+  sku: string,
+  prorationBehavior: "none" | "invoice_now" | "next_cycle",
+): Promise<Record<string, unknown>> {
+  const productId = await ensureBachsProduct(sku);
+  return bachsRequest<Record<string, unknown>>(
+    "PATCH",
+    `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    { product_id: productId, proration_behavior: prorationBehavior },
+  );
+}
+
+export async function cancelBachsSubscription(
+  subscriptionId: string,
+  reason: string,
+): Promise<Record<string, unknown>> {
+  return bachsRequest<Record<string, unknown>>(
+    "DELETE",
+    `/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+    {
+      cancel_at_period_end: true,
+      reason: reason.slice(0, 255) || "Customer requested cancellation",
+    },
+  );
+}
+
+export { BACHS_CATALOG };

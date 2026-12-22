@@ -5,7 +5,7 @@ import LegalPage from "@/components/LegalPage";
 export const metadata: Metadata = {
   title: "Security",
   description:
-    "How Postbeam protects your account: Google/Apple sign-in, no passwords, server-side platform tokens, least-privilege permissions and Stripe payments.",
+    "How Postbeam protects your account: Google/Apple sign-in, no passwords, server-side platform tokens, least-privilege permissions and Bachs payments.",
 };
 
 export default function SecurityPage() {
@@ -23,7 +23,7 @@ export default function SecurityPage() {
         "Sign-in is Google or Apple only. Postbeam has no passwords, so there is no Postbeam password to leak, guess or reuse.",
         "Platform access tokens live on the server, never in your browser, and are never shown to anyone.",
         "Postbeam asks each platform only for the permissions it needs to post and read your stats — nothing more, and you can revoke access anytime.",
-        "Card payments go through Stripe. Your card number never touches Postbeam's servers.",
+        "Payments go through Bachs secure checkout. Your card number never touches Postbeam's servers.",
         "You can export your data anytime from Profile, and ask us to delete your account through Support.",
       ]}
       sections={[
@@ -87,12 +87,14 @@ export default function SecurityPage() {
           ),
         },
         {
-          heading: "Payments through Stripe",
+          heading: "Payments through Bachs",
           body: (
             <p>
-              Paid plans are billed by <strong>Stripe</strong>, one of the
-              world&apos;s largest payment processors. Your card details are
-              entered on Stripe&apos;s secure checkout and{" "}
+              Paid plans are billed by <strong>Bachs</strong>, a payments
+              platform built for African and global internet businesses,
+              with PCI DSS card handling and 3D Secure confirmation for
+              international cards. Your card details are entered on
+              Bachs&apos; secure checkout and{" "}
               <strong>never touch Postbeam&apos;s servers</strong> — we only
               receive confirmation that a payment succeeded, plus the last
               four digits for your receipts.

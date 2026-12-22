@@ -52,7 +52,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel my plan? What is the refund policy?",
     answer:
-      "You can cancel anytime — there is no lock-in. Right now payments are not connected yet (Stripe is the next step), so no card has been charged and there is nothing to refund; checkout on the Billing page stays disabled until Stripe connects. Once payments are live, cancelling will stop the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Basic monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Professional, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
+      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Basic monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Professional, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
   },
   {
     question: "My video didn't post. What went wrong?",

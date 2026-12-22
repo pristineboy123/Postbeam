@@ -11,6 +11,11 @@ export interface SessionState {
   isAdmin?: boolean;
   role?: string;
   plan?: string | null;
+  billingPeriod?: string | null;
+  paymentsCount?: number;
+  subscriptionStatus?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  currentPeriodEnd?: string | null;
   credits?: number;
   blocked?: boolean;
   blockReason?: string | null;

@@ -40,7 +40,12 @@ export function usePlan(): PlanId {
 }
 
 export function useBillingPeriod(): BillingPeriod {
-  return usePlanValue(loadBillingPeriod, "monthly");
+  const period = usePlanValue(loadBillingPeriod, "monthly");
+  const session = useSession();
+  if (session?.signedIn) {
+    return session.billingPeriod === "yearly" ? "yearly" : "monthly";
+  }
+  return period;
 }
 
 export function useRetentionOffer(): RetentionOffer | null {
@@ -48,5 +53,8 @@ export function useRetentionOffer(): RetentionOffer | null {
 }
 
 export function usePaymentsCount(): number {
-  return usePlanValue(loadPaymentsCount, 0);
+  const count = usePlanValue(loadPaymentsCount, 0);
+  const session = useSession();
+  if (session?.signedIn) return session.paymentsCount ?? 0;
+  return count;
 }

@@ -116,6 +116,48 @@ async function ensureMembersTable(
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
       await sql`CREATE INDEX IF NOT EXISTS support_messages_ticket_idx ON support_messages (ticket_id, created_at)`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS bachs_customer_id TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS bachs_subscription_id TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS billing_period TEXT NOT NULL DEFAULT 'monthly'`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_status TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_amount NUMERIC`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS current_period_end TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS cancel_at_period_end BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS payments_count INTEGER NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS intro_used BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS retention_state TEXT NOT NULL DEFAULT 'none'`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS last_cancel_reason TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS last_cancel_at TIMESTAMPTZ`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS billing_products (
+          environment TEXT NOT NULL,
+          sku TEXT NOT NULL,
+          product_id TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (environment, sku)
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS billing_events (
+          id TEXT PRIMARY KEY,
+          type TEXT NOT NULL,
+          processed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS billing_payments (
+          id TEXT PRIMARY KEY,
+          member_id TEXT,
+          subscription_id TEXT,
+          environment TEXT NOT NULL DEFAULT 'sandbox',
+          kind TEXT NOT NULL DEFAULT 'invoice',
+          status TEXT NOT NULL DEFAULT 'paid',
+          amount NUMERIC NOT NULL DEFAULT 0,
+          currency TEXT NOT NULL DEFAULT 'USD',
+          plan TEXT,
+          period TEXT,
+          paid_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS billing_payments_member_idx ON billing_payments (member_id, paid_at DESC)`;
       await sql`
         CREATE TABLE IF NOT EXISTS refund_records (
           id TEXT PRIMARY KEY,
@@ -653,4 +695,359 @@ export async function markSupportTicketRead(
   } else {
     await sql`UPDATE support_tickets SET member_unread = false WHERE id = ${ticketId}`;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Bachs billing state. members.plan stays the single source of truth for
+// plan-gating; these columns/tables mirror the Bachs subscription and the
+// real payment history behind it. No mock data: rows only appear from
+// verified webhooks.
+// ---------------------------------------------------------------------------
+
+export interface BillingState {
+  memberId: string;
+  email: string;
+  plan: string;
+  period: string;
+  bachsCustomerId: string | null;
+  bachsSubscriptionId: string | null;
+  subscriptionStatus: string | null;
+  subscriptionAmount: number | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  paymentsCount: number;
+  introUsed: boolean;
+  retentionState: string;
+}
+
+const BILLING_SELECT = `
+  SELECT id, email, plan, billing_period, bachs_customer_id,
+    bachs_subscription_id, subscription_status, subscription_amount,
+    current_period_end, cancel_at_period_end, payments_count, intro_used,
+    retention_state
+  FROM members`;
+
+function mapBillingState(row: Record<string, unknown>): BillingState {
+  return {
+    memberId: String(row.id),
+    email: String(row.email ?? ""),
+    plan: String(row.plan ?? "free"),
+    period: row.billing_period === "yearly" ? "yearly" : "monthly",
+    bachsCustomerId: row.bachs_customer_id ? String(row.bachs_customer_id) : null,
+    bachsSubscriptionId: row.bachs_subscription_id
+      ? String(row.bachs_subscription_id)
+      : null,
+    subscriptionStatus: row.subscription_status
+      ? String(row.subscription_status)
+      : null,
+    subscriptionAmount:
+      row.subscription_amount === null || row.subscription_amount === undefined
+        ? null
+        : Number(row.subscription_amount),
+    currentPeriodEnd: isoValue(row.current_period_end) || null,
+    cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+    paymentsCount: Number(row.payments_count ?? 0),
+    introUsed: Boolean(row.intro_used),
+    retentionState: String(row.retention_state ?? "none"),
+  };
+}
+
+export async function getBillingStateForSession(
+  session: PostbeamSession,
+): Promise<BillingState | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${BILLING_SELECT} WHERE id = $1 OR email = $2 LIMIT 1`,
+    [session.sub, session.email.toLowerCase()],
+  )) as Array<Record<string, unknown>>;
+  return rows[0] ? mapBillingState(rows[0]) : null;
+}
+
+export async function getBillingStateByMemberId(
+  memberId: string,
+): Promise<BillingState | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(`${BILLING_SELECT} WHERE id = $1 LIMIT 1`, [
+    memberId,
+  ])) as Array<Record<string, unknown>>;
+  return rows[0] ? mapBillingState(rows[0]) : null;
+}
+
+/** Find the member a Bachs event belongs to, by any identifier we stored. */
+export async function findBillingMember(input: {
+  memberId?: string | null;
+  subscriptionId?: string | null;
+  customerId?: string | null;
+  email?: string | null;
+}): Promise<BillingState | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${BILLING_SELECT}
+     WHERE ($1::text IS NOT NULL AND id = $1)
+        OR ($2::text IS NOT NULL AND bachs_subscription_id = $2)
+        OR ($3::text IS NOT NULL AND bachs_customer_id = $3)
+        OR ($4::text IS NOT NULL AND email = $4)
+     ORDER BY CASE WHEN id = $1 THEN 0
+                   WHEN bachs_subscription_id = $2 THEN 1
+                   WHEN bachs_customer_id = $3 THEN 2 ELSE 3 END
+     LIMIT 1`,
+    [
+      input.memberId ?? null,
+      input.subscriptionId ?? null,
+      input.customerId ?? null,
+      input.email ? input.email.toLowerCase() : null,
+    ],
+  )) as Array<Record<string, unknown>>;
+  return rows[0] ? mapBillingState(rows[0]) : null;
+}
+
+export interface BillingStateUpdate {
+  plan?: string;
+  period?: string;
+  bachsCustomerId?: string | null;
+  bachsSubscriptionId?: string | null;
+  subscriptionStatus?: string | null;
+  subscriptionAmount?: number | null;
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  introUsed?: boolean;
+  retentionState?: string;
+}
+
+export async function updateBillingState(
+  memberId: string,
+  update: BillingStateUpdate,
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) throw new Error("DATABASE_URL is not set on the server.");
+  await ensureMembersTable(sql);
+  // Owner always keeps Professional access regardless of billing events.
+  const member = await getBillingStateByMemberId(memberId);
+  const plan =
+    member && member.email.toLowerCase() === OWNER_EMAIL.toLowerCase()
+      ? "professional"
+      : (update.plan ?? null);
+  await sql`
+    UPDATE members SET
+      plan = COALESCE(${plan}, plan),
+      billing_period = COALESCE(${update.period ?? null}, billing_period),
+      bachs_customer_id = COALESCE(${update.bachsCustomerId ?? null}, bachs_customer_id),
+      bachs_subscription_id = CASE
+        WHEN ${update.bachsSubscriptionId === null} THEN NULL
+        ELSE COALESCE(${update.bachsSubscriptionId ?? null}, bachs_subscription_id) END,
+      subscription_status = COALESCE(${update.subscriptionStatus ?? null}, subscription_status),
+      subscription_amount = COALESCE(${update.subscriptionAmount ?? null}, subscription_amount),
+      current_period_end = COALESCE(${update.currentPeriodEnd ?? null}::timestamptz, current_period_end),
+      cancel_at_period_end = COALESCE(${update.cancelAtPeriodEnd ?? null}, cancel_at_period_end),
+      intro_used = intro_used OR ${update.introUsed ?? false},
+      retention_state = COALESCE(${update.retentionState ?? null}, retention_state)
+    WHERE id = ${memberId}`;
+}
+
+export async function recordCancelReasonDb(
+  memberId: string,
+  reason: string,
+  detail: string,
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  const text = detail.trim() ? `${reason} — ${detail.trim()}` : reason;
+  await sql`
+    UPDATE members
+    SET last_cancel_reason = ${text.slice(0, 500)}, last_cancel_at = now()
+    WHERE id = ${memberId}`;
+}
+
+export async function getCachedBachsProduct(
+  environment: string,
+  sku: string,
+): Promise<string | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT product_id FROM billing_products
+    WHERE environment = ${environment} AND sku = ${sku} LIMIT 1`) as Array<
+    Record<string, unknown>
+  >;
+  return rows[0] ? String(rows[0].product_id) : null;
+}
+
+export async function cacheBachsProduct(
+  environment: string,
+  sku: string,
+  productId: string,
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  await sql`
+    INSERT INTO billing_products (environment, sku, product_id)
+    VALUES (${environment}, ${sku}, ${productId})
+    ON CONFLICT (environment, sku) DO UPDATE SET product_id = EXCLUDED.product_id`;
+}
+
+export async function billingEventProcessed(eventId: string): Promise<boolean> {
+  const sql = getSql();
+  if (!sql) return false;
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT id FROM billing_events WHERE id = ${eventId} LIMIT 1`) as unknown[];
+  return rows.length > 0;
+}
+
+export async function markBillingEventProcessed(
+  eventId: string,
+  type: string,
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  await sql`
+    INSERT INTO billing_events (id, type) VALUES (${eventId}, ${type})
+    ON CONFLICT (id) DO NOTHING`;
+}
+
+export interface BillingPaymentRow {
+  id: string;
+  memberId: string | null;
+  subscriptionId: string | null;
+  environment: string;
+  kind: string;
+  status: string;
+  amount: number;
+  currency: string;
+  plan: string | null;
+  period: string | null;
+  paidAt: string;
+}
+
+export async function recordBillingPayment(
+  payment: Omit<BillingPaymentRow, "paidAt"> & { paidAt?: string | null },
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) throw new Error("DATABASE_URL is not set on the server.");
+  await ensureMembersTable(sql);
+  await sql`
+    INSERT INTO billing_payments
+      (id, member_id, subscription_id, environment, kind, status, amount,
+       currency, plan, period, paid_at)
+    VALUES (${payment.id}, ${payment.memberId}, ${payment.subscriptionId},
+      ${payment.environment}, ${payment.kind}, ${payment.status},
+      ${payment.amount}, ${payment.currency}, ${payment.plan},
+      ${payment.period},
+      COALESCE(${payment.paidAt ?? null}::timestamptz, now()))
+    ON CONFLICT (id) DO UPDATE SET
+      member_id = COALESCE(EXCLUDED.member_id, billing_payments.member_id),
+      status = EXCLUDED.status,
+      amount = EXCLUDED.amount`;
+  if (payment.memberId) {
+    // payments_count is always derived from real paid invoices.
+    await sql`
+      UPDATE members SET payments_count = (
+        SELECT COUNT(*)::int FROM billing_payments
+        WHERE member_id = ${payment.memberId}
+          AND kind = 'invoice' AND status = 'paid' AND amount > 0
+      ) WHERE id = ${payment.memberId}`;
+  }
+}
+
+export async function listBillingPayments(
+  memberId: string,
+  limit = 24,
+): Promise<BillingPaymentRow[]> {
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT id, member_id, subscription_id, environment, kind, status,
+      amount, currency, plan, period, paid_at
+    FROM billing_payments WHERE member_id = ${memberId}
+    ORDER BY paid_at DESC LIMIT ${limit}`) as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    id: String(row.id),
+    memberId: row.member_id ? String(row.member_id) : null,
+    subscriptionId: row.subscription_id ? String(row.subscription_id) : null,
+    environment: String(row.environment ?? "sandbox"),
+    kind: String(row.kind ?? "invoice"),
+    status: String(row.status ?? "paid"),
+    amount: Number(row.amount ?? 0),
+    currency: String(row.currency ?? "USD"),
+    plan: row.plan ? String(row.plan) : null,
+    period: row.period ? String(row.period) : null,
+    paidAt: isoValue(row.paid_at),
+  }));
+}
+
+/** Successful paid amounts for a member — drives retention eligibility. */
+export async function paidAmountsForMember(
+  memberId: string,
+): Promise<number[]> {
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT amount FROM billing_payments
+    WHERE member_id = ${memberId} AND kind = 'invoice'
+      AND status = 'paid' AND amount > 0
+    ORDER BY paid_at ASC`) as Array<Record<string, unknown>>;
+  return rows.map((row) => Number(row.amount ?? 0));
+}
+
+export interface BillingSummary {
+  /** Monthly-normalised value of live paid subscriptions (USD). */
+  mrr: number;
+  activeSubscriptions: number;
+  /** Net collected from real payments, split by environment. */
+  collectedSandbox: number;
+  collectedLive: number;
+  paymentsCount: number;
+}
+
+export async function getBillingSummary(): Promise<BillingSummary> {
+  const empty: BillingSummary = {
+    mrr: 0,
+    activeSubscriptions: 0,
+    collectedSandbox: 0,
+    collectedLive: 0,
+    paymentsCount: 0,
+  };
+  const sql = getSql();
+  if (!sql) return empty;
+  await ensureMembersTable(sql);
+  const subs = (await sql`
+    SELECT billing_period, subscription_amount FROM members
+    WHERE bachs_subscription_id IS NOT NULL
+      AND subscription_status IN ('active', 'trialing', 'past_due')
+      AND email <> ${OWNER_EMAIL.toLowerCase()}`) as Array<
+    Record<string, unknown>
+  >;
+  let mrr = 0;
+  for (const row of subs) {
+    const amount = Number(row.subscription_amount ?? 0);
+    mrr += row.billing_period === "yearly" ? amount / 12 : amount;
+  }
+  const totals = (await sql`
+    SELECT environment,
+      COALESCE(SUM(CASE WHEN status = 'paid' THEN amount
+                        WHEN status = 'refund' THEN -ABS(amount)
+                        ELSE 0 END), 0) AS collected,
+      COUNT(*) FILTER (WHERE kind = 'invoice' AND status = 'paid')::int AS paid_count
+    FROM billing_payments GROUP BY environment`) as Array<
+    Record<string, unknown>
+  >;
+  const summary = { ...empty, mrr: Math.round(mrr * 100) / 100, activeSubscriptions: subs.length };
+  for (const row of totals) {
+    if (row.environment === "live") summary.collectedLive = Number(row.collected ?? 0);
+    else summary.collectedSandbox = Number(row.collected ?? 0);
+    summary.paymentsCount += Number(row.paid_count ?? 0);
+  }
+  return summary;
 }

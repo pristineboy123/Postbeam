@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         "You sign in with Google (Apple sign-in is coming soon). Postbeam never asks for, sees, or stores a password.",
         "When you connect a platform account, we use that access only to publish the posts you create or schedule, and to read your own post analytics (views, likes, comments) back to your dashboard.",
         "Your videos, titles, captions and hashtags stay yours. We store them only so we can publish them where and when you tell us to.",
-        "Payments will be handled by Stripe (not connected yet). We never see or store your card number.",
+        "Payments are handled by Bachs. We never see or store your card number.",
         "We do not sell your personal data, and we do not use advertising cookies.",
         "You can disconnect a platform at any time, and you can ask us to delete your data through Support.",
       ]}
@@ -145,13 +145,14 @@ export default function PrivacyPage() {
           heading: "Payments",
           body: (
             <p>
-              Paid plans will be billed through <strong>Stripe</strong>.
-              Stripe is <strong>not connected yet</strong>, so no payments are
-              taken in the preview. When billing launches, your card details
-              will go directly to Stripe — Postbeam never sees or stores your
-              full card number. We will keep only the billing records we need
-              (plan, billing period, invoices and payment status) and Stripe
-              will handle card data under its own privacy policy.
+              Paid plans are billed through <strong>Bachs</strong>. Your
+              payment details go directly to Bachs on its secure checkout —
+              Postbeam never sees or stores your full card number. We keep
+              only the billing records we need (plan, billing period,
+              invoices and payment status) and Bachs handles payment data
+              under its own privacy policy. While Bachs account verification
+              is in progress, checkout runs in test mode and no real money
+              is taken.
             </p>
           ),
         },
@@ -194,7 +195,7 @@ export default function PrivacyPage() {
                   Facebook — later X and LinkedIn), to publish your posts and
                   read your analytics.
                 </li>
-                <li>Stripe, for payments once billing launches.</li>
+                <li>Bachs, for subscription payments.</li>
                 <li>
                   Our hosting and infrastructure providers, who process data on
                   our instructions.
@@ -266,7 +267,7 @@ export default function PrivacyPage() {
           heading: "Changes to this policy",
           body: (
             <p>
-              As Postbeam grows — platform connections, Stripe billing, X and
+              As Postbeam grows — platform connections, billing, X and
               LinkedIn launching — we will update this policy and change the
               effective date at the top. For significant changes we will
               announce them in the app or by email before they take effect.

@@ -20,6 +20,16 @@ interface ChangelogEntry {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    date: "23 December 2026",
+    title: "Payments through Bachs (test mode)",
+    tag: "New",
+    points: [
+      "Paid plans now check out through Bachs secure checkout — Basic $1 first month then $8, Creator $21, Professional $50, yearly 40% off. While Bachs account verification completes, checkout runs in sandbox test mode and no real money moves.",
+      "Your plan activates from Bachs payment confirmation, billing history shows real invoices, and cancelling keeps your plan until the end of the paid period.",
+      "Card numbers never touch Postbeam's servers.",
+    ],
+  },
+  {
     date: "22 December 2026",
     title: "Production cleanup — real data only",
     tag: "Improved",

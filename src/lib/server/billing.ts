@@ -1,0 +1,91 @@
+import { NextRequest } from "next/server";
+import { getGoogleAuthConfig, readSession, type PostbeamSession } from "./auth";
+import {
+  getBillingStateForSession,
+  listBillingPayments,
+  paidAmountsForMember,
+  upsertMemberDetailed,
+  type BillingState,
+} from "./db";
+import { bachsConfigured, currentBachsEnvironment } from "./bachs";
+import { subscriptionGrantsAccess } from "./bachsShared";
+
+export interface BillingContext {
+  session: PostbeamSession;
+  state: BillingState;
+  isOwner: boolean;
+  siteUrl: string;
+}
+
+/** Resolve the signed-in member + billing state, or null when signed out. */
+export async function requireBillingContext(
+  request: NextRequest,
+): Promise<BillingContext | null> {
+  const config = getGoogleAuthConfig(request);
+  const session = await readSession(request, config);
+  if (!session) return null;
+  await upsertMemberDetailed(session).catch(() => undefined);
+  const state = await getBillingStateForSession(session).catch(() => null);
+  if (!state) return null;
+  return {
+    session,
+    state,
+    isOwner: session.email.toLowerCase() === config.ownerEmail,
+    siteUrl: config.siteUrl,
+  };
+}
+
+export function hasActiveSubscription(state: BillingState): boolean {
+  return Boolean(
+    state.bachsSubscriptionId &&
+      state.subscriptionStatus &&
+      subscriptionGrantsAccess(state.subscriptionStatus),
+  );
+}
+
+/**
+ * Basic-only 40% retention rule: Basic monthly, and both the $1 first
+ * month and the $8 second month really paid (checked against recorded
+ * Bachs invoices, never localStorage). A member who joined at full price
+ * qualifies after two full $8 payments. One retention month ever.
+ */
+export async function retentionEligible(state: BillingState): Promise<boolean> {
+  if (state.plan !== "basic" || state.period !== "monthly") return false;
+  if (state.retentionState !== "none") return false;
+  if (!hasActiveSubscription(state) || state.cancelAtPeriodEnd) return false;
+  const amounts = await paidAmountsForMember(state.memberId).catch(() => []);
+  const paidIntro = amounts.some((a) => Math.abs(a - 1) < 0.005);
+  const fullPayments = amounts.filter((a) => a >= 7.995).length;
+  return (paidIntro && fullPayments >= 1) || fullPayments >= 2;
+}
+
+export async function billingStatusPayload(state: BillingState) {
+  const [eligible, payments] = await Promise.all([
+    retentionEligible(state),
+    listBillingPayments(state.memberId).catch(() => []),
+  ]);
+  return {
+    configured: bachsConfigured(),
+    environment: currentBachsEnvironment(),
+    plan: state.plan,
+    period: state.period,
+    subscriptionStatus: state.subscriptionStatus,
+    subscriptionAmount: state.subscriptionAmount,
+    currentPeriodEnd: state.currentPeriodEnd,
+    cancelAtPeriodEnd: state.cancelAtPeriodEnd,
+    paymentsCount: state.paymentsCount,
+    retentionEligible: eligible,
+    retentionState: state.retentionState,
+    payments: payments.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      status: p.status,
+      amount: p.amount,
+      currency: p.currency,
+      plan: p.plan,
+      period: p.period,
+      environment: p.environment,
+      paidAt: p.paidAt,
+    })),
+  };
+}

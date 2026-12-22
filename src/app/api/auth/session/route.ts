@@ -5,6 +5,7 @@ import {
   readSession,
 } from "@/lib/server/auth";
 import {
+  getBillingStateForSession,
   getMemberForSession,
   isAdminSession,
   listUnreadNotices,
@@ -20,6 +21,9 @@ export async function GET(request: NextRequest) {
   const member = session
     ? await getMemberForSession(session).catch(() => null)
     : null;
+  const billing = session
+    ? await getBillingStateForSession(session).catch(() => null)
+    : null;
   const notices = member && !member.blocked
     ? await listUnreadNotices(member.id).catch(() => [])
     : [];
@@ -29,6 +33,11 @@ export async function GET(request: NextRequest) {
       isAdmin: await isAdminSession(session, config.ownerEmail).catch(() => false),
       role: member?.role ?? "member",
       plan: member?.plan ?? null,
+      billingPeriod: billing?.period ?? null,
+      paymentsCount: billing?.paymentsCount ?? 0,
+      subscriptionStatus: billing?.subscriptionStatus ?? null,
+      cancelAtPeriodEnd: billing?.cancelAtPeriodEnd ?? false,
+      currentPeriodEnd: billing?.currentPeriodEnd ?? null,
       credits: member?.credits ?? 0,
       blocked: member?.blocked ?? false,
       blockReason: member?.blockReason ?? null,

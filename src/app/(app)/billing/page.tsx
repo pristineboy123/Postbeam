@@ -5,15 +5,12 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import PlatformIcon from "@/components/PlatformIcon";
 import {
-  acceptBasicRetentionOffer,
   periodPrice,
   PLANS,
   REFERRAL_REWARDS,
   planInfo,
-  isRetentionEligible,
   recordCancelReason,
   retentionNextMonthPrice,
-  savePlan,
   yearlyMonthlyEquivalent,
   yearlyPrice,
   yearlySavings,
@@ -59,14 +56,30 @@ export default function BillingPage() {
   const [cancelStep, setCancelStep] = useState<
     null | "reason" | "retention" | "confirm"
   >(null);
+  const [cancelReason, setCancelReason] = useState({ reason: "", detail: "" });
+  const [busy, setBusy] = useState(false);
+  const [billing, setBilling] = useState<{
+    configured: boolean;
+    environment: string | null;
+    retentionEligible: boolean;
+    cancelAtPeriodEnd: boolean;
+    subscriptionStatus: string | null;
+    currentPeriodEnd: string | null;
+    payments: Array<{
+      id: string; kind: string; status: string; amount: number;
+      currency: string; plan: string | null; period: string | null;
+      environment: string; paidAt: string;
+    }>;
+  } | null>(null);
+  useEffect(() => {
+    fetch("/api/billing/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data) setBilling(data); })
+      .catch(() => undefined);
+  }, []);
 
   const isPaid = current.pricePerMonth > 0;
-  const showRetention =
-    currentPlanId === "basic" &&
-    currentPeriod === "monthly" &&
-    paymentsCount >= 2 &&
-    !retentionOffer &&
-    isRetentionEligible();
+  const showRetention = billing?.retentionEligible === true && !retentionOffer;
 
   function startCancel() {
     setCancelStep("reason");
@@ -74,27 +87,63 @@ export default function BillingPage() {
 
   function submitReason(reason: string, detail: string) {
     recordCancelReason(reason, detail);
+    setCancelReason({ reason, detail });
     toast("Thanks for the feedback");
     setCancelStep(showRetention ? "retention" : "confirm");
   }
 
-  function acceptRetention() {
-    acceptBasicRetentionOffer();
-    setCancelStep(null);
-    toast("Staying on Basic — 40% off your next month ($4.80)");
-    setNotice(
-      "Offer saved: your next Basic bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after. When Stripe connects this applies as a one-invoice coupon — no charge has happened yet.",
-    );
+  async function acceptRetention() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/billing/retention", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "The offer could not be applied.");
+      setCancelStep(null);
+      toast("Staying on Basic — 40% off your next month ($4.80)");
+      setNotice(
+        "Offer applied: your next Basic bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after.",
+      );
+      setBilling((b) => (b ? { ...b, retentionEligible: false } : b));
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "The offer could not be applied.", "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function confirmCancel() {
+  async function confirmCancel() {
     const was = current.name;
-    savePlan("free", "monthly");
-    setCancelStep(null);
-    toast(`${was} cancelled — now on Free`);
-    setNotice(
-      `Your ${was} plan is cancelled and you are back on Free. No payment was connected, so nothing was charged.`,
-    );
+    setBusy(true);
+    try {
+      const res = await fetch("/api/billing/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cancelReason),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string; immediate?: boolean; currentPeriodEnd?: string | null;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Cancellation failed.");
+      setCancelStep(null);
+      if (data.immediate) {
+        toast(`${was} cancelled — now on Free`);
+        setNotice(`Your ${was} plan is cancelled and you are back on Free.`);
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        const until = data.currentPeriodEnd
+          ? new Date(data.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+          : "the end of your paid period";
+        toast(`${was} will not renew`);
+        setNotice(
+          `Your ${was} subscription is cancelled and will not renew. You keep ${was} until ${until}, then move to Free. No further charge will be made.`,
+        );
+        setBilling((b) => (b ? { ...b, cancelAtPeriodEnd: true } : b));
+      }
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Cancellation failed.", "error");
+    } finally {
+      setBusy(false);
+    }
   }
 
   const referralLink = `https://www.postbeamhq.com/?ref=${encodeURIComponent(profile.username || "you")}`;
@@ -116,8 +165,7 @@ export default function BillingPage() {
           {formatMoney(session?.credits ?? 0)}
         </p>
         <p className="mt-1 text-xs text-zinc-500">
-          Credits and recorded refunds from Postbeam support. Stripe is not
-          connected yet, so credits apply once payments open.
+          Credits and recorded refunds from Postbeam support.
         </p>
       </section>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -128,6 +176,18 @@ export default function BillingPage() {
         <CurrencySelector />
       </div>
 
+      {billing?.environment === "sandbox" && (
+        <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+          🧪 Payments are in test mode (Bachs sandbox) — checkout works with
+          test cards and no real money moves yet.
+        </p>
+      )}
+      {billing && !billing.configured && (
+        <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+          Payments are not configured yet, so paid plans cannot be bought
+          right now. Free (YouTube) works as normal.
+        </p>
+      )}
       {lockedPlatform && (
         <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
           🔒 {platformInfo(lockedPlatform).name} is not on your {current.name} plan. Upgrade below to connect and post there — your existing connections stay saved.
@@ -161,7 +221,7 @@ export default function BillingPage() {
           bill — {formatMoney(retentionNextMonthPrice(current))} instead
           of {formatMoney(current.pricePerMonth)}</strong>, then back to{" "}
           {formatMoney(current.pricePerMonth)}/month. Cancel anytime
-          after. <span className="opacity-80">(Stripe will apply this as a one-invoice coupon when payments connect.)</span>
+          after.
         </p>
       )}
 
@@ -175,20 +235,37 @@ export default function BillingPage() {
               {current.name} · {currentPeriod} billing. Cancel anytime —
               you keep the plan until the end of the paid period.
             </p>
-            {currentPlanId === "basic" && currentPeriod === "monthly" && (
+            {billing?.cancelAtPeriodEnd && (
+              <p className="mt-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-300">
+                Cancellation scheduled — you keep {current.name} until{" "}
+                {billing.currentPeriodEnd
+                  ? new Date(billing.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+                  : "the end of the paid period"}
+                , then move to Free. No further charge will be made.
+              </p>
+            )}
+            {billing?.subscriptionStatus === "past_due" && (
+              <p className="mt-3 text-xs font-medium leading-relaxed text-red-600 dark:text-red-400">
+                Your last renewal payment failed. Bachs is retrying and has
+                emailed you a link to update your card — your plan stays
+                active while it retries.
+              </p>
+            )}
+            {currentPlanId === "basic" && currentPeriod === "monthly" && !billing?.retentionEligible && (
               <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-                Payments are not connected yet (Stripe next), so no payment
-                history exists. The 40% stay offer appears only after both
-                the $1 first month and $8 second month are really paid.
+                Paid {paymentsCount} {paymentsCount === 1 ? "invoice" : "invoices"} so far.
+                The 40% stay offer appears only after both the $1 first
+                month and $8 second month are really paid.
               </p>
             )}
           </div>
           <button
             type="button"
             onClick={startCancel}
-            className="rounded-xl border border-red-600/40 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-600/10 dark:text-red-400"
+            disabled={billing?.cancelAtPeriodEnd}
+            className="rounded-xl border border-red-600/40 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-600/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
           >
-            Cancel subscription
+            {billing?.cancelAtPeriodEnd ? "Cancellation scheduled" : "Cancel subscription"}
           </button>
         </section>
       )}
@@ -250,7 +327,11 @@ export default function BillingPage() {
             plan={plan}
             period={period}
             isCurrent={plan.id === currentPlanId && period === currentPeriod}
-            onUpgrade={() => setCheckoutPlan(plan)}
+            onUpgrade={() =>
+              plan.id === "free" && isPaid
+                ? startCancel()
+                : setCheckoutPlan(plan)
+            }
           />
         ))}
       </section>
@@ -446,10 +527,33 @@ export default function BillingPage() {
 
       <section className="mt-6 rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
         <h2 className="font-semibold text-zinc-900 dark:text-white">Billing history</h2>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          No payments yet. When payments are connected (Stripe), your
-          invoices and receipts will appear here.
-        </p>
+        {billing && billing.payments.length > 0 ? (
+          <ul className="mt-3 divide-y divide-zinc-900/5 text-sm dark:divide-white/5">
+            {billing.payments.map((payment) => (
+              <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="text-zinc-700 dark:text-zinc-300">
+                  {payment.kind === "refund" ? "Refund" : "Invoice"}
+                  {payment.plan ? ` · ${payment.plan}` : ""}
+                  {payment.period ? ` (${payment.period})` : ""}
+                  <span className="ml-2 text-xs text-zinc-500">
+                    {new Date(payment.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                  </span>
+                  {payment.environment === "sandbox" && (
+                    <span className="ml-2 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">test</span>
+                  )}
+                </span>
+                <span className={payment.status === "paid" ? "font-semibold text-emerald-600 dark:text-emerald-400" : payment.status === "refund" ? "font-semibold text-zinc-500" : "font-semibold text-red-600 dark:text-red-400"}>
+                  {payment.kind === "refund" ? "−" : ""}${payment.amount.toFixed(2)} {payment.currency}
+                  {payment.status === "failed" ? " · failed" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            No payments yet. Your Bachs invoices and receipts will appear here.
+          </p>
+        )}
       </section>
 
       {cancelStep === "reason" && (
@@ -461,17 +565,19 @@ export default function BillingPage() {
       )}
       {cancelStep === "retention" && (
         <RetentionModal
+          busy={busy}
           plan={current}
-          onAccept={acceptRetention}
+          onAccept={() => void acceptRetention()}
           onDecline={() => setCancelStep("confirm")}
           onClose={() => setCancelStep(null)}
         />
       )}
       {cancelStep === "confirm" && (
         <CancelConfirmModal
+          busy={busy}
           plan={current}
           period={currentPeriod}
-          onConfirm={confirmCancel}
+          onConfirm={() => void confirmCancel()}
           onClose={() => setCancelStep(null)}
         />
       )}
@@ -480,6 +586,9 @@ export default function BillingPage() {
         <CheckoutModal
           plan={checkoutPlan}
           period={period}
+          configured={billing?.configured ?? null}
+          environment={billing?.environment ?? null}
+          signedIn={session?.signedIn === true}
           onClose={() => setCheckoutPlan(null)}
         />
       )}
@@ -643,12 +752,54 @@ function PlanCard({
 function CheckoutModal({
   plan,
   period,
+  configured,
+  environment,
+  signedIn,
   onClose,
 }: {
   plan: PlanInfo;
   period: BillingPeriod;
+  configured: boolean | null;
+  environment: string | null;
+  signedIn: boolean;
   onClose: () => void;
 }) {
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState("");
+
+  async function startCheckout() {
+    if (!signedIn) {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = "/api/auth/google/start";
+      return;
+    }
+    setPaying(true);
+    setError("");
+    try {
+      const res = await fetch("/api/billing/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: plan.id, period }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string; checkoutUrl?: string; switched?: boolean;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Checkout could not be started.");
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+      if (data.switched) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = "/billing/success";
+        return;
+      }
+      throw new Error("Checkout could not be started. Nothing was charged.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Checkout could not be started.");
+      setPaying(false);
+    }
+  }
   const { fmt: formatMoney } = useCurrency();
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
   const dueToday =
@@ -742,47 +893,44 @@ function CheckoutModal({
           </div>
         </dl>
 
-        <div className="mt-5 space-y-3" aria-disabled="true">
-          <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Card number
-            <input
-              disabled
-              placeholder="•••• •••• •••• ••••"
-              className="mt-1 w-full cursor-not-allowed rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] px-3 py-2.5 text-sm text-zinc-400 dark:border-white/10 dark:bg-white/[0.03]"
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              Expiry
-              <input
-                disabled
-                placeholder="MM / YY"
-                className="mt-1 w-full cursor-not-allowed rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] px-3 py-2.5 text-sm text-zinc-400 dark:border-white/10 dark:bg-white/[0.03]"
-              />
-            </label>
-            <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              CVC
-              <input
-                disabled
-                placeholder="•••"
-                className="mt-1 w-full cursor-not-allowed rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] px-3 py-2.5 text-sm text-zinc-400 dark:border-white/10 dark:bg-white/[0.03]"
-              />
-            </label>
-          </div>
-        </div>
-
-        <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-          Payments are not connected yet (Stripe next) — no card is
-          charged and Postbeam never stores card numbers. Paid plans
-          unlock when checkout goes live; Free (YouTube) works now.
+        <p className="mt-4 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 text-xs leading-relaxed text-zinc-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-400">
+          You will pay on Bachs&apos; secure checkout — card, bank transfer
+          and other local methods where available. Postbeam never sees or
+          stores your card number. Subscriptions are billed in USD; prices
+          shown in other currencies are conversions, and your bank may
+          apply its own exchange rate.
         </p>
+        {environment === "sandbox" && (
+          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+            🧪 Test mode (Bachs sandbox): use a test card on the next page.
+            No real money moves.
+          </p>
+        )}
+        {configured === false && (
+          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+            Payments are not configured yet, so checkout is unavailable
+            right now. Nothing will be charged.
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-600/30 bg-red-600/10 p-3 text-xs leading-relaxed text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        )}
 
         <button
           type="button"
-          disabled
-          className="mt-4 w-full cursor-not-allowed rounded-xl bg-zinc-400 px-5 py-3 text-sm font-semibold text-white opacity-70"
+          disabled={paying || configured === false}
+          onClick={() => void startCheckout()}
+          className="mt-4 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Checkout connecting — {plan.name} opens with Stripe
+          {paying
+            ? "Opening secure checkout…"
+            : !signedIn
+              ? "Sign in with Google to upgrade"
+              : plan.id === "free"
+                ? "Switch to Free"
+                : `Pay $${dueToday.toFixed(2)} with Bachs`}
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
           Questions? See the{" "}
@@ -798,11 +946,13 @@ function CheckoutModal({
 
 function RetentionModal({
   plan,
+  busy,
   onAccept,
   onDecline,
   onClose,
 }: {
   plan: PlanInfo;
+  busy?: boolean;
   onAccept: () => void;
   onDecline: () => void;
   onClose: () => void;
@@ -855,9 +1005,10 @@ function RetentionModal({
         <button
           type="button"
           onClick={onAccept}
-          className="mt-5 w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500"
+          disabled={busy}
+          className="mt-5 w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Keep Basic at {formatMoney(discounted)} next month
+          {busy ? "Applying offer…" : `Keep Basic at ${formatMoney(discounted)} next month`}
         </button>
         <button
           type="button"
@@ -867,8 +1018,7 @@ function RetentionModal({
           No thanks, cancel anyway
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
-          When payments connect (Stripe), the 40% applies as a
-          one-invoice coupon to your next bill. No charge happens now.
+          The 40% applies to your next bill only. No charge happens now.
         </p>
       </div>
     </div>
@@ -878,10 +1028,12 @@ function RetentionModal({
 function CancelConfirmModal({
   plan,
   period,
+  busy,
   onConfirm,
   onClose,
 }: {
   plan: PlanInfo;
+  busy?: boolean;
   period: BillingPeriod;
   onConfirm: () => void;
   onClose: () => void;
@@ -902,17 +1054,18 @@ function CancelConfirmModal({
           Cancel {plan.name}?
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-          Your {plan.name} plan ({period} billing) will not renew. With
-          real billing you would keep {plan.name} until the end of the
+          Your {plan.name} plan ({period} billing) will not renew. You
+          keep {plan.name} until the end of the
           paid period, then move to Free (YouTube only). Your posts,
           calendar and drafts stay saved. You can re-upgrade anytime.
         </p>
         <button
           type="button"
           onClick={onConfirm}
-          className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+          disabled={busy}
+          className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Yes, cancel {plan.name}
+          {busy ? "Cancelling…" : `Yes, cancel ${plan.name}`}
         </button>
         <button
           type="button"
@@ -922,8 +1075,7 @@ function CancelConfirmModal({
           Keep my plan
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
-          Payments are not connected yet (Stripe next), so
-          nothing is charged or refunded.
+          No refund for the current paid period; you keep the plan until it ends.
         </p>
       </div>
     </div>
