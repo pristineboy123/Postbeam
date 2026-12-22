@@ -4,7 +4,7 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
-import { isAdminSession, isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed } from "@/lib/server/db";
+import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -15,12 +15,14 @@ export async function GET(request: NextRequest) {
   const viewerIsOwner = isOwnerSession(session, config);
   const databaseConnected = isDatabaseConfigured();
   let members: Awaited<ReturnType<typeof listMembers>> = [];
+  let deletionFeedback: DeletionFeedbackSummary = { total: 0, counts: [], recent: [] };
   let databaseError: string | null = null;
   if (databaseConnected && session) {
     const saved = await upsertMemberDetailed(session);
     if (!saved.ok) databaseError = saved.error;
     try {
       members = await listMembers();
+      deletionFeedback = await getDeletionFeedbackSummary();
     } catch (error) {
       databaseError = sanitizeDbError(error);
     }
@@ -43,6 +45,7 @@ export async function GET(request: NextRequest) {
       totalMembers: members.length,
       planCounts,
       members,
+      deletionFeedback,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -85,6 +85,14 @@ async function ensureMembersTable(
           PRIMARY KEY (notice_id, member_id)
         )`;
       await sql`
+        CREATE TABLE IF NOT EXISTS deletion_feedback (
+          id TEXT PRIMARY KEY,
+          email TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          detail TEXT NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`
         CREATE TABLE IF NOT EXISTS refund_records (
           id TEXT PRIMARY KEY,
           member_id TEXT NOT NULL,
@@ -318,4 +326,69 @@ export async function markNoticeRead(memberId: string, noticeId: string): Promis
   await sql`INSERT INTO notice_reads (notice_id, member_id) VALUES (${noticeId}, ${memberId}) ON CONFLICT DO NOTHING`;
   await sql`UPDATE notices SET read_at = now() WHERE id = ${noticeId} AND member_id = ${memberId}`;
   return true;
+}
+
+export interface DeletionFeedbackRow {
+  email: string;
+  reason: string;
+  detail: string;
+  createdAt: string;
+}
+
+export interface DeletionFeedbackSummary {
+  total: number;
+  counts: Array<{ reason: string; count: number }>;
+  recent: DeletionFeedbackRow[];
+}
+
+export async function recordDeletionFeedback(
+  email: string,
+  reason: string,
+  detail: string,
+): Promise<boolean> {
+  const sql = getSql();
+  if (!sql) return false;
+  try {
+    await ensureMembersTable(sql);
+    await sql`
+      INSERT INTO deletion_feedback (id, email, reason, detail)
+      VALUES (${crypto.randomUUID()}, ${email.toLowerCase()}, ${reason}, ${detail})`;
+    return true;
+  } catch (error) {
+    console.error("[postbeam] recordDeletionFeedback failed:", sanitizeDbError(error));
+    return false;
+  }
+}
+
+export async function getDeletionFeedbackSummary(): Promise<DeletionFeedbackSummary> {
+  const sql = getSql();
+  if (!sql) return { total: 0, counts: [], recent: [] };
+  await ensureMembersTable(sql);
+  const countRows = (await sql`
+    SELECT reason, COUNT(*)::int AS count
+    FROM deletion_feedback
+    GROUP BY reason
+    ORDER BY count DESC, reason ASC`) as Array<Record<string, unknown>>;
+  const recentRows = (await sql`
+    SELECT email, reason, detail, created_at
+    FROM deletion_feedback
+    ORDER BY created_at DESC
+    LIMIT 10`) as Array<Record<string, unknown>>;
+  const counts = countRows.map((row) => ({
+    reason: String(row.reason ?? "Other"),
+    count: Number(row.count ?? 0),
+  }));
+  return {
+    total: counts.reduce((sum, row) => sum + row.count, 0),
+    counts,
+    recent: recentRows.map((row) => ({
+      email: String(row.email ?? ""),
+      reason: String(row.reason ?? "Other"),
+      detail: String(row.detail ?? ""),
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at ?? ""),
+    })),
+  };
 }

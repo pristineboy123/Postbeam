@@ -18,6 +18,7 @@ import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature } from "@/lib/features";
+import { DELETION_REASONS } from "@/lib/deletionReasons";
 import {
   addTeamMember,
   loadTeam,
@@ -679,6 +680,9 @@ function ToggleRow({
 function DeleteAccountButton() {
   const session = useSession();
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"reason" | "confirm">("reason");
+  const [reason, setReason] = useState("");
+  const [detail, setDetail] = useState("");
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
@@ -688,7 +692,11 @@ function DeleteAccountButton() {
     setDeleting(true);
     setError("");
     try {
-      const res = await fetch("/api/auth/delete-account", { method: "POST" });
+      const res = await fetch("/api/auth/delete-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, detail: detail.trim() }),
+      });
       const data = (await res.json().catch(() => ({}))) as {
         deleted?: boolean; error?: string;
       };
@@ -715,7 +723,7 @@ function DeleteAccountButton() {
     <>
       <button
         type="button"
-        onClick={() => { setOpen(true); setConfirmText(""); setError(""); }}
+        onClick={() => { setOpen(true); setStep("reason"); setReason(""); setDetail(""); setConfirmText(""); setError(""); }}
         className="rounded-xl border border-red-400/40 px-4 py-2.5 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-400/10"
       >
         Delete account
@@ -729,11 +737,13 @@ function DeleteAccountButton() {
           onClick={() => !deleting && setOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
-              Delete your account?
+              {isOwner || step === "confirm"
+                ? "Delete your account?"
+                : "Why do you want to delete your account?"}
             </h2>
             {isOwner ? (
               <>
@@ -749,6 +759,61 @@ function DeleteAccountButton() {
                 >
                   Keep my account
                 </button>
+              </>
+            ) : step === "reason" ? (
+              <>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  One quick question first. It helps us improve Postbeam.
+                </p>
+                <div className="mt-4 space-y-1.5" role="radiogroup" aria-label="Deletion reason">
+                  {DELETION_REASONS.map((option) => (
+                    <label
+                      key={option}
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition ${
+                        reason === option
+                          ? "border-red-600/60 bg-red-600/[0.06] font-medium text-zinc-900 dark:text-white"
+                          : "border-zinc-900/10 text-zinc-700 hover:bg-zinc-900/[0.03] dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/[0.03]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="deletion-reason"
+                        value={option}
+                        checked={reason === option}
+                        onChange={() => setReason(option)}
+                        className="accent-red-600"
+                      />
+                      {option}
+                    </label>
+                  ))}
+                </div>
+                {reason === "Other" && (
+                  <textarea
+                    value={detail}
+                    onChange={(e) => setDetail(e.target.value)}
+                    placeholder="Tell us more (optional)"
+                    rows={3}
+                    maxLength={1000}
+                    className="mt-3 w-full rounded-xl border border-zinc-900/10 bg-transparent px-4 py-3 text-sm text-zinc-900 outline-none focus:border-red-600/60 dark:border-white/10 dark:text-white"
+                  />
+                )}
+                <div className="mt-5 grid gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!reason}
+                    onClick={() => setStep("confirm")}
+                    className="w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Continue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(false)}
+                    className="w-full rounded-xl border border-zinc-900/15 px-5 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
+                  >
+                    Keep my account
+                  </button>
+                </div>
               </>
             ) : (
               <>

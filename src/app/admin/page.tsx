@@ -45,6 +45,11 @@ interface MembersResponse {
   totalMembers: number;
   planCounts: Record<string, number>;
   members: AdminMember[];
+  deletionFeedback?: {
+    total: number;
+    counts: Array<{ reason: string; count: number }>;
+    recent: Array<{ email: string; reason: string; detail: string; createdAt: string }>;
+  };
 }
 
 const CANCEL_REASONS: string[] = [
@@ -294,13 +299,15 @@ export default function AdminPage() {
     highlight: lastCancel?.reason === reason,
   })).filter((row) => row.count > 0);
   const cancelMax = Math.max(...cancelRows.map((r) => r.count), 1);
+  const deletionFeedback = membersData?.deletionFeedback ?? { total: 0, counts: [], recent: [] };
+  const deletionMax = Math.max(...deletionFeedback.counts.map((r) => r.count), 1);
   const planMax = Math.max(...Object.values(planCounts), 1);
 
   return (
     <div id="overview" className="scroll-mt-24">
       <PageHeader
         title="Control room"
-        subtitle="Members, revenue, cancel reasons and support — in your standalone Admin Console, separate from the member app."
+        subtitle="Members, revenue, cancel and deletion reasons and support — in your standalone Admin Console, separate from the member app."
       />
 
       <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
@@ -378,7 +385,7 @@ export default function AdminPage() {
         />
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <section className={cardClass} aria-label="Plan distribution">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-zinc-900 dark:text-white">Plan distribution</h2>
@@ -434,6 +441,47 @@ export default function AdminPage() {
               })}
               ).
             </p>
+          )}
+        </section>
+
+        <section className={cardClass} aria-label="Deletion reasons">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold text-zinc-900 dark:text-white">
+              Why members delete
+            </h2>
+            <RealBadge />
+          </div>
+          <p className="mt-1 text-xs text-zinc-500">
+            From the account-deletion survey — real answers only.
+            {deletionFeedback.total > 0
+              ? ` ${deletionFeedback.total} deletion${deletionFeedback.total === 1 ? "" : "s"} recorded.`
+              : " No account deletions recorded yet."}
+          </p>
+          <div className="mt-4 space-y-3.5">
+            {deletionFeedback.counts.map((row) => (
+              <BarRow
+                key={row.reason}
+                label={row.reason}
+                count={row.count}
+                max={deletionMax}
+              />
+            ))}
+          </div>
+          {deletionFeedback.recent.length > 0 && (
+            <div className="mt-4 space-y-2 border-t border-zinc-900/10 pt-3 dark:border-white/10">
+              {deletionFeedback.recent.slice(0, 5).map((row, index) => (
+                <p key={`${row.email}-${row.createdAt}-${index}`} className="text-xs leading-relaxed text-zinc-500">
+                  “{row.reason}”
+                  {row.detail ? ` — ${row.detail}` : ""} ({row.email},{" "}
+                  {new Date(row.createdAt).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                  ).
+                </p>
+              ))}
+            </div>
           )}
         </section>
       </div>

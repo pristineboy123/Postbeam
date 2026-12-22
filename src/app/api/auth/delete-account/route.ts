@@ -5,7 +5,8 @@ import {
   readSession,
   SESSION_COOKIE,
 } from "@/lib/server/auth";
-import { deleteMember } from "@/lib/server/db";
+import { deleteMember, recordDeletionFeedback } from "@/lib/server/db";
+import { isDeletionReason } from "@/lib/deletionReasons";
 import { META_CONNECTION_COOKIE, META_STATE_COOKIE } from "@/lib/server/meta";
 import {
   TIKTOK_CONNECTION_COOKIE,
@@ -45,8 +46,20 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   }
+  const body = (await request.json().catch(() => ({}))) as {
+    reason?: unknown;
+    detail?: unknown;
+  };
+  const reason = isDeletionReason(body.reason) ? body.reason : "Other";
+  const detail =
+    typeof body.detail === "string" ? body.detail.trim().slice(0, 1000) : "";
+  const feedbackSaved = await recordDeletionFeedback(
+    session.email,
+    reason,
+    detail,
+  ).catch(() => false);
   await deleteMember(session.sub, session.email).catch(() => false);
-  const response = NextResponse.json({ deleted: true });
+  const response = NextResponse.json({ deleted: true, feedbackSaved });
   for (const cookie of [
     SESSION_COOKIE,
     YOUTUBE_CONNECTION_COOKIE,
