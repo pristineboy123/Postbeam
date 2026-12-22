@@ -254,11 +254,6 @@ function ProfileForm({
                 <h2 className="font-semibold text-zinc-900 dark:text-white">
                   Profile picture
                 </h2>
-                <p className="mt-1 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
-                  {form.avatarDataUrl
-                    ? "This is your own picture. Remove it to go back to the red Postbeam P."
-                    : "Every new member starts with the red Postbeam P. Upload your own picture anytime."}
-                </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
