@@ -18,6 +18,10 @@ export const CURRENCIES: Currency[] = [
 ];
 const KEY = "postbeam-currency-v1";
 export const CURRENCY_CHANGED_EVENT = "postbeam-currency-changed";
+const COUNTRY_CURRENCY: Record<string, string> = {
+  NG: "NGN", GB: "GBP", GH: "GHS", KE: "KES", ZA: "ZAR", IN: "INR", CA: "CAD", AU: "AUD",
+  DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR", IE: "EUR", PT: "EUR", BE: "EUR", AT: "EUR", FI: "EUR", GR: "EUR",
+};
 function detect(): Currency {
   try {
     const saved = window.localStorage.getItem(KEY);
@@ -40,7 +44,19 @@ function detect(): Currency {
 export function useCurrency() {
   const [currency, setCurrencyState] = useState<Currency>(CURRENCIES[0]);
   useEffect(() => {
-    const refresh = () => setCurrencyState(detect());
+    const refresh = () => {
+      setCurrencyState(detect());
+      // Country pricing: visitor's current country wins over
+      // timezone guess, unless they manually picked a currency.
+      try {
+        if (window.localStorage.getItem(KEY)) return;
+      } catch { /* ignore */ }
+      fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
+        const code = d.country ? COUNTRY_CURRENCY[d.country] : undefined;
+        const cur = CURRENCIES.find((c) => c.code === code);
+        if (cur) setCurrencyState(cur);
+      }).catch(() => { /* timezone guess stands */ });
+    };
     refresh();
     window.addEventListener(CURRENCY_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, refresh);
