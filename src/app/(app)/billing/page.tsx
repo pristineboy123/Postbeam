@@ -315,12 +315,11 @@ export default function BillingPage() {
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        Prices in US dollars. Monthly: Basic $8 (first-timers pay $1 for
-        the first month), Creator $21, Professional $50. Yearly saves
-        40% — Basic $57.60/year, Creator $151.20/year, Professional
-        $360/year, billed once a year. X and LinkedIn are coming soon
-        and will be included in Professional at launch. Cancel anytime —
-        you keep the plan until the end of the paid period.
+        Prices convert automatically to your region&apos;s currency —
+        change it with the selector above. Yearly saves 40%, billed once
+        a year. X and LinkedIn are coming soon and will be included in
+        Professional at launch. Cancel anytime — you keep the plan until
+        the end of the paid period.
       </p>
 
       {/* Comparison table: which platforms each plan unlocks */}
