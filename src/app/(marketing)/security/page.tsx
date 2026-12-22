@@ -128,16 +128,16 @@ export default function SecurityPage() {
           ),
         },
         {
-          heading: "Honest note: what is still preview",
+          heading: "Honest note: what is still connecting",
           body: (
             <p>
-              Postbeam is currently in preview. Sign-in, payments and platform
-              publishing are being connected, so today your posts, profile and
-              plan live in <strong>your own browser</strong> — nothing is
-              uploaded to a Postbeam server yet. The protections above
-              describe how the live service is designed to work, and each one
-              switches on with the connection it belongs to. We will update
-              this page as each piece goes live.
+              Google sign-in, platform connections and Post-now publishing
+              are live: platform access tokens are held server-side in
+              encrypted form, never in browser JavaScript. Payments,
+              Instagram publishing and scheduled cloud publishing are still
+              being connected, and some profile/post details still live in
+              <strong> your own browser</strong> until member accounts land.
+              We update this page as each piece goes live.
             </p>
           ),
         },

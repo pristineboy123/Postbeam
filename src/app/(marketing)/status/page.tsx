@@ -59,15 +59,15 @@ const SYSTEMS: {
   tone: "ok" | "connecting" | "soon";
 }[] = [
   {
-    name: "Website & app preview",
-    detail: "Landing page, dashboard, calendar, posts and profile are live in preview.",
-    label: "Operational — preview",
+    name: "Website & app",
+    detail: "Landing page, dashboard, calendar, posts and profile are live.",
+    label: "Operational",
     tone: "ok",
   },
   {
     name: "Scheduling queue",
-    detail: "Create, draft and schedule posts in the app. Automatic publishing switches on with platform connections.",
-    label: "Preview",
+    detail: "Create, draft and schedule posts in the app. Post now publishes to connected YouTube, TikTok and Facebook; scheduled cloud publishing is being connected.",
+    label: "Live — Post now",
     tone: "connecting",
   },
   {
@@ -78,13 +78,13 @@ const SYSTEMS: {
   },
   {
     name: "Payments (Stripe)",
-    detail: "Plans and pricing are set; Stripe billing is not connected yet, so nothing is charged in the preview.",
+    detail: "Plans and pricing are set; Stripe billing is not connected yet, so nothing is charged.",
     label: "Connecting",
     tone: "connecting",
   },
   {
     name: "Platform connections",
-    detail: "YouTube, Facebook + Instagram (one Meta login) and TikTok connect from Accounts. Publishing approvals (Meta App Review, TikTok audit) are still in progress.",
+    detail: "YouTube, TikTok, Facebook and Instagram each connect separately from Accounts through official OAuth. Publishing approvals (Google verification, TikTok audit, Meta App Review) are in progress.",
     label: "Connecting",
     tone: "connecting",
   },
@@ -189,13 +189,11 @@ export default function StatusPage() {
             Status
           </h1>
           <p className="mt-4 leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Where Postbeam stands right now, honestly. We are in{" "}
-            <strong className="font-semibold text-zinc-800 dark:text-zinc-200">
-              preview
-            </strong>
-            : the app works and you can plan your queue today, while sign-in,
-            payments and automatic platform publishing are still being
-            connected. Nothing below is dressed up as live before it is.
+            Where Postbeam stands right now, honestly. Google sign-in,
+            platform connections and Post-now publishing are live, while
+            payments, Instagram publishing and scheduled cloud publishing
+            are still being connected. Nothing below is dressed up as live
+            before it is.
           </p>
           <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400" role="status">
             {checkedAt ? `Last checked ${checkedAt} (your time)` : "Checking…"}

@@ -310,17 +310,17 @@ const FAQS = [
   {
     question: "How much does Postbeam cost?",
     answer:
-      "Free is $0 (YouTube, 10 scheduled posts a month). Basic is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for all 4 video platforms with unlimited posts, and Professional is $50/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Payments via Stripe are being connected, so nothing is charged during the preview.",
+      "Free is $0 (YouTube, 10 scheduled posts a month). Basic is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for all 4 video platforms with unlimited posts, and Professional is $50/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Payments via Stripe are being connected, so nothing is charged yet.",
   },
   {
     question: "Which platforms can I post to?",
     answer:
-      "YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon — they appear in the app with a “coming soon” badge and cannot be posted to yet. Platform connections are being wired up in Phase 2, YouTube first.",
+      "YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon — they appear in the app with a “coming soon” badge and cannot be posted to yet. Connect each one from Accounts through its official sign-in; publishing approvals from Google, TikTok and Meta are in progress, so a platform may limit posts until its review approves Postbeam.",
   },
   {
     question: "How does scheduling work?",
     answer:
-      "Upload a video once, write one title and caption, pick your platforms, then either post instantly or set the exact date and time. Your queue and calendar keep everything organised, and Beam can suggest a best time to post. In the current preview your posts are saved in the app; automatic publishing switches on as each platform connection goes live.",
+      "Upload a video once, write one title and caption, pick your platforms, then either post instantly or set the exact date and time. Your queue and calendar keep everything organised, and Beam can suggest a best time to post. Tap Post now and Postbeam publishes to your connected YouTube, TikTok and Facebook; Instagram publishing opens after Meta App Review, and scheduled cloud publishing is being connected.",
   },
   {
     question: "How do I sign in?",
