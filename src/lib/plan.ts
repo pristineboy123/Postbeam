@@ -1,7 +1,14 @@
 
 import type { PlatformId } from "./types";
+import {
+  normalizePlan,
+  planHasPlatform,
+  platformsForPlan,
+  PLATFORM_MIN_PLAN,
+  type PlanId,
+} from "./features";
 
-export type PlanId = "free" | "basic" | "creator" | "professional";
+export type { PlanId };
 
 export type BillingPeriod = "monthly" | "yearly";
 
@@ -38,12 +45,13 @@ export const PLANS: PlanInfo[] = [
     name: "Free",
     pricePerMonth: 0,
     tagline: "Start beaming to YouTube",
-    platforms: ["youtube"],
+    platforms: platformsForPlan("free"),
     features: [
       "YouTube posting",
       "10 scheduled posts / month",
       "1 connected account",
       "Calendar & drafts",
+      "Referral rewards",
     ],
   },
   {
@@ -52,12 +60,13 @@ export const PLANS: PlanInfo[] = [
     pricePerMonth: 8,
     firstMonthPrice: 1,
     tagline: "YouTube + TikTok, the two Shorts engines",
-    platforms: ["youtube", "tiktok"],
+    platforms: platformsForPlan("basic"),
     features: [
       "YouTube + TikTok posting",
       "100 scheduled posts / month",
       "2 connected accounts",
       "Calendar, drafts & queue",
+      "Referral rewards",
       "Cancel anytime",
     ],
   },
@@ -66,14 +75,15 @@ export const PLANS: PlanInfo[] = [
     name: "Creator",
     pricePerMonth: 21,
     tagline: "All 4 video platforms",
-    platforms: ["youtube", "tiktok", "instagram", "facebook"],
+    platforms: platformsForPlan("creator"),
     badge: "Most popular",
     features: [
       "All 4 video platforms: YouTube, TikTok, Instagram, Facebook",
       "Unlimited scheduled posts",
       "Unlimited connected accounts",
       "Calendar, drafts & queue",
-      "Analytics (coming soon)",
+      "Caption templates",
+      "Analytics",
       "Priority support",
       "Cancel anytime",
     ],
@@ -83,7 +93,7 @@ export const PLANS: PlanInfo[] = [
     name: "Professional",
     pricePerMonth: 50,
     tagline: "4 video platforms + pro features",
-    platforms: ["youtube", "tiktok", "instagram", "facebook"],
+    platforms: platformsForPlan("professional"),
     comingSoonPlatforms: ["x", "linkedin"],
     badge: "For pros & teams",
     features: [
@@ -91,8 +101,11 @@ export const PLANS: PlanInfo[] = [
       "X & LinkedIn included when they launch (coming soon)",
       "Unlimited scheduled posts",
       "Unlimited connected accounts",
-      "Team seats (coming soon)",
-      "Advanced analytics (coming soon)",
+      "Bulk upload & first comment",
+      "Link-in-bio page",
+      "Team seats",
+      "Weekly report",
+      "Advanced analytics",
       "Priority support",
       "Cancel anytime",
     ],
@@ -138,12 +151,14 @@ export function planInfo(id: PlanId): PlanInfo {
 }
 
 export function planNeededFor(platform: PlatformId): PlanInfo {
-  return PLANS.find((p) => p.platforms.includes(platform)) ?? PLANS[0];
+  return planInfo(PLATFORM_MIN_PLAN[platform]);
 }
 
 export function planIncludes(plan: PlanId, platform: PlatformId): boolean {
-  return planInfo(plan).platforms.includes(platform);
+  return planHasPlatform(plan, platform);
 }
+
+export { normalizePlan, platformsForPlan };
 
 const STORAGE_KEY = "postbeam-plan-v1";
 export const PLAN_CHANGED_EVENT = "postbeam-plan-changed";

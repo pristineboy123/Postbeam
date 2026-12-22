@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { connectGateRedirect } from "@/lib/server/planGate";
 import { randomUrlSafe } from "@/lib/server/oauthShared";
 import {
   buildTikTokAuthorizationUrl, cookieOptions, getTikTokConfig, TIKTOK_STATE_COOKIE,
@@ -6,6 +7,8 @@ import {
 
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
+  const gate = await connectGateRedirect(request, "tiktok", config.siteUrl);
+  if (gate) return gate;
   if (!config.configured) {
     return NextResponse.redirect(new URL("/accounts?tiktok=not-configured", config.siteUrl));
   }

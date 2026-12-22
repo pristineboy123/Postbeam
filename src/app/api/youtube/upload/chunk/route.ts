@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlatform } from "@/lib/server/planGate";
 import {
   assertSameOrigin,
   clearCookie,
@@ -19,6 +20,8 @@ const CHUNK_MULTIPLE = 256 * 1024;
 export async function PUT(request: NextRequest) {
   try {
     assertSameOrigin(request);
+    const gate = await requirePlatform(request, "youtube");
+    if (gate) return gate;
     const config = requireYouTubeConfig(request);
     const stored = await readConnection(request, config);
     if (!stored) {

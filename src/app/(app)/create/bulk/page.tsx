@@ -11,6 +11,8 @@ import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
+import LockedFeature from "@/components/LockedFeature";
+import { planHasFeature } from "@/lib/features";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -190,6 +192,15 @@ export default function BulkCreatePage() {
         : `${items.length} posts scheduled`,
     );
     router.push("/calendar");
+  }
+
+  if (!planHasFeature(planId, "bulkUpload")) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader title="Bulk upload" subtitle="Add several videos at once and stagger them across your calendar." />
+        <LockedFeature feature="bulkUpload" />
+      </div>
+    );
   }
 
   return (

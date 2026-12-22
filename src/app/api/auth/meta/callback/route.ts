@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "@/lib/server/oauthShared";
+import { connectGateRedirect } from "@/lib/server/planGate";
 import {
   clearCookie, exchangeMetaCode, fetchMetaProfile, getMetaConfig,
   META_PLATFORM_SCOPES, META_STATE_COOKIE, readMetaConnection, writeMetaConnection, type MetaPlatform,
@@ -29,6 +30,9 @@ export async function GET(request: NextRequest) {
     clearCookie(response, request, META_STATE_COOKIE);
     return response;
   }
+  const gatePlatform: MetaPlatform = state.endsWith(".instagram") ? "instagram" : "facebook";
+  const gate = await connectGateRedirect(request, gatePlatform, config.siteUrl);
+  if (gate) return gate;
   try {
     const token = await exchangeMetaCode(config, code);
     const profile = await fetchMetaProfile(token.accessToken);

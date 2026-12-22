@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlatform } from "@/lib/server/planGate";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
 import { ensureFreshTikTokConnection, fetchTikTokPublishStatus, getTikTokConfig, PlatformApiError, readTikTokConnection, readTikTokUploadSession } from "@/lib/server/tiktok";
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
+    const gate = await requirePlatform(request, "tiktok");
+    if (gate) return gate;
     const config = getTikTokConfig(request);
     const connection = await readTikTokConnection(request, config);
     const session = await readTikTokUploadSession(request, config);

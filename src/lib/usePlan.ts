@@ -12,6 +12,7 @@ import {
   type RetentionOffer,
 } from "./plan";
 import { useSession } from "./useSession";
+import { isPlanId } from "./features";
 
 function usePlanValue<T>(load: () => T, fallback: T): T {
   const [value, setValue] = useState<T>(fallback);
@@ -34,6 +35,7 @@ export function usePlan(): PlanId {
   const plan = usePlanValue(loadPlan, "free");
   const session = useSession();
   if (session?.isOwner) return "professional";
+  if (session?.signedIn) return isPlanId(session.plan) ? session.plan : "free";
   return plan;
 }
 

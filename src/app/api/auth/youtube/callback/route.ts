@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { connectGateRedirect } from "@/lib/server/planGate";
 import {
   clearCookie,
   exchangeAuthorizationCode,
@@ -20,6 +21,8 @@ function accountsRedirect(siteUrl: string, result: string) {
 
 export async function GET(request: NextRequest) {
   const config = getYouTubeConfig(request);
+  const gate = await connectGateRedirect(request, "youtube", config.siteUrl);
+  if (gate) return gate;
   if (!config.configured) {
     return accountsRedirect(config.siteUrl, "not-configured");
   }

@@ -7,6 +7,7 @@ import Avatar from "@/components/Avatar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/Shortcuts";
 import { planInfo } from "@/lib/plan";
+import { planHasFeature } from "@/lib/features";
 import { clearLegacyOwnerUnlock } from "@/lib/owner";
 import { usePlan } from "@/lib/usePlan";
 import { useProfile } from "@/lib/useProfile";
@@ -41,7 +42,8 @@ const LINKS: { href: string; label: string; Icon: ComponentType<IconProps> }[] =
 export default function Sidebar() {
   const pathname = usePathname();
   const profile = useProfile();
-  const plan = planInfo(usePlan());
+  const planId = usePlan();
+  const plan = planInfo(planId);
   const session = useSession();
   const showAdmin = session?.isOwner === true || session?.isAdmin === true;
   useEffect(() => {
@@ -98,7 +100,7 @@ export default function Sidebar() {
               }`}
             >
               <link.Icon className="h-5 w-5 shrink-0" />
-              <span>{link.label}</span>
+              <span>{link.label}{link.href === "/analytics" && !planHasFeature(planId, "analytics") ? " 🔒" : ""}</span>
             </Link>
           );
         })}

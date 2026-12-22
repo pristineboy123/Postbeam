@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlatform } from "@/lib/server/planGate";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
 import { getTikTokConfig, readTikTokUploadSession } from "@/lib/server/tiktok";
 export async function PUT(request: NextRequest) {
   try {
     assertSameOrigin(request);
+    const gate = await requirePlatform(request, "tiktok");
+    if (gate) return gate;
     const config = getTikTokConfig(request);
     const session = await readTikTokUploadSession(request, config);
     if (!session) return NextResponse.json({ error: "Upload session expired. Start again." }, { status: 401 });

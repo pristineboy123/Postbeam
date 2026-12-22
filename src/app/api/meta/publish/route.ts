@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlatform } from "@/lib/server/planGate";
 import { getMetaConfig, readMetaConnection } from "@/lib/server/meta";
 import { assertSameOrigin, sealPayload, cookieOptions } from "@/lib/server/oauthShared";
 const GRAPH = "https://graph.facebook.com/v21.0";
 export const META_PUBLISH_COOKIE = "postbeam_meta_publish";
 export async function POST(request: NextRequest) {
   assertSameOrigin(request);
+  const gate = await requirePlatform(request, "facebook");
+  if (gate) return gate;
   const config = getMetaConfig(request);
   const conn = config.configured ? await readMetaConnection(request, config) : null;
   const page = conn?.pages[0];

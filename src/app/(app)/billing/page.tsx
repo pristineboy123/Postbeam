@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import PlatformIcon from "@/components/PlatformIcon";
@@ -32,6 +32,8 @@ import { useSession } from "@/lib/useSession";
 import { PLATFORMS } from "@/lib/types";
 import { useCurrency } from "@/lib/currency";
 import CurrencySelector from "@/components/CurrencySelector";
+import { FEATURES, PLAN_LIMITS, planHasFeature, planHasPlatform } from "@/lib/features";
+import { platformInfo, type PlatformId } from "@/lib/types";
 
 export default function BillingPage() {
   const { toast } = useToasts();
@@ -47,6 +49,13 @@ export default function BillingPage() {
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
   const [checkoutPlan, setCheckoutPlan] = useState<PlanInfo | null>(null);
   const [notice, setNotice] = useState("");
+  const [lockedPlatform, setLockedPlatform] = useState<PlatformId | null>(null);
+  useEffect(() => {
+    const locked = new URLSearchParams(window.location.search).get("locked");
+    if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook") {
+      setLockedPlatform(locked);
+    }
+  }, []);
   const [cancelStep, setCancelStep] = useState<
     null | "reason" | "retention" | "confirm"
   >(null);
@@ -119,6 +128,11 @@ export default function BillingPage() {
         <CurrencySelector />
       </div>
 
+      {lockedPlatform && (
+        <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+          🔒 {platformInfo(lockedPlatform).name} is not on your {current.name} plan. Upgrade below to connect and post there — your existing connections stay saved.
+        </p>
+      )}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-600/25 bg-red-600/[0.06] p-5">
         <div>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Your current plan</p>
@@ -258,6 +272,9 @@ export default function BillingPage() {
               {PLANS.map((plan) => (
                 <th key={plan.id} className="px-4 py-2 text-center font-medium">
                   {plan.name}
+                  {plan.id === currentPlanId && (
+                    <span className="block text-xs font-semibold text-red-600 dark:text-red-400">Your plan</span>
+                  )}
                   <span className="block text-xs font-normal">
                     {plan.pricePerMonth === 0
                       ? `${formatMoney(0)}/mo`
@@ -299,7 +316,7 @@ export default function BillingPage() {
                           Coming soon
                         </span>
                       )
-                    ) : plan.platforms.includes(platform.id) ? (
+                    ) : planHasPlatform(plan.id, platform.id) ? (
                       <span aria-label="Included" className="text-emerald-500">
                         ✓
                       </span>
@@ -312,6 +329,36 @@ export default function BillingPage() {
                 ))}
               </tr>
             ))}
+            {FEATURES.map((feature) => (
+              <tr key={feature.id} className="border-t border-zinc-900/10 dark:border-white/10">
+                <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">{feature.label}</td>
+                {PLANS.map((plan) => (
+                  <td key={plan.id} className="px-4 py-3 text-center">
+                    {planHasFeature(plan.id, feature.id) ? (
+                      <span aria-label="Included" className="text-emerald-500">✓</span>
+                    ) : (
+                      <span aria-label="Not included" className="text-zinc-400">🔒</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr className="border-t border-zinc-900/10 dark:border-white/10">
+              <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">Scheduled posts / month</td>
+              {PLANS.map((plan) => (
+                <td key={plan.id} className="px-4 py-3 text-center text-zinc-700 dark:text-zinc-300">
+                  {PLAN_LIMITS[plan.id].scheduledPerMonth === Infinity ? "Unlimited" : PLAN_LIMITS[plan.id].scheduledPerMonth}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-900/10 dark:border-white/10">
+              <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">Connected accounts</td>
+              {PLANS.map((plan) => (
+                <td key={plan.id} className="px-4 py-3 text-center text-zinc-700 dark:text-zinc-300">
+                  {PLAN_LIMITS[plan.id].connectedAccounts === Infinity ? "Unlimited" : PLAN_LIMITS[plan.id].connectedAccounts}
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </section>

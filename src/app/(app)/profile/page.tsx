@@ -16,6 +16,8 @@ import { loadPosts } from "@/lib/store";
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
+import LockedFeature from "@/components/LockedFeature";
+import { planHasFeature } from "@/lib/features";
 import {
   addTeamMember,
   loadTeam,
@@ -544,12 +546,16 @@ function AccountSettingsSection({
             checked={form.notifications.postFailed}
             onToggle={() => toggleNotification("postFailed")}
           />
+          {planHasFeature(planId, "weeklyReport") ? (
           <ToggleRow
             label="Weekly summary"
             hint="Views, likes and your best post, every Monday"
             checked={form.notifications.weeklySummary}
             onToggle={() => toggleNotification("weeklySummary")}
           />
+          ) : (
+            <div className="py-3"><LockedFeature feature="weeklyReport" /></div>
+          )}
         </div>
       </section>
 
@@ -803,8 +809,20 @@ function SocialHandlesSection({
   form: Profile;
   update: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
 }) {
+  const planId = usePlan();
   function setHandle(id: PlatformId, value: string) {
     update("socialHandles", { ...form.socialHandles, [id]: value });
+  }
+
+  if (!planHasFeature(planId, "linkInBio")) {
+    return (
+      <section className={cardClass}>
+        <h2 className="font-semibold text-zinc-900 dark:text-white">
+          Social handles &amp; link-in-bio
+        </h2>
+        <div className="mt-4"><LockedFeature feature="linkInBio" /></div>
+      </section>
+    );
   }
 
   return (

@@ -609,7 +609,7 @@ export default function AccountsPage() {
                   </span>
                 ) : !planIncludes(planId, platform.id) ? (
                   <span className="inline-flex rounded-full border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-300">
-                    🔒 Locked on {plan.name}
+                    🔒 {connected ? "Connected · locked" : `Locked on ${plan.name}`}
                   </span>
                 ) : checking ? (
                   <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">

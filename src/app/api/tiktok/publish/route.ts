@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlatform } from "@/lib/server/planGate";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
 import { ensureFreshTikTokConnection, getTikTokConfig, initTikTokDirectPost, PlatformApiError, readTikTokConnection, writeTikTokConnection, writeTikTokUploadSession } from "@/lib/server/tiktok";
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
+    const gate = await requirePlatform(request, "tiktok");
+    if (gate) return gate;
     const config = getTikTokConfig(request);
     if (!config.configured) return NextResponse.json({ error: "TikTok is not configured yet." }, { status: 503 });
     const connection = await readTikTokConnection(request, config);

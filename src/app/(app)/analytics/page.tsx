@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
+import LockedFeature from "@/components/LockedFeature";
+import { planHasFeature } from "@/lib/features";
+import { usePlan } from "@/lib/usePlan";
 import PlatformIcon from "@/components/PlatformIcon";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
@@ -24,6 +27,7 @@ import {
 type Filter = PlatformId | "all";
 
 export default function AnalyticsPage() {
+  const planId = usePlan();
   const posts = usePosts();
   const profile = useProfile();
   const [filter, setFilter] = useState<Filter>("all");
@@ -142,6 +146,15 @@ export default function AnalyticsPage() {
     ["↗", "Shares", grand.shares],
     ["🔁", "Reposts", grand.reposts],
   ];
+
+  if (!planHasFeature(planId, "analytics")) {
+    return (
+      <div>
+        <PageHeader title="Analytics" subtitle="Views, likes, comments, shares and reposts for every post." />
+        <LockedFeature feature="analytics" />
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -406,7 +419,9 @@ export default function AnalyticsPage() {
         </div>
       </section>
 
-      {anyMetrics ? (
+      {!planHasFeature(planId, "weeklyReport") ? (
+        <div className="mt-8"><LockedFeature feature="weeklyReport" /></div>
+      ) : anyMetrics ? (
         <section className="mt-8 rounded-2xl border border-violet-500/25 bg-violet-500/[0.04] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -509,6 +524,9 @@ export default function AnalyticsPage() {
         </section>
       )}
 
+      {!planHasFeature(planId, "advancedAnalytics") ? (
+        <div className="mt-8"><LockedFeature feature="advancedAnalytics" /></div>
+      ) : (<>
       {best && (
         <section className="mt-8 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
@@ -555,6 +573,8 @@ export default function AnalyticsPage() {
           </div>
         </section>
       )}
+
+      </>)}
 
       <section className="mt-8 overflow-x-auto rounded-2xl border border-zinc-900/10 dark:border-white/10">
         <table className="w-full min-w-[760px] text-left text-sm">

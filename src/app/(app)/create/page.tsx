@@ -24,6 +24,8 @@ import { PLATFORMS, type PlatformId, type PostStatus } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
+import LockedFeature from "@/components/LockedFeature";
+import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
 import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import {
   isVideoFile,
@@ -268,6 +270,25 @@ export default function CreatePostPage() {
       setError("Pick a date and time to schedule for.");
       return;
     }
+    const lockedSelected = platforms.find((id) => !planHasPlatform(planId, id));
+    if (lockedSelected) {
+      promptIfLocked(lockedSelected, false);
+      setError("That platform is not on your plan — upgrade or untick it.");
+      return;
+    }
+    if (status === "scheduled") {
+      const limit = PLAN_LIMITS[planId].scheduledPerMonth;
+      const when = new Date(scheduleValue);
+      const used = posts.filter((post) => {
+        if (post.status !== "scheduled" || !post.scheduledAt) return false;
+        const d = new Date(post.scheduledAt);
+        return d.getFullYear() === when.getFullYear() && d.getMonth() === when.getMonth();
+      }).length;
+      if (used >= limit) {
+        setError(`Your plan allows ${limit} scheduled posts that month. Upgrade for more.`);
+        return;
+      }
+    }
     setError(null);
     if (status === "posted") {
       if (!videoFile) { setError("Pick a video file first — Post now uploads it for real."); return; }
@@ -297,7 +318,7 @@ export default function CreatePostPage() {
       id: newPostId(),
       title: title.trim(),
       caption: caption.trim(),
-      firstComment: firstComment.trim() || undefined,
+      firstComment: planHasFeature(planId, "firstComment") ? firstComment.trim() || undefined : undefined,
       platforms,
       status,
       scheduledAt:
@@ -633,6 +654,9 @@ export default function CreatePostPage() {
             {caption.length} characters
           </p>
 
+          {!planHasFeature(planId, "firstComment") ? (
+            <div className="mt-4"><LockedFeature feature="firstComment" /></div>
+          ) : (<>
           <label className="mb-1 mt-2 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="first-comment">
             First comment (optional)
           </label>
@@ -649,7 +673,11 @@ export default function CreatePostPage() {
             when platform connections go live (Phase 2) — until then it is
             stored here ready to use.
           </p>
+          </>)}
 
+          {!planHasFeature(planId, "captionTemplates") ? (
+            <div className="mt-5"><LockedFeature feature="captionTemplates" /></div>
+          ) : (
           <div className="mt-5 rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10">
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               Caption templates
@@ -748,6 +776,7 @@ export default function CreatePostPage() {
               </button>
             </div>
           </div>
+          )}
         </section>
 
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">

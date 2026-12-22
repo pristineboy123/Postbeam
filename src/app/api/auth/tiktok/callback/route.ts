@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { connectGateRedirect } from "@/lib/server/planGate";
 import { timingSafeEqual } from "@/lib/server/oauthShared";
 import {
   clearCookie, exchangeTikTokCode, fetchTikTokUser, getTikTokConfig,
@@ -11,6 +12,8 @@ function accountsRedirect(siteUrl: string, result: string) {
 
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
+  const gate = await connectGateRedirect(request, "tiktok", config.siteUrl);
+  if (gate) return gate;
   if (!config.configured) return accountsRedirect(config.siteUrl, "not-configured");
   const params = request.nextUrl.searchParams;
   const error = params.get("error");
