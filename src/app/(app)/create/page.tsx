@@ -33,7 +33,7 @@ import { PLATFORMS, type PlatformId, type PostStatus } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
-import { publishToTikTok, publishToYouTube } from "@/lib/publish";
+import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -328,9 +328,11 @@ export default function CreatePostPage() {
           try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing); results.push("TikTok ✓ (private until audit)"); }
           catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
         }
-        for (const p of platforms) {
-          if (p === "facebook" || p === "instagram") failures.push(`${p === "facebook" ? "Facebook" : "Instagram"}: publishing opens after Meta App Review — not posted there yet.`);
+        if (platforms.includes("facebook")) {
+          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`Facebook ✓ ${page}`); }
+          catch (e) { failures.push(`Facebook: ${e instanceof Error ? e.message : "failed"}`); }
         }
+        if (platforms.includes("instagram")) failures.push("Instagram: needs cloud video hosting + Meta App Review — not posted there yet.");
       } finally { setPublishing(null); }
       if (results.length === 0) { setError(failures.join(" ") || "Nothing was posted."); return; }
       if (failures.length) setError(failures.join(" "));

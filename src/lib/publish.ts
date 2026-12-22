@@ -54,3 +54,25 @@ export async function publishToTikTok(file: File, title: string, onProgress: Pub
   }
   throw new Error("TikTok is still processing after 2 minutes — check TikTok Inbox/private tab, it may appear shortly.");
 }
+
+export async function publishToFacebook(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+  onProgress("Facebook: starting upload…");
+  const initRes = await fetch("/api/meta/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileSize: file.size }) });
+  const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; pageName?: string; error?: string };
+  if (!initRes.ok || !init.started) throw new Error(init.error ?? "Facebook upload could not start. Connect Facebook in Accounts first.");
+  const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
+  let offset = 0;
+  while (offset < file.size) {
+    const chunk = file.slice(offset, offset + chunkBytes);
+    const res = await fetch(`/api/meta/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
+    const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
+    if (!res.ok) throw new Error(data.error ?? "Facebook chunk upload failed.");
+    offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
+    onProgress(`Facebook: uploading ${Math.round((offset / file.size) * 100)}%`);
+  }
+  const finRes = await fetch("/api/meta/publish/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description: caption }) });
+  const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; pageName?: string; error?: string };
+  if (!finRes.ok || !fin.published) throw new Error(fin.error ?? "Facebook publish failed.");
+  onProgress("Facebook: posted ✓");
+  return fin.pageName ?? init.pageName ?? "Facebook Page";
+}
