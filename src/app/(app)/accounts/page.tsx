@@ -13,7 +13,7 @@
  * the server. This page never sees them and must never ask.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { PLATFORMS } from "@/lib/types";
@@ -177,6 +177,18 @@ export default function AccountsPage() {
     privacyStatus?: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Stable preview URL: recreating it on every progress render
+  // made the preview reload/glitch while uploading.
+  const uploadPreviewUrl = useMemo(
+    () => (uploadFile ? URL.createObjectURL(uploadFile) : null),
+    [uploadFile],
+  );
+  useEffect(
+    () => () => {
+      if (uploadPreviewUrl) URL.revokeObjectURL(uploadPreviewUrl);
+    },
+    [uploadPreviewUrl],
+  );
 
   const refreshYouTubeStatus = useCallback(async () => {
     try {
@@ -409,7 +421,7 @@ export default function AccountsPage() {
         xhr.upload.onprogress = (e) => {
           if (e.lengthComputable) {
             const sent = Math.min(file.size, offset + e.loaded);
-            setUploadProgress(Math.round((sent / file.size) * 100));
+            setUploadProgress((prev) => Math.max(prev ?? 0, Math.round((sent / file.size) * 100)));
           }
         };
         xhr.onload = () => {
@@ -695,6 +707,7 @@ export default function AccountsPage() {
                     setPrivacy: setUploadPrivacy,
                     uploading,
                     progress: uploadProgress,
+                    previewUrl: uploadPreviewUrl,
                     error: uploadError,
                     result: uploadResult,
                     onSubmit: handleTestUpload,
@@ -788,6 +801,7 @@ interface UploadFormState {
   setPrivacy: (value: "private" | "unlisted" | "public") => void;
   uploading: boolean;
   progress: number | null;
+  previewUrl: string | null;
   error: string | null;
   result: { url: string; privacyStatus?: string } | null;
   onSubmit: (event: React.FormEvent) => void;
@@ -1025,7 +1039,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   <div className="relative mt-3 overflow-hidden rounded-xl border border-zinc-900/10 bg-black dark:border-white/10">
                     <video
                       key={upload.file.name + upload.file.size}
-                      src={URL.createObjectURL(upload.file)}
+                      src={upload.previewUrl ?? undefined}
                       controls
                       playsInline
                       preload="metadata"
