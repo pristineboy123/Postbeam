@@ -25,7 +25,7 @@ const TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
 const REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/";
 const USER_INFO_URL = "https://open.tiktokapis.com/v2/user/info/";
 
-export const TIKTOK_SCOPES = ["user.info.basic", "video.publish", "video.upload"];
+export const TIKTOK_SCOPES = ["user.info.basic", "user.info.stats", "video.publish", "video.upload"];
 
 export interface TikTokConfig {
   clientKey: string; clientSecret: string; siteUrl: string;
@@ -153,8 +153,8 @@ export async function ensureFreshTikTokConnection(
 }
 
 export async function fetchTikTokUser(accessToken: string): Promise<TikTokUser> {
-  // follower/video counts need user.info.stats; basic scope only.
-  const fields = "open_id,display_name,avatar_url";
+  const fields =
+    "open_id,display_name,avatar_url,follower_count,following_count,likes_count,video_count";
   const res = await fetch(`${USER_INFO_URL}?fields=${fields}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
@@ -162,7 +162,7 @@ export async function fetchTikTokUser(accessToken: string): Promise<TikTokUser> 
   const data = (await res.json().catch(() => ({}))) as {
     data?: { user?: {
       open_id?: string; display_name?: string; avatar_url?: string;
-      follower_count?: number; video_count?: number;
+      follower_count?: number; following_count?: number; likes_count?: number; video_count?: number;
     } };
     error?: { code?: string; message?: string };
   };
