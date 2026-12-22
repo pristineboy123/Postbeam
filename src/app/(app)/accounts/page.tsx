@@ -1490,16 +1490,10 @@ function TikTokTestPost() {
   );
 }
 
-function LockedPlanBody({ platformName, planName, neededName, connected }: { platformName: string; planName: string; neededName: string; connected: boolean }) {
+function LockedPlanBody({ neededName }: { platformName: string; planName: string; neededName: string; connected: boolean }) {
   return (
-    <div className="mt-4 rounded-xl border border-red-600/25 bg-red-600/[0.05] p-4">
-      <p className="text-sm font-semibold text-zinc-900 dark:text-white">🔒 {platformName} is not included in your {planName} plan</p>
-      <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-        {connected
-          ? `Your ${platformName} account stays connected, but posting is locked until you upgrade to ${neededName} or higher.`
-          : `You can't connect ${platformName} on the ${planName} plan. Upgrade to ${neededName} or higher to unlock it.`}
-      </p>
-      <Link href="/billing" className="mt-3 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
+    <div className="mt-4">
+      <Link href="/billing" className="inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
         Upgrade to {neededName} ↗
       </Link>
     </div>
