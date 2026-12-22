@@ -1,9 +1,3 @@
-/**
- * offline/page.tsx — shown by the service worker (public/sw.js)
- * when a member opens Postbeam with no internet connection.
- * Static page, no sidebar: just the logo, a friendly message
- * and a retry button. Their posts are safe in the browser.
- */
 
 import type { Metadata } from "next";
 import Image from "next/image";

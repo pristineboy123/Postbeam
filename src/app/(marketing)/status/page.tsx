@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * (marketing)/status/page.tsx — the Status page, at "/status".
- *
- * Public page, no sidebar. Honest status: Google sign-in and
- * YouTube/Facebook/Instagram/TikTok connections are wired;
- * publishing approvals and Stripe are still in progress.
- * X / LinkedIn coming soon.
- *
- * "use client" so the "last checked" time renders in the
- * visitor's browser (their timezone, no prerender mismatch).
- * Client pages can't export metadata, so we set the tab title
- * in an effect instead.
- */
-
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
@@ -22,7 +8,6 @@ import PlatformIcon from "@/components/PlatformIcon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 
-/** A status pill: green = working, amber = connecting, zinc = soon. */
 function StatusPill({
   label,
   tone,
@@ -51,7 +36,6 @@ function StatusPill({
   );
 }
 
-/** Postbeam's own systems and where each one stands. */
 const SYSTEMS: {
   name: string;
   detail: string;
@@ -90,7 +74,6 @@ const SYSTEMS: {
   },
 ];
 
-/** Per-platform connection status, keyed by platform id. */
 const PLATFORM_STATUS: Record<
   PlatformId,
   { label: string; tone: "ok" | "connecting" | "soon"; detail: string }
@@ -127,13 +110,6 @@ const PLATFORM_STATUS: Record<
   },
 };
 
-/**
- * The "last checked" moment, read once in the browser.
- * useSyncExternalStore with a null server snapshot means the
- * prerendered HTML says "Checking…" and the browser fills in
- * the visitor's own time after mount — no hydration mismatch.
- * The value is cached so getSnapshot stays stable.
- */
 let checkedAtCache: string | null = null;
 function getCheckedAt(): string {
   if (!checkedAtCache) {
@@ -167,7 +143,6 @@ export default function StatusPage() {
       <div aria-hidden className="landing-bg pointer-events-none absolute inset-0" />
 
       <div className="relative mx-auto w-full max-w-3xl px-5 pb-16 pt-8 sm:px-8">
-        {/* Top bar: logo home link + theme switch */}
         <div className="flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-3">
             <Image
@@ -200,7 +175,6 @@ export default function StatusPage() {
           </p>
         </header>
 
-        {/* Postbeam systems */}
         <section aria-label="Postbeam systems" className="mt-10">
           <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Postbeam systems
@@ -225,7 +199,6 @@ export default function StatusPage() {
           </ul>
         </section>
 
-        {/* Platform connections */}
         <section aria-label="Platform connections" className="mt-12">
           <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-white">
             Platform connections

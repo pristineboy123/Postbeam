@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * analytics/page.tsx — per-post performance, at "/analytics".
- *
- * Views, likes, comments, shares and reposts for every post.
- * The reading system is pre-installed (src/lib/analytics.ts):
- * once a channel API connects, Beam pulls these numbers
- * automatically. No invented numbers: with nothing connected
- * or posted, this page shows honest empty states.
- */
-
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader, StatusBadge } from "@/components/ui";
@@ -38,7 +28,6 @@ export default function AnalyticsPage() {
   const profile = useProfile();
   const [filter, setFilter] = useState<Filter>("all");
   const [emailOpen, setEmailOpen] = useState(false);
-  // "Now" only exists in the browser (pre-render rule).
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
@@ -52,8 +41,6 @@ export default function AnalyticsPage() {
   }, []);
   const anyConnected = connectedCount(connections) > 0;
 
-  // Real YouTube channel data (server route; token never reaches
-  // the browser). Null = not connected / reconnect needed.
   const [ytData, setYtData] = useState<YouTubeChannelData | null>(null);
   const [ytLoading, setYtLoading] = useState(true);
   const [ytRefreshing, setYtRefreshing] = useState(false);
@@ -94,7 +81,6 @@ export default function AnalyticsPage() {
       ? [...ytVideos].sort((a, b) => b.views - a.views)[0]
       : null;
 
-  // One row per post, with metrics summed for the chosen filter.
   const rows = useMemo(() => {
     return posts
       .map((post) => {
@@ -125,7 +111,6 @@ export default function AnalyticsPage() {
   const best = withMetrics[0] ?? null;
   const maxViews = Math.max(1, ...withMetrics.map((r) => r.totals.views));
 
-  // --- Weekly summary: posted posts from the last 7 days --------
   const weekAgo = now ? now.getTime() - 7 * 24 * 60 * 60 * 1000 : null;
   const weeklyPosts =
     weekAgo === null
@@ -148,7 +133,6 @@ export default function AnalyticsPage() {
     weeklyWithMetrics.flatMap(({ post }) => postMetricList(post)),
   );
   const weeklyBest = weeklyWithMetrics[0] ?? null;
-  // Any metrics at all (unfiltered) — drives the empty state.
   const anyMetrics = posts.some((post) => postMetricList(post).length > 0);
 
   const summaryCards: [string, string, number][] = [
@@ -166,7 +150,6 @@ export default function AnalyticsPage() {
         subtitle="Views, likes, comments, shares and reposts for every post."
       />
 
-      {/* Real YouTube channel stats, read live through the API */}
       <section className="mb-8 rounded-2xl border border-red-500/25 bg-red-500/[0.04] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -361,7 +344,6 @@ export default function AnalyticsPage() {
         numbers as they are matched to your posts.
       </p>
 
-      {/* Platform filter */}
       <div className="mb-6 flex flex-wrap gap-2">
         <button
           type="button"
@@ -400,7 +382,6 @@ export default function AnalyticsPage() {
         ))}
       </div>
 
-      {/* Summary cards */}
       <section className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         {summaryCards.map(([icon, label, value]) => (
           <div
@@ -425,7 +406,6 @@ export default function AnalyticsPage() {
         </div>
       </section>
 
-      {/* Weekly summary (last 7 days) */}
       {anyMetrics ? (
         <section className="mt-8 rounded-2xl border border-violet-500/25 bg-violet-500/[0.04] p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -529,7 +509,6 @@ export default function AnalyticsPage() {
         </section>
       )}
 
-      {/* Best post highlight */}
       {best && (
         <section className="mt-8 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
@@ -549,7 +528,6 @@ export default function AnalyticsPage() {
         </section>
       )}
 
-      {/* Views bar chart (simple CSS bars) */}
       {withMetrics.length > 0 && (
         <section className="mt-8 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
           <h2 className="mb-4 text-sm font-semibold text-zinc-900 dark:text-white">
@@ -578,7 +556,6 @@ export default function AnalyticsPage() {
         </section>
       )}
 
-      {/* Per-post table */}
       <section className="mt-8 overflow-x-auto rounded-2xl border border-zinc-900/10 dark:border-white/10">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
@@ -639,7 +616,6 @@ export default function AnalyticsPage() {
         )}
       </section>
 
-      {/* Weekly email preview — exactly how the email will look */}
       {emailOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
@@ -672,7 +648,6 @@ export default function AnalyticsPage() {
               </button>
             </div>
 
-            {/* The email itself (always light, like a real inbox) */}
             <div className="overflow-hidden rounded-2xl bg-white text-zinc-900 shadow">
               <div className="border-b border-zinc-100 px-6 py-4 text-sm">
                 <p>

@@ -1,18 +1,5 @@
 "use client";
 
-/**
- * accounts/page.tsx — platform connections, at "/accounts".
- *
- * YouTube, Facebook + Instagram (one Meta login) and TikTok are
- * REAL connections: the server routes under /api/auth/* run each
- * platform's OAuth, keep tokens on the server, and report the
- * connected account back to this page. X + LinkedIn stay coming
- * soon, included in Professional at launch.
- *
- * ⚠️ Platform secrets live ONLY in .env.local / host env vars on
- * the server. This page never sees them and must never ask.
- */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -33,10 +20,6 @@ import {
   useVideoDrop,
   VIDEO_ACCEPT,
 } from "@/lib/useVideoDrop";
-
-/* ------------------------------------------------------------------ */
-/* YouTube status shape returned by GET /api/auth/youtube/status      */
-/* ------------------------------------------------------------------ */
 
 interface YouTubeChannel {
   id: string;
@@ -130,7 +113,6 @@ const CALLBACK_BANNERS: Record<string, Banner> = {
   },
 };
 
-
 function formatCount(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const n = typeof value === "number" ? value : Number(value);
@@ -149,7 +131,6 @@ export default function AccountsPage() {
   const [connections, setConnections] =
     useState<Connections>(DEFAULT_CONNECTIONS);
 
-  /* YouTube live state */
   const [ytStatus, setYtStatus] = useState<YouTubeStatus | null>(null);
   const [ytChecking, setYtChecking] = useState(true);
   const [banner, setBanner] = useState<Banner | null>(null);
@@ -161,7 +142,6 @@ export default function AccountsPage() {
   const [tiktokChecking, setTiktokChecking] = useState(true);
   const [tiktokDisconnecting, setTiktokDisconnecting] = useState(false);
 
-  /* Upload form state */
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState("");
   const [uploadDescription, setUploadDescription] = useState("");
@@ -178,8 +158,6 @@ export default function AccountsPage() {
     privacyStatus?: string;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Stable preview URL: recreating it on every progress render
-  // made the preview reload/glitch while uploading.
   const uploadPreviewUrl = useMemo(
     () => (uploadFile ? URL.createObjectURL(uploadFile) : null),
     [uploadFile],
@@ -198,8 +176,6 @@ export default function AccountsPage() {
       });
       const data = (await res.json()) as YouTubeStatus;
       setYtStatus(data);
-      // Mirror the harmless display state (handle + date, never
-      // tokens) so the dashboard and analytics know YouTube is on.
       setConnections(
         saveConnection("youtube", {
           connected: data.connected === true,
@@ -267,9 +243,6 @@ export default function AccountsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is browser-only
     setConnections(loadConnections());
 
-    // Read the OAuth callback result (?youtube=connected etc.),
-    // show it once as a banner, then clean the URL so a refresh
-    // doesn't repeat it.
     const params = new URLSearchParams(window.location.search);
     const bannerSets: Array<[string, Record<string, Banner>]> = [
       ["youtube", CALLBACK_BANNERS],
@@ -345,7 +318,6 @@ export default function AccountsPage() {
     }
   }
 
-  /** One gate for picked AND drag-and-dropped upload files. */
   function handleUploadFile(file: File | null) {
     if (!file) {
       setUploadFile(null);
@@ -373,13 +345,6 @@ export default function AccountsPage() {
     }
   }
 
-  /**
-   * Chunked upload: Postbeam's server opens a Google resumable
-   * session, then the browser sends the file in 8 MB chunks.
-   * A 2 GB video therefore never loads into memory at once,
-   * progress is real, and a dropped connection resumes from
-   * the byte Google confirms it has.
-   */
   async function handleTestUpload(event: React.FormEvent) {
     event.preventDefault();
     setUploadError(null);
@@ -430,7 +395,6 @@ export default function AccountsPage() {
           try {
             data = JSON.parse(xhr.responseText) as ChunkResponse;
           } catch {
-            /* fall through to the status check below */
           }
           if (xhr.status >= 200 && xhr.status < 300) {
             resolve(data);
@@ -461,7 +425,6 @@ export default function AccountsPage() {
     };
 
     try {
-      // Step 1: metadata only — the server opens the Google session.
       const initRes = await fetch("/api/youtube/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -492,7 +455,6 @@ export default function AccountsPage() {
       }
       const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
 
-      // Step 2: stream the file chunk by chunk, resuming on drops.
       let offset = 0;
       let failures = 0;
       while (offset < file.size) {
@@ -520,7 +482,6 @@ export default function AccountsPage() {
         } catch (error) {
           failures += 1;
           if (failures > 3) throw error;
-          // Ask Google where it stopped, then resume from there.
           await new Promise((resolve) =>
             setTimeout(resolve, failures * 1500),
           );
@@ -639,7 +600,6 @@ export default function AccountsPage() {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  {/* Real platform logo (supplied by Pristine) */}
                   <PlatformIcon id={platform.id} size={40} />
                   <h2 className="font-semibold text-zinc-900 dark:text-white">{platform.name}</h2>
                 </div>
@@ -667,7 +627,6 @@ export default function AccountsPage() {
                 )}
               </div>
 
-              {/* Plan tag: is this platform in the member's plan? */}
               <div className="mt-3">
                 {platform.comingSoon ? (
                   <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
@@ -791,11 +750,6 @@ export default function AccountsPage() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* YouTube card body: checking / setup help / connect / channel /     */
-/* upload                                                        */
-/* ------------------------------------------------------------------ */
-
 interface UploadFormState {
   file: File | null;
   setFile: (file: File | null) => void;
@@ -833,7 +787,6 @@ function YouTubeCardBody({
   upload: UploadFormState;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  // Drag & drop for the upload video (disabled mid-upload).
   const { isDragging, dropHandlers } = useVideoDrop({
     disabled: upload.uploading,
     onFiles: (files) => {
@@ -854,7 +807,6 @@ function YouTubeCardBody({
     );
   }
 
-  /* Server keys missing — owner setup instructions (names only). */
   if (!status.configured) {
     return (
       <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
@@ -923,7 +875,6 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
 
       {status.connected && channel ? (
         <>
-          {/* Connected channel */}
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
             {channel.thumbnailUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- channel avatar from Google
@@ -978,7 +929,6 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
             automatically — the analytics reading system is already installed.
           </p>
 
-          {/* Upload */}
           <form
             onSubmit={upload.onSubmit}
             className="mt-6 rounded-xl border border-zinc-900/10 p-4 dark:border-white/10"
@@ -1012,7 +962,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   className="hidden"
                   onChange={(e) => {
                     upload.setFile(e.target.files?.[0] ?? null);
-                    e.target.value = ""; // allow re-picking the same file
+                    e.target.value = ""; 
                   }}
                 />
                 <button
@@ -1261,10 +1211,6 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Shared setup-needed box for Meta / TikTok (names + URI only)       */
-/* ------------------------------------------------------------------ */
-
 function SetupNeeded({
   name, envLines, missing, redirectUri, consoleName, message,
 }: {
@@ -1336,10 +1282,6 @@ function ConnectedActions({
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Meta card body (Facebook + Instagram share one login)              */
-/* ------------------------------------------------------------------ */
 
 function MetaCardBody({
   platformId, status, checking, disconnecting, onDisconnect,
@@ -1450,10 +1392,6 @@ function MetaCardBody({
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* TikTok card body                                                   */
-/* ------------------------------------------------------------------ */
 
 function TikTokCardBody({
   status, checking, disconnecting, onDisconnect,

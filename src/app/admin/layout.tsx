@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * admin/layout.tsx — the STANDALONE Admin Console shell.
- *
- * Admin stands on its own, separate from the member app:
- * no member sidebar, no app navigation, its own top bar and
- * pattern. The member app lives in (app)/; this console is
- * its own part of Postbeam at /admin, owner sign-in only
- * (enforced in page.tsx — anyone else gets page-not-found).
- */
-
 import Image from "next/image";
 import Link from "next/link";
 import { signOut, useSession } from "@/lib/useSession";
@@ -26,7 +16,6 @@ export default function AdminLayout({
   const session = useSession();
   return (
     <div className="min-h-screen bg-zinc-100 text-zinc-900 dark:bg-[#0a0a0c] dark:text-white">
-      {/* Distinct console pattern: red grid glow, unlike the app */}
       <div
         aria-hidden
         className="pointer-events-none fixed inset-0 opacity-[0.5] dark:opacity-100"

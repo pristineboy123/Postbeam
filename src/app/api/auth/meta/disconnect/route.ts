@@ -5,7 +5,6 @@ import {
   readMetaConnection, revokeMetaConnection, writeMetaConnection,
 } from "@/lib/server/meta";
 
-/** POST /api/auth/meta/disconnect — revoke + forget Facebook/Instagram. */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

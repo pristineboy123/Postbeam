@@ -1,22 +1,8 @@
-/**
- * icons.tsx — Postbeam's professional line icons.
- *
- * Clean stroke SVGs in the Lucide style, drawn inline so we need
- * no extra dependency. Every icon is the same size (20px), uses
- * `currentColor` (so it inherits the link's text colour — grey
- * normally, accent when active/hovered), a 2px stroke and
- * rounded line caps/joins for a consistent, polished look.
- *
- * Usage:  import { DashboardIcon } from "@/components/icons";
- *         <DashboardIcon />
- *         <DashboardIcon className="h-5 w-5" />  (size override)
- */
 
 import type { SVGProps } from "react";
 
 export type IconProps = SVGProps<SVGSVGElement>;
 
-/** Shared SVG shell so every icon looks like part of one set. */
 function Base({ children, ...props }: IconProps) {
   return (
     <svg
@@ -38,7 +24,6 @@ function Base({ children, ...props }: IconProps) {
   );
 }
 
-/** Dashboard — layout grid. */
 export function DashboardIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -50,7 +35,6 @@ export function DashboardIcon(props: IconProps) {
   );
 }
 
-/** Create post — plus in a circle. */
 export function CreatePostIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -61,7 +45,6 @@ export function CreatePostIcon(props: IconProps) {
   );
 }
 
-/** Posts — stacked layers. */
 export function PostsIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -72,7 +55,6 @@ export function PostsIcon(props: IconProps) {
   );
 }
 
-/** Calendar. */
 export function CalendarIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -84,7 +66,6 @@ export function CalendarIcon(props: IconProps) {
   );
 }
 
-/** Analytics — bar chart. */
 export function AnalyticsIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -96,7 +77,6 @@ export function AnalyticsIcon(props: IconProps) {
   );
 }
 
-/** Accounts — people / connected accounts. */
 export function AccountsIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -108,7 +88,6 @@ export function AccountsIcon(props: IconProps) {
   );
 }
 
-/** Billing & plans — credit card. */
 export function BillingIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -118,7 +97,6 @@ export function BillingIcon(props: IconProps) {
   );
 }
 
-/** Profile — user in a circle. */
 export function ProfileIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -129,7 +107,6 @@ export function ProfileIcon(props: IconProps) {
   );
 }
 
-/** Admin — shield (owner panel). */
 export function AdminIcon(props: IconProps) {
   return (
     <Base {...props}>
@@ -139,7 +116,6 @@ export function AdminIcon(props: IconProps) {
   );
 }
 
-/** Support — life buoy. */
 export function SupportIcon(props: IconProps) {
   return (
     <Base {...props}>

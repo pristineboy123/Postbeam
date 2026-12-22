@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * create/bulk/page.tsx — bulk upload, at "/create/bulk".
- *
- * Pick several videos at once, give each a title, share one
- * caption / first comment / platform set, then stagger them:
- * first post at the start time, each next one an interval later
- * (e.g. every 1 day). "Create all" saves them as scheduled posts.
- *
- * Same honest MVP limit as Create post: only file names are
- * saved in this browser; real upload + publishing is Phase 2.
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -40,12 +28,10 @@ interface BulkItem {
 
 type IntervalUnit = "hours" | "days";
 
-/** "black-hole-v2.mp4" → "black hole v2" (editable afterwards). */
 function titleFromFileName(name: string): string {
   return name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
 }
 
-/** Default start: tomorrow at 12:00, in datetime-local format. */
 function defaultStartValue(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -79,7 +65,6 @@ export default function BulkCreatePage() {
   const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>("days");
   const [error, setError] = useState<string | null>(null);
 
-  // "Tomorrow" only exists in the browser (pre-render rule).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
     setStartValue(defaultStartValue());
@@ -125,7 +110,6 @@ export default function BulkCreatePage() {
     );
   }
 
-  // Drag & drop: drop several videos at once onto the Videos box.
   const { isDragging, dropHandlers } = useVideoDrop({
     onFiles: handleFiles,
     onInvalid: (count) =>
@@ -138,8 +122,6 @@ export default function BulkCreatePage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    // Removing always works; adding a platform the plan lacks
-    // (or a coming-soon one) pops the upgrade/coming-soon modal.
     if (promptIfLocked(id, platforms.includes(id))) return;
     setPlatforms((current) =>
       current.includes(id)
@@ -148,7 +130,6 @@ export default function BulkCreatePage() {
     );
   }
 
-  // Stagger maths: item i goes out at start + i × interval.
   const intervalNumber = Number(intervalValue);
   const intervalMs =
     Number.isFinite(intervalNumber) && intervalNumber > 0
@@ -227,7 +208,6 @@ export default function BulkCreatePage() {
       </div>
 
       <div className="space-y-6">
-        {/* 1 — Videos (click to browse, or drag & drop several) */}
         <section
           {...dropHandlers}
           className={`${sectionClass} transition ${
@@ -245,7 +225,7 @@ export default function BulkCreatePage() {
             className="hidden"
             onChange={(e) => {
               handleFiles(e.target.files);
-              e.target.value = ""; // allow re-picking the same files
+              e.target.value = ""; 
             }}
           />
           <button
@@ -341,7 +321,6 @@ export default function BulkCreatePage() {
           </p>
         </section>
 
-        {/* 2 — Shared caption + first comment */}
         <section className={sectionClass}>
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">
             2. Shared caption
@@ -374,7 +353,6 @@ export default function BulkCreatePage() {
           </p>
         </section>
 
-        {/* 3 — Platforms (same rules as Create post) */}
         <section className={sectionClass}>
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">
             3. Post to
@@ -419,7 +397,6 @@ export default function BulkCreatePage() {
           </div>
         </section>
 
-        {/* 4 — Stagger schedule */}
         <section className={sectionClass}>
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">
             4. Stagger schedule

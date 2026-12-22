@@ -1,11 +1,3 @@
-/**
- * db.ts — SERVER-ONLY Neon member database.
- *
- * DATABASE_URL is provisioned on Vercel (Neon integration);
- * POSTGRES_URL is accepted as fallback. When neither is set
- * every function degrades gracefully: no crash, sign-in still
- * works, and Admin shows "database not connected".
- */
 
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { OWNER_EMAIL } from "../owner";
@@ -59,46 +51,64 @@ async function ensureMembersTable(
           last_seen_at TIMESTAMPTZ
         )`;
     })().catch((error) => {
-      tableReady = null; // allow retry on next request
+      tableReady = null; 
       throw error;
     });
   }
   return tableReady;
 }
 
-/**
- * Record/refresh a signed-in member. Never throws — a database
- * hiccup must not break Google sign-in.
- */
-export async function upsertMember(
+export interface UpsertMemberResult { ok: boolean; error: string | null }
+
+export function sanitizeDbError(error: unknown): string {
+  const msg = error instanceof Error ? error.message : String(error);
+  return msg
+    .replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, "[database-url]")
+    .replace(/password=[^\s&]+/gi, "password=[redacted]")
+    .slice(0, 300);
+}
+
+export async function upsertMemberDetailed(
   session: PostbeamSession,
-): Promise<boolean> {
+): Promise<UpsertMemberResult> {
   const sql = getSql();
-  if (!sql || !session?.sub || !session.email) return false;
+  if (!sql) return { ok: false, error: "DATABASE_URL is not set on the server." };
+  if (!session?.sub || !session.email) return { ok: false, error: "Session has no Google id/email." };
   const email = session.email.toLowerCase();
   const isOwner = email === OWNER_EMAIL.toLowerCase();
+  const planValue: string | null = isOwner ? "professional" : null;
+  const insertPlan = isOwner ? "professional" : "free";
   try {
     await ensureMembersTable(sql);
-    await sql`
-      INSERT INTO members (id, email, name, avatar_url, plan, status, last_seen_at)
-      VALUES (
-        ${session.sub}, ${email}, ${session.name ?? ""},
-        ${session.picture ?? null},
-        ${isOwner ? "professional" : "free"}, 'Active', now()
-      )
-      ON CONFLICT (id) DO UPDATE SET
-        email = EXCLUDED.email,
-        name = CASE WHEN EXCLUDED.name <> '' THEN EXCLUDED.name ELSE members.name END,
-        avatar_url = COALESCE(EXCLUDED.avatar_url, members.avatar_url),
-        plan = CASE WHEN ${isOwner} THEN 'professional' ELSE members.plan END,
-        last_seen_at = now()`;
-    return true;
-  } catch {
-    return false;
+    const updated = (await sql`
+      UPDATE members SET
+        email = ${email},
+        name = CASE WHEN ${session.name ?? ""} <> '' THEN ${session.name ?? ""} ELSE members.name END,
+        avatar_url = COALESCE(${session.picture ?? null}, members.avatar_url),
+        plan = COALESCE(${planValue}, members.plan),
+        last_seen_at = now()
+      WHERE id = ${session.sub} OR email = ${email}
+      RETURNING id`) as unknown[];
+    if (updated.length === 0) {
+      await sql`
+        INSERT INTO members (id, email, name, avatar_url, plan, status, last_seen_at)
+        VALUES (${session.sub}, ${email}, ${session.name ?? ""},
+          ${session.picture ?? null}, ${insertPlan}, 'Active', now())`;
+    }
+    return { ok: true, error: null };
+  } catch (error) {
+    const detail = sanitizeDbError(error);
+    console.error("[postbeam] upsertMember failed:", detail);
+    return { ok: false, error: detail };
   }
 }
 
-/** All registered members, newest first. Empty when no DB. */
+export async function upsertMember(
+  session: PostbeamSession,
+): Promise<boolean> {
+  return (await upsertMemberDetailed(session)).ok;
+}
+
 export async function listMembers(): Promise<MemberRow[]> {
   const sql = getSql();
   if (!sql) return [];
@@ -127,7 +137,6 @@ export async function listMembers(): Promise<MemberRow[]> {
   }));
 }
 
-/** Delete a member row (account deletion). Never throws. */
 export async function deleteMember(id: string, email: string): Promise<boolean> {
   const sql = getSql();
   if (!sql) return false;

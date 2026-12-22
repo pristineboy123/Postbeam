@@ -1,71 +1,29 @@
-/**
- * bestTime.ts — Beam's "Best time to post" brain.
- *
- * HOW IT WORKS TODAY (channels not connected yet):
- *   1. Platform peak windows — general research-based times when
- *      people scroll YouTube Shorts / TikTok / Instagram Reels /
- *      Facebook / X / LinkedIn (lunch and evenings win for video;
- *      X peaks weekday mornings, LinkedIn Tue–Thu business hours).
- *   2. Your own Postbeam history — if you usually post at 12:00,
- *      Beam rewards slots near 12:00, because a consistent time
- *      trains your audience to expect you.
- *   3. No clashing — slots within 2 hours of an already-scheduled
- *      post are pushed down, so your videos don't fight each other.
- *
- * Everything is computed in the timezone from your Profile
- * (default Africa/Lagos) and labelled with it.
- *
- * UPGRADE PATH: when channels connect (Phase 2 APIs), Beam can
- * read your real views/engagement per hour and learn YOUR
- * audience's best time. Only this file changes.
- */
 
 import type { PlatformId, ScheduledPost } from "./types";
 
-/** One recommended slot. */
 export interface BestTimeSlot {
-  /** Exact moment, ISO string (UTC inside, like all our dates). */
   at: string;
-  /** Friendly label, e.g. "Tomorrow, Mon 21 Dec · 12:00 PM". */
   label: string;
-  /** 0–100 score, higher = better expected attention. */
   score: number;
-  /** Human reasons, e.g. "TikTok evening peak". */
   reasons: string[];
 }
 
 export interface BestTimeResult {
-  /**
-   * Where the recommendation came from:
-   * - "platform-peaks": research peak times + Postbeam history
-   *   (used until a channel is connected)
-   * - "channel-analytics": the member's real channel data was
-   *   blended in (see analytics.ts — activates automatically
-   *   once a platform API is connected)
-   */
   source: "platform-peaks" | "channel-analytics";
   timezone: string;
-  /** e.g. "Lagos time" — shown next to every slot. */
   timezoneLabel: string;
   top: BestTimeSlot;
   alternatives: BestTimeSlot[];
-  /** The hour you post most often, if history shows one. */
   usualHour: number | null;
 }
 
-// ------------------------------------------------------------------
-// 1. Platform peak windows (local audience time)
-//    score: how strong that window is, 0–10
-// ------------------------------------------------------------------
-
 interface PeakWindow {
-  from: number; // hour, inclusive
-  to: number; // hour, exclusive
+  from: number; 
+  to: number; 
   score: number;
   label: string;
   weekendOnly?: boolean;
   weekdayOnly?: boolean;
-  /** Only these weekdays (0=Sun … 6=Sat), e.g. LinkedIn Tue–Thu. */
   weekdays?: number[];
 }
 
@@ -93,14 +51,12 @@ const PEAKS: Record<PlatformId, PeakWindow[]> = {
     { from: 19, to: 21, score: 7, label: "Facebook evening scroll" },
     { from: 10, to: 13, score: 8, label: "Facebook weekend peak", weekendOnly: true },
   ],
-  // X: people check the timeline before work and at lunch.
   x: [
     { from: 8, to: 10, score: 10, label: "X weekday morning peak", weekdayOnly: true },
     { from: 12, to: 13, score: 8, label: "X lunch peak", weekdayOnly: true },
     { from: 17, to: 19, score: 7, label: "X after-work scroll", weekdayOnly: true },
     { from: 10, to: 12, score: 6, label: "X weekend late-morning", weekendOnly: true },
   ],
-  // LinkedIn: professionals scroll Tue–Thu during business hours.
   linkedin: [
     { from: 8, to: 10, score: 10, label: "LinkedIn Tue–Thu morning peak", weekdays: [2, 3, 4] },
     { from: 12, to: 13, score: 8, label: "LinkedIn lunch peak", weekdays: [2, 3, 4] },
@@ -109,20 +65,13 @@ const PEAKS: Record<PlatformId, PeakWindow[]> = {
   ],
 };
 
-/** Candidate hours Beam considers (on the hour, audience time). */
 const CANDIDATE_HOURS = [7, 8, 9, 10, 11, 12, 13, 15, 17, 18, 19, 20, 21];
 
-// ------------------------------------------------------------------
-// 2. Timezone helpers (no library needed — Intl does the work)
-// ------------------------------------------------------------------
-
-/** "Africa/Lagos" → "Lagos time". */
 export function timezoneLabel(tz: string): string {
   const city = tz.split("/").pop()?.replace(/_/g, " ") ?? tz;
   return `${city} time`;
 }
 
-/** The wall-clock parts (year/month/day/hour/weekday) of a moment in `tz`. */
 function partsInTz(date: Date, tz: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: tz,
@@ -148,11 +97,6 @@ function partsInTz(date: Date, tz: string) {
   };
 }
 
-/**
- * Convert a wall-clock time in `tz` ("21 Dec, 12:00 in Lagos")
- * into the real UTC moment. Trick: guess UTC, see what wall time
- * that guess shows in the zone, then shift by the difference.
- */
 function zonedTimeToUtc(
   year: number, month: number, day: number, hour: number, tz: string,
 ): Date {
@@ -164,7 +108,6 @@ function zonedTimeToUtc(
   return new Date(guess.getTime() + (guess.getTime() - shownAsUtc));
 }
 
-/** "Tomorrow, Mon 21 Dec · 12:00 PM" in the given timezone. */
 function slotLabel(date: Date, tz: string, now: Date): string {
   const dayFmt = new Intl.DateTimeFormat("en-GB", {
     timeZone: tz, weekday: "short", day: "numeric", month: "short",
@@ -182,23 +125,11 @@ function slotLabel(date: Date, tz: string, now: Date): string {
   return `${prefix ? `${prefix}, ` : ""}${day} · ${timeFmt.format(date)}`;
 }
 
-// ------------------------------------------------------------------
-// 3. The scoring engine
-// ------------------------------------------------------------------
-
 export function recommendBestTimes(options: {
   platforms: PlatformId[];
-  /** Your Postbeam posts (history + already scheduled). */
   posts: ScheduledPost[];
   timezone?: string;
-  /** Injectable "now" so this can be unit-tested. */
   now?: Date;
-  /**
-   * Optional real channel performance: heatmap[weekday][hour]
-   * scored 0–100, from analytics.ts analyzePosts(). When present,
-   * it is blended into every slot and `source` flips to
-   * "channel-analytics" automatically.
-   */
   channelHeatmap?: number[][] | null;
 }): BestTimeResult {
   const tz = options.timezone || "Africa/Lagos";
@@ -207,7 +138,6 @@ export function recommendBestTimes(options: {
     ? options.platforms
     : (["youtube"] as PlatformId[]);
 
-  // Your usual posting hour, from posted + scheduled history.
   const hourCounts = new Map<number, number>();
   for (const post of options.posts) {
     if (!post.scheduledAt || post.status === "draft") continue;
@@ -222,7 +152,6 @@ export function recommendBestTimes(options: {
       usualCount = count;
     }
   }
-  // One post is not a habit yet — need at least 2 at the same hour.
   if (usualCount < 2) usualHour = null;
 
   const scheduledMoments = options.posts
@@ -232,9 +161,7 @@ export function recommendBestTimes(options: {
   const today = partsInTz(now, tz);
   const scored: BestTimeSlot[] = [];
 
-  // Look at the next 7 days, candidate hour by candidate hour.
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-    // A noon-UTC anchor safely identifies the calendar day in `tz`.
     const anchor = zonedTimeToUtc(
       today.year, today.month, today.day + dayOffset, 12, tz,
     );
@@ -245,17 +172,15 @@ export function recommendBestTimes(options: {
       const at = zonedTimeToUtc(
         dayParts.year, dayParts.month, dayParts.day, hour, tz,
       );
-      // Only future slots, at least 30 minutes from now.
       if (at.getTime() < now.getTime() + 30 * 60_000) continue;
 
       const reasons: string[] = [];
       let score = 0;
 
-      // Platform peaks: average the best window per platform.
       let peakTotal = 0;
       const peakLabels: string[] = [];
       for (const platform of platforms) {
-        let bestForPlatform = 2; // baseline: people are awake
+        let bestForPlatform = 2; 
         let bestLabel: string | null = null;
         for (const peak of PEAKS[platform]) {
           if (peak.weekendOnly && !isWeekend) continue;
@@ -269,14 +194,12 @@ export function recommendBestTimes(options: {
         peakTotal += bestForPlatform;
         if (bestLabel && bestForPlatform >= 8) peakLabels.push(bestLabel);
       }
-      score += (peakTotal / platforms.length) * 6; // up to 60 points
+      score += (peakTotal / platforms.length) * 6; 
       reasons.push(...[...new Set(peakLabels)].slice(0, 2));
 
-      // Weekday strength: Tue–Thu audiences are most active.
       const dayBonus = [6, 4, 8, 8, 8, 5, 6][dayParts.weekday];
       score += dayBonus;
 
-      // Consistency with your usual posting hour.
       if (usualHour !== null) {
         const distance = Math.abs(hour - usualHour);
         if (distance === 0) {
@@ -292,17 +215,15 @@ export function recommendBestTimes(options: {
 
       if (dayBonus >= 8) reasons.push("Midweek audiences are most active");
 
-      // Real channel data, when a platform is connected.
       const channelScore =
         options.channelHeatmap?.[dayParts.weekday]?.[hour] ?? null;
       if (channelScore !== null) {
-        score += channelScore * 0.35; // up to +35: your data leads
+        score += channelScore * 0.35; 
         if (channelScore >= 70) {
           reasons.unshift("Your channel performs best around this time");
         }
       }
 
-      // Clashes with already-scheduled posts.
       const clash = scheduledMoments.some(
         (t) => Math.abs(t - at.getTime()) < 2 * 3_600_000,
       );
@@ -317,10 +238,9 @@ export function recommendBestTimes(options: {
         score -= 35;
       } else {
         reasons.push("No clash with your scheduled posts");
-        if (sameDayPost) score -= 6; // second post that day: slight cost
+        if (sameDayPost) score -= 6; 
       }
 
-      // Sooner is slightly better than perfect-but-next-week.
       score -= dayOffset * 1.5;
 
       scored.push({
@@ -335,8 +255,6 @@ export function recommendBestTimes(options: {
   scored.sort((a, b) => b.score - a.score);
   const top = scored[0];
 
-  // Alternatives: strong slots at least 3 hours away from the top
-  // pick and from each other, so they are real choices.
   const alternatives: BestTimeSlot[] = [];
   for (const slot of scored.slice(1)) {
     const farEnough = [top, ...alternatives].every(

@@ -1,14 +1,5 @@
 "use client";
 
-/**
- * create/page.tsx — the "Create post" page, shown at "/create".
- *
- * This is a form. In React, form inputs are usually "controlled":
- * each input's value lives in a state variable (useState), and
- * typing updates that variable. When the user clicks a button,
- * we read all the variables and build one ScheduledPost object.
- */
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,38 +33,30 @@ import {
   VIDEO_ACCEPT,
 } from "@/lib/useVideoDrop";
 
-/** Loading lines Beam shows while "thinking" (see suggest.ts). */
 const SUGGEST_STEPS = [
   "Reading your video…",
   "Finding the hook…",
   "Writing titles…",
 ];
 
-/** Default schedule time: tomorrow at 12:00, in the format the
- *  <input type="datetime-local"> expects ("2026-12-21T12:00"). */
 function defaultScheduleValue(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   d.setHours(12, 0, 0, 0);
-  // toISOString is UTC; we need local time, so build it manually.
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** ISO moment → the "2026-12-21T12:00" value the date input expects,
- *  in the browser's local timezone (same instant, local display). */
 function toScheduleValue(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Remember that Beam suggestions were tried (for onboarding tips). */
 function markSuggestionsTried() {
   try {
     window.localStorage.setItem("postbeam-tried-suggestions", "1");
   } catch {
-    // Storage can be unavailable (private mode) — never block the form.
   }
 }
 
@@ -85,12 +68,10 @@ export default function CreatePostPage() {
   const planId = usePlan();
   const { promptIfLocked } = useUpgradePrompt();
 
-  // --- Form state -------------------------------------------------
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
 
-  // Caption templates (saved in this browser, lib/templates.ts).
   const [templates, setTemplates] = useState<CaptionTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -108,11 +89,7 @@ export default function CreatePostPage() {
   ]);
   const [mode, setMode] = useState<"now" | "schedule">("schedule");
   const [scheduleValue, setScheduleValue] = useState("");
-  // Fill in "tomorrow at 12:00" once the page loads in the browser
-  // (reading the current time during pre-render is not allowed).
   useEffect(() => {
-    // Calendar "Add post to this day" links here as /create?date=2026-12-21.
-    // Read it from the URL in the browser and prefill that day at 12:00.
     const param = new URLSearchParams(window.location.search).get("date");
     if (param && /^\d{4}-\d{2}-\d{2}$/.test(param)) {
       const [y, m, d] = param.split("-").map(Number);
@@ -133,15 +110,11 @@ export default function CreatePostPage() {
   const [error, setError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState<string | null>(null);
 
-  // The chosen video file and a temporary preview URL for it.
-  // URL.createObjectURL makes a local link the <video> tag can play
-  // without uploading anything anywhere.
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // --- Beam suggestions state ------------------------------------
   const [suggesting, setSuggesting] = useState(false);
   const [suggestStep, setSuggestStep] = useState(0);
   const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
@@ -150,14 +123,11 @@ export default function CreatePostPage() {
   const [copiedTags, setCopiedTags] = useState(false);
   const suggestTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // Stop any pending suggestion timers if the page closes.
   useEffect(() => {
     const timers = suggestTimers.current;
     return () => timers.forEach(clearTimeout);
   }, []);
 
-  // Free the preview URL when it changes or the page closes,
-  // otherwise the browser keeps the file in memory.
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -182,14 +152,11 @@ export default function CreatePostPage() {
     setSuggestions(null);
     setSuggestVariant(0);
     setPreviewUrl(URL.createObjectURL(file));
-    // If the title is empty, suggest one from the file name.
     if (!title.trim()) {
       setTitle(file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
     }
   }
 
-  // Drag & drop: drop a video anywhere on the Video section —
-  // onto the empty upload box, or onto the preview to replace it.
   const { isDragging, dropHandlers } = useVideoDrop({
     onFiles: (files) => {
       handleFile(files[0]);
@@ -202,8 +169,6 @@ export default function CreatePostPage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    // Removing always works; adding a platform the plan lacks
-    // (or a coming-soon one) pops the upgrade/coming-soon modal.
     if (promptIfLocked(id, platforms.includes(id))) return;
     setPlatforms((current) =>
       current.includes(id)
@@ -212,12 +177,6 @@ export default function CreatePostPage() {
     );
   }
 
-  /**
-   * Ask Beam for title + hashtag suggestions.
-   * The engine itself is instant (src/lib/suggest.ts); the short
-   * loading steps just make it feel like Beam is thinking, and
-   * give the user a moment to read what is happening.
-   */
   function runSuggest(variant: number) {
     if (!videoFile && !title.trim()) {
       setSuggestNote("Upload a video first — or type a few words as the title — then Beam can suggest.");
@@ -236,8 +195,6 @@ export default function CreatePostPage() {
         setSuggestions(
           suggestTitlesAndTags({
             fileName: videoFile?.name ?? null,
-            // If the title is just the auto-filled file name, let the
-            // engine read the file name itself instead of double-counting.
             title,
             caption,
             platforms,
@@ -251,7 +208,6 @@ export default function CreatePostPage() {
     ];
   }
 
-  /** Append suggested hashtags to the caption, skipping duplicates. */
   function addTagsToCaption() {
     if (!suggestions) return;
     const existing = new Set(caption.toLowerCase().split(/\s+/));
@@ -275,7 +231,6 @@ export default function CreatePostPage() {
     }
   }
 
-  // --- Caption templates -------------------------------------------
   function insertTemplate(template: CaptionTemplate) {
     setCaption((c) => (c.trim() ? `${c.trim()}\n${template.text}` : template.text));
     toast(`Template “${template.name}” inserted`);
@@ -300,7 +255,6 @@ export default function CreatePostPage() {
     toast(`Template “${template.name}” deleted`, "info");
   }
 
-  /** Validate, really publish on Post now, save, go to dashboard. */
   async function save(status: PostStatus) {
     if (!title.trim()) {
       setError("Give your post a title first.");
@@ -367,19 +321,11 @@ export default function CreatePostPage() {
     router.push(status === "scheduled" ? "/calendar" : "/dashboard");
   }
 
-  // Beam's best-time recommendation for the picked platforms.
-  // Recomputed when platforms/history/timezone change; "now" is
-  // read in the browser only (posts load after mount), so this
-  // is safe during pre-render — empty history simply means the
-  // first paint uses platform peaks alone.
-  // "Now" only exists in the browser (Next.js pre-render rule),
-  // so recommendations appear right after the page loads.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
     setNow(new Date());
   }, []);
-  // Instant recommendation from platform peaks + history…
   const peakTimes = useMemo(
     () =>
       now
@@ -392,10 +338,6 @@ export default function CreatePostPage() {
         : null,
     [platforms, posts, profile.timezone, now],
   );
-  // …then the pre-installed analytics system checks connected
-  // channels. Today none are connected, so peaks stay. The day
-  // an API connects, this automatically upgrades the card to
-  // real channel analytics — no new build needed.
   const [channelTimes, setChannelTimes] = useState<typeof peakTimes>(null);
   useEffect(() => {
     if (!now) return;
@@ -412,7 +354,6 @@ export default function CreatePostPage() {
         }
       })
       .catch(() => {
-        // Analytics must never break scheduling; peaks already show.
       });
     return () => {
       cancelled = true;
@@ -447,7 +388,6 @@ export default function CreatePostPage() {
       </div>
 
       <div className="space-y-6">
-        {/* 1 — Video upload (click to browse, or drag & drop) */}
         <section
           {...dropHandlers}
           className={`relative rounded-2xl border bg-zinc-900/[0.03] p-5 transition dark:bg-white/[0.03] ${
@@ -464,7 +404,7 @@ export default function CreatePostPage() {
             className="hidden"
             onChange={(e) => {
               handleFile(e.target.files?.[0]);
-              e.target.value = ""; // allow re-picking the same file
+              e.target.value = ""; 
             }}
           />
           {previewUrl ? (
@@ -534,7 +474,6 @@ export default function CreatePostPage() {
           </p>
         </section>
 
-        {/* 2 — Title & caption */}
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">2. Title & caption</h2>
           <label className="mb-1 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="title">
@@ -548,7 +487,6 @@ export default function CreatePostPage() {
             className={inputClass}
           />
 
-          {/* Beam suggestions: one click, titles + hashtags appear */}
           <div className="mt-3">
             <button
               type="button"
@@ -695,7 +633,6 @@ export default function CreatePostPage() {
             {caption.length} characters
           </p>
 
-          {/* First comment: posted right after the video (hashtag groups) */}
           <label className="mb-1 mt-2 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="first-comment">
             First comment (optional)
           </label>
@@ -713,7 +650,6 @@ export default function CreatePostPage() {
             stored here ready to use.
           </p>
 
-          {/* Caption templates: reuse captions + hashtag groups */}
           <div className="mt-5 rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10">
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">
               Caption templates
@@ -814,14 +750,12 @@ export default function CreatePostPage() {
           </div>
         </section>
 
-        {/* 3 — Platforms */}
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">3. Post to</h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
               const comingSoon = Boolean(platform.comingSoon);
               const selected = !comingSoon && platforms.includes(platform.id);
-              // Plan lock tag, e.g. Instagram/Facebook need Creator.
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
                 <button
@@ -858,7 +792,6 @@ export default function CreatePostPage() {
           </div>
         </section>
 
-        {/* 4 — When */}
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">4. When</h2>
           <div className="grid grid-cols-2 gap-3">
@@ -903,7 +836,6 @@ export default function CreatePostPage() {
             </div>
           )}
 
-          {/* 🎯 Best time to post — Beam's recommendation */}
           {bestTimes && (
           <div className="mt-4 rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-4">
             <p className="text-sm font-semibold text-zinc-900 dark:text-white">

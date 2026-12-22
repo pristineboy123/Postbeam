@@ -1,11 +1,3 @@
-/**
- * oauthShared.ts — SERVER-ONLY helpers shared by the Meta and
- * TikTok OAuth connections (same pattern as youtube.ts).
- *
- * Tokens live ONLY in AES-GCM-encrypted httpOnly cookies until
- * member accounts + a database land. Browser JavaScript never
- * sees a token; pages receive harmless display data only.
- */
 
 import type { NextRequest, NextResponse } from "next/server";
 
@@ -24,7 +16,6 @@ export function cleanEnv(value: string | undefined): string {
   return value?.trim().replace(/^["']|["']$/g, "") ?? "";
 }
 
-/** Add https:// when the site URL was pasted as a bare domain. */
 export function normalizeSiteUrl(value: string): string {
   const clean = value.replace(/\/+$/, "");
   if (!clean) return "";
@@ -79,7 +70,6 @@ export function clearCookie(response: NextResponse, request: NextRequest, name: 
   response.cookies.set(name, "", cookieOptions(request, 0));
 }
 
-/** Reject cross-site POSTs to state-changing API routes. */
 export function assertSameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && origin !== request.nextUrl.origin) {
@@ -87,13 +77,6 @@ export function assertSameOrigin(request: NextRequest) {
   }
 }
 
-/**
- * Encryption material fallback chain: POSTBEAM_TOKEN_SECRET is
- * the production key; otherwise derive from whichever platform
- * secret is present, so a missing YouTube key never breaks
- * Meta/TikTok (and vice versa). Rotating the secret used simply
- * means reconnecting that platform once.
- */
 function tokenMaterial(providerSecret: string): string {
   return (
     cleanEnv(process.env.POSTBEAM_TOKEN_SECRET) ||

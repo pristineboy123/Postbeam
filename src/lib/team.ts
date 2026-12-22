@@ -1,10 +1,3 @@
-/**
- * team.ts — team seats (Professional plan).
- *
- * Members/invites are saved in localStorage for this preview.
- * Real invite emails + shared access activate when the backend
- * and email sending are connected — only this file changes then.
- */
 
 export type TeamRole = "Editor" | "Manager" | "Viewer";
 
@@ -14,7 +7,6 @@ export interface TeamMember {
   id: string;
   email: string;
   role: TeamRole;
-  /** "invited" until real accounts exist and they accept. */
   status: "invited";
   invitedAt: string;
 }

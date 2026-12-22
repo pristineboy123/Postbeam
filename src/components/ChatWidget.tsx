@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * ChatWidget.tsx — "Beam", the floating chat assistant.
- *
- * A round button sits at the bottom-right of EVERY page
- * (landing + app). Clicking it opens a chat panel where
- * members can ask questions. Beam's answers come from the
- * rule-based brain in src/lib/bot.ts — no AI API yet.
- *
- * The conversation is kept in sessionStorage, so it survives
- * moving between pages but resets when the tab closes.
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
@@ -42,7 +30,6 @@ export default function ChatWidget() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // Draggable Beam button: null = default bottom-right corner.
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{
     pointerId: number; startX: number; startY: number;
@@ -58,7 +45,6 @@ export default function ChatWidget() {
     };
   };
 
-  // Restore saved position (clamped to this viewport).
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(POS_KEY);
@@ -68,7 +54,7 @@ export default function ChatWidget() {
           setPos(clampPos(saved.x, saved.y));
         }
       }
-    } catch { /* default corner */ }
+    } catch {  }
     const onResize = () =>
       setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
     window.addEventListener("resize", onResize);
@@ -100,10 +86,9 @@ export default function ChatWidget() {
     dragRef.current = null;
     if (!drag || drag.pointerId !== e.pointerId) return;
     if (!drag.moved) {
-      setOpen(true); // tap/click, not a drag
+      setOpen(true); 
       return;
     }
-    // Snap to the nearest horizontal edge, persist position.
     setPos((prev) => {
       if (!prev) return prev;
       const w = buttonRef.current?.offsetWidth ?? 132;
@@ -115,12 +100,11 @@ export default function ChatWidget() {
       );
       try {
         window.localStorage.setItem(POS_KEY, JSON.stringify(snapped));
-      } catch { /* private browsing */ }
+      } catch {  }
       return snapped;
     });
   }
 
-  // Chat panel anchored near the button, clamped on-screen.
   const panelStyle = (): React.CSSProperties => {
     if (!pos || typeof window === "undefined") return {};
     const width = Math.min(380, window.innerWidth - 16);
@@ -134,7 +118,6 @@ export default function ChatWidget() {
     return { left, top: Math.max(8, top), width, height };
   };
 
-  // Restore the conversation from this tab session, if any.
   useEffect(() => {
     const restore = () => {
       try {
@@ -144,22 +127,18 @@ export default function ChatWidget() {
           if (Array.isArray(saved) && saved.length > 0) setMessages(saved);
         }
       } catch {
-        // A broken saved chat is not worth crashing over.
       }
     };
     restore();
   }, []);
 
-  // Remember the conversation for this tab session.
   useEffect(() => {
     try {
       window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(messages));
     } catch {
-      // Storage full/blocked — chat still works without it.
     }
   }, [messages]);
 
-  // Keep the newest message in view, and focus the input.
   useEffect(() => {
     if (open) {
       scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -167,27 +146,22 @@ export default function ChatWidget() {
     }
   }, [open, messages, typing]);
 
-  /** Send one message (typed, or from a quick-reply chip). */
   function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || typing) return;
     setMessages((prev) => [...prev, { from: "user", text: trimmed }]);
     setInput("");
     setTyping(true);
-    // A short "typing…" pause makes Beam feel like a chat,
-    // even though the answer is computed instantly.
     window.setTimeout(() => {
       setMessages((prev) => [...prev, botReply(trimmed)]);
       setTyping(false);
     }, 700);
   }
 
-  // Beam belongs to the member app/landing — never the Admin Console.
   if (onAdmin) return null;
 
   return (
     <>
-      {/* Floating open button — red P + chat badge */}
       {!open && (
         <button
           ref={buttonRef}
@@ -207,14 +181,12 @@ export default function ChatWidget() {
         </button>
       )}
 
-      {/* Chat panel */}
       {open && (
         <section
           aria-label="Chat with Beam, the Postbeam assistant"
           style={panelStyle()}
           className={`fixed z-50 flex flex-col overflow-hidden rounded-3xl border border-zinc-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-950 ${pos ? "" : "bottom-0 right-0 h-[min(560px,100dvh)] w-full sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[380px]"}`}
         >
-          {/* Header */}
           <header className="flex items-center gap-3 border-b border-zinc-900/10 bg-zinc-900/[0.03] px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
             <Avatar name="Beam" size={40} />
             <div className="min-w-0 flex-1">
@@ -237,7 +209,6 @@ export default function ChatWidget() {
             </button>
           </header>
 
-          {/* Messages */}
           <div
             ref={scrollRef}
             className="flex-1 space-y-3 overflow-y-auto px-4 py-4"
@@ -280,7 +251,6 @@ export default function ChatWidget() {
               </div>
             )}
 
-            {/* Quick-reply chips (only before the first question) */}
             {messages.length === 1 && !typing && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {BOT_QUICK_REPLIES.map((chip) => (
@@ -297,7 +267,6 @@ export default function ChatWidget() {
             )}
           </div>
 
-          {/* Input */}
           <form
             className="flex items-center gap-2 border-t border-zinc-900/10 px-3 py-3 dark:border-white/10"
             onSubmit={(e) => {

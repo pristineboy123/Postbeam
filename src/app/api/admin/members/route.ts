@@ -4,13 +4,8 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
-import { isDatabaseConfigured, listMembers } from "@/lib/server/db";
+import { isDatabaseConfigured, listMembers, sanitizeDbError, upsertMemberDetailed } from "@/lib/server/db";
 
-/**
- * GET /api/admin/members — OWNER ONLY.
- * Everyone else gets an ordinary 404, so nothing discloses
- * that an Admin panel or member list exists.
- */
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
   const session = await readSession(request, config);
@@ -19,13 +14,17 @@ export async function GET(request: NextRequest) {
   }
   const databaseConnected = isDatabaseConfigured();
   let members: Awaited<ReturnType<typeof listMembers>> = [];
-  let databaseError = false;
-  if (databaseConnected) {
+  let databaseError: string | null = null;
+  if (databaseConnected && session) {
+    const saved = await upsertMemberDetailed(session);
+    if (!saved.ok) databaseError = saved.error;
     try {
       members = await listMembers();
-    } catch {
-      databaseError = true;
+    } catch (error) {
+      databaseError = sanitizeDbError(error);
     }
+  } else if (!databaseConnected) {
+    databaseError = "DATABASE_URL is not set on the server.";
   }
   const planCounts: Record<string, number> = {
     free: 0, basic: 0, creator: 0, professional: 0,
@@ -38,6 +37,7 @@ export async function GET(request: NextRequest) {
     {
       databaseConnected,
       databaseError,
+      checkedAt: new Date().toISOString(),
       totalMembers: members.length,
       planCounts,
       members,

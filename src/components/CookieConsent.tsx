@@ -1,29 +1,14 @@
 "use client";
 
-/**
- * CookieConsent.tsx — the cookie banner every professional site
- * shows (Europe's GDPR / ePrivacy rules expect it).
- *
- * Honest copy: Postbeam currently uses only essential browser
- * storage (localStorage for your posts, plan, profile and theme)
- * — no advertising or tracking cookies. The banner still asks
- * once, remembers the answer in localStorage, and never nags
- * again. When analytics/marketing tools arrive later, "decline"
- * is the switch that keeps them off.
- */
-
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 
 const CONSENT_KEY = "postbeam-cookie-consent-v1";
 
-/** Has the visitor already answered? (localStorage = external store) */
 function hasAnswered(): boolean {
   try {
     return Boolean(window.localStorage.getItem(CONSENT_KEY));
   } catch {
-    // Storage blocked — show the banner; the choice just
-    // cannot be remembered between visits.
     return false;
   }
 }
@@ -34,8 +19,6 @@ function subscribeNever(): () => void {
 
 export default function CookieConsent() {
   const [dismissed, setDismissed] = useState(false);
-  // Server snapshot "true" (hidden) so prerendered HTML has no
-  // banner; the browser then reveals it only if unanswered.
   const answered = useSyncExternalStore(subscribeNever, hasAnswered, () => true);
 
   if (answered || dismissed) return null;
@@ -48,7 +31,6 @@ export default function CookieConsent() {
         JSON.stringify({ choice, at: new Date().toISOString() }),
       );
     } catch {
-      // Nothing to remember it in — fine.
     }
   }
 

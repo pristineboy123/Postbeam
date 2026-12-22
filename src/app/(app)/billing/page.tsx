@@ -1,28 +1,5 @@
 "use client";
 
-/**
- * billing/page.tsx — choose your plan, at "/billing".
- *
- * Pristine's pricing (no slashed/list prices), with a
- * Monthly / Yearly toggle. Yearly = 40% discount
- * (pay 60% of monthly x 12, billed once a year):
- *   Free         $0            → YouTube only
- *   Basic        $8/mo · $57.60/year ($4.80/mo)
- *                → YouTube + TikTok; first-timers pay $1 for
- *                  the first month on monthly billing
- *   Creator      $21/mo · $151.20/year ($12.60/mo)
- *                → all 4 video platforms
- *   Professional $50/mo · $360/year ($30/mo)
- *                → 4 video platforms + pro features;
- *                  X + LinkedIn coming soon, included at launch
- *
- * Payments are NOT connected yet (Stripe is the next step), so
- * the checkout modal shows exact prices; Stripe is not
- * exactly what would be charged, but no card is collected and
- * connected yet, so checkout is disabled and no money moves.
- * billing period in this browser so the rest of the UI updates.
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -67,22 +44,14 @@ export default function BillingPage() {
   const current = planInfo(currentPlanId);
   const session = useSession();
   const isOwner = session?.isOwner === true;
-  // Monthly / Yearly toggle (default Monthly).
   const [period, setPeriod] = useState<BillingPeriod>("monthly");
-  // Which plan's checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<PlanInfo | null>(null);
   const [notice, setNotice] = useState("");
-  // Cancel flow order: reason survey -> (Basic monthly AND
-  // eligible only) 40% retention offer -> confirm cancel.
   const [cancelStep, setCancelStep] = useState<
     null | "reason" | "retention" | "confirm"
   >(null);
 
   const isPaid = current.pricePerMonth > 0;
-  // Pristine's eligibility rule: ONLY Basic monthly, only after
-  // BOTH month 1 ($1) and month 2 ($8) were actually paid
-  // (>= 2 successful payments), and only once. If the second $8
-  // was never paid, no offer pops up. Creator/Professional: never.
   const showRetention =
     currentPlanId === "basic" &&
     currentPeriod === "monthly" &&
@@ -119,7 +88,6 @@ export default function BillingPage() {
     );
   }
 
-  // Referral link uses the member's username (Profile page).
   const referralLink = `https://www.postbeamhq.com/?ref=${encodeURIComponent(profile.username || "you")}`;
 
   async function copyReferralLink() {
@@ -141,7 +109,6 @@ export default function BillingPage() {
         <CurrencySelector />
       </div>
 
-      {/* Current plan banner */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-600/25 bg-red-600/[0.06] p-5">
         <div>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">Your current plan</p>
@@ -174,7 +141,6 @@ export default function BillingPage() {
         </p>
       )}
 
-      {/* Manage subscription / cancel (paid plans only) */}
       {isPaid && (
         <section className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
           <div>
@@ -212,14 +178,12 @@ export default function BillingPage() {
         </p>
       )}
 
-      {/* Monthly / Yearly toggle */}
       <div className="mb-8 flex justify-center">
         <div
           role="group"
           aria-label="Billing period"
           className="relative grid grid-cols-2 rounded-full border border-zinc-900/10 bg-zinc-900/[0.04] p-1 dark:border-white/10 dark:bg-white/[0.04]"
         >
-          {/* Sliding highlight behind the selected option */}
           <span
             aria-hidden
             className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-red-600 transition-transform duration-300 ${
@@ -255,7 +219,6 @@ export default function BillingPage() {
         </div>
       </div>
 
-      {/* The four pricing cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan) => (
           <PlanCard
@@ -276,7 +239,6 @@ export default function BillingPage() {
         the end of the paid period.
       </p>
 
-      {/* Comparison table: which platforms each plan unlocks */}
       <section className="mt-10 overflow-x-auto rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
         <h2 className="font-semibold text-zinc-900 dark:text-white">Compare plans</h2>
         <table className="mt-4 w-full min-w-[640px] text-sm">
@@ -344,7 +306,6 @@ export default function BillingPage() {
         </table>
       </section>
 
-      {/* Referral card */}
       <section className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -361,8 +322,6 @@ export default function BillingPage() {
             Referrals: 0
           </span>
         </div>
-        {/* Reward table: friend's plan -> your free month.
-            Rows come from REFERRAL_REWARDS in lib/plan.ts. */}
         <div className="mt-4 overflow-hidden rounded-xl border border-zinc-900/10 dark:border-white/10">
           <table className="w-full text-left text-sm">
             <thead>
@@ -428,7 +387,6 @@ export default function BillingPage() {
         </p>
       </section>
 
-      {/* Billing history */}
       <section className="mt-6 rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
         <h2 className="font-semibold text-zinc-900 dark:text-white">Billing history</h2>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
@@ -437,8 +395,6 @@ export default function BillingPage() {
         </p>
       </section>
 
-      {/* Cancel flow: reason survey -> retention offer (eligible
-          Basic monthly only) -> confirm */}
       {cancelStep === "reason" && (
         <CancelReasonModal
           plan={current}
@@ -463,7 +419,6 @@ export default function BillingPage() {
         />
       )}
 
-      {/* Checkout-style preview modal */}
       {checkoutPlan && (
         <CheckoutModal
           plan={checkoutPlan}
@@ -475,12 +430,6 @@ export default function BillingPage() {
   );
 }
 
-/**
- * Logos for a plan: the platforms it can post to, plus any
- * coming-soon platforms included at launch (Professional shows
- * X + LinkedIn) with a small "Coming soon" badge. Display only —
- * those platforms stay unselectable until they launch.
- */
 function PlanPlatformLogos({ plan, size }: { plan: PlanInfo; size: number }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -499,7 +448,6 @@ function PlanPlatformLogos({ plan, size }: { plan: PlanInfo; size: number }) {
   );
 }
 
-/** One pricing card (Free / Basic / Creator / Professional). */
 function PlanCard({
   plan,
   period,
@@ -513,8 +461,6 @@ function PlanCard({
 }) {
   const { fmt: formatMoney } = useCurrency();
   const featured = plan.id === "creator";
-  // Creator ("Most popular") stands out more on yearly billing,
-  // where the 40% saving makes it the best-value pick.
   const featuredYearly = featured && period === "yearly";
   return (
     <article
@@ -542,9 +488,6 @@ function PlanCard({
       <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">{plan.name}</h2>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{plan.tagline}</p>
 
-      {/* Price. Monthly: Basic $1 first month, then $8/month.
-          Yearly: 40% off — yearly total big, per-month
-          equivalent small, no $1 offer. */}
       <div className="mt-5">
         {plan.pricePerMonth === 0 ? (
           <p className="flex items-baseline gap-2">
@@ -593,9 +536,6 @@ function PlanCard({
         )}
       </div>
 
-      {/* Platform logos included in this plan. Professional also
-          shows the X + LinkedIn logos with a Coming soon badge —
-          they are part of Professional, included at launch. */}
       <div className="mt-5">
         <PlanPlatformLogos plan={plan} size={30} />
       </div>
@@ -643,11 +583,6 @@ function PlanCard({
   );
 }
 
-/**
- * Checkout preview. Shows the exact charges that WOULD happen.
- * Card fields are disabled on purpose: we never collect or store
- * card numbers ourselves — Stripe will handle that securely.
- */
 function CheckoutModal({
   plan,
   period,
@@ -659,12 +594,10 @@ function CheckoutModal({
 }) {
   const { fmt: formatMoney } = useCurrency();
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
-  // The $1 first-month offer is monthly-billing only.
   const dueToday =
     !yearly && plan.firstMonthPrice !== undefined
       ? plan.firstMonthPrice
       : periodPrice(plan, period);
-  // Renewal date = one month / one year from today, display only.
   const renewal = new Date();
   if (yearly) renewal.setFullYear(renewal.getFullYear() + 1);
   else renewal.setMonth(renewal.getMonth() + 1);
@@ -707,7 +640,6 @@ function CheckoutModal({
           <PlanPlatformLogos plan={plan} size={28} />
         </div>
 
-        {/* Order summary — exactly what would be charged */}
         <dl className="mt-5 space-y-2 rounded-2xl bg-zinc-900/[0.04] p-4 text-sm dark:bg-white/[0.04]">
           {plan.pricePerMonth > 0 && (
             <div className="flex justify-between">
@@ -753,7 +685,6 @@ function CheckoutModal({
           </div>
         </dl>
 
-        {/* Disabled payment fields — honest preview */}
         <div className="mt-5 space-y-3" aria-disabled="true">
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Card number
@@ -808,13 +739,6 @@ function CheckoutModal({
   );
 }
 
-/**
- * Basic-only retention ("save") offer. Pristine's rule: a Basic
- * monthly member who paid $1 then $8 and tries to cancel before
- * the third month is offered 40% off that next month
- * ($8 -> $4.80), then back to $8/month. Creator/Professional
- * never see this. Preview until Stripe applies the coupon.
- */
 function RetentionModal({
   plan,
   onAccept,
@@ -894,11 +818,6 @@ function RetentionModal({
   );
 }
 
-/**
- * Final cancel confirmation. Creator/Professional (and Basic
- * yearly, or Basic after declining/already using the offer) come
- * straight here — no retention discount for them.
- */
 function CancelConfirmModal({
   plan,
   period,
@@ -954,7 +873,6 @@ function CancelConfirmModal({
   );
 }
 
-/** The 10 cancel reasons (radio list, Other gets a text box). */
 const CANCEL_REASONS = [
   "Too expensive right now",
   "Not posting enough to need it",
@@ -968,12 +886,6 @@ const CANCEL_REASONS = [
   "Other",
 ] as const;
 
-/**
- * Step 1 of cancelling for EVERY paid plan: "Why do you want to
- * cancel?" The answer is stored locally (preview analytics).
- * Next step is the Basic retention offer if eligible, otherwise
- * the plain confirm — Creator/Professional never see an offer.
- */
 function CancelReasonModal({
   plan,
   onSubmit,

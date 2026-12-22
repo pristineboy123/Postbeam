@@ -1,11 +1,6 @@
-/**
- * templates.ts — reusable caption templates + hashtag groups.
- * Saved in localStorage; a database replaces this file later.
- */
 export interface CaptionTemplate {
   id: string;
   name: string;
-  /** Caption text, hashtags included at the end if wanted. */
   text: string;
   createdAt: string;
 }

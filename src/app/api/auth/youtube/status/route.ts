@@ -11,11 +11,6 @@ import {
   YOUTUBE_CONNECTION_COOKIE,
 } from "@/lib/server/youtube";
 
-/**
- * GET /api/auth/youtube/status
- * Safe status for the Accounts page. Tokens are never returned.
- * When connected, channel counts are refreshed from YouTube.
- */
 export async function GET(request: NextRequest) {
   const config = getYouTubeConfig(request);
   if (!config.configured) {

@@ -9,7 +9,6 @@ import {
   YOUTUBE_CONNECTION_COOKIE,
 } from "@/lib/server/youtube";
 
-/** POST /api/auth/youtube/disconnect — revoke + forget YouTube. */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

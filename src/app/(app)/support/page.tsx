@@ -1,23 +1,5 @@
 "use client";
 
-/**
- * support/page.tsx — the Support area, at "/support".
- *
- * Three ways to get help, top to bottom:
- *   1. Search the FAQ (instant answers, no waiting).
- *   2. Quick links to the pages people usually need.
- *   3. Contact support form → creates a ticket with a
- *      number like PB-4832, listed under "My tickets".
- *
- * Plus Beam, the chat assistant (bottom-right on every
- * page), for quick questions.
- *
- * HONEST LIMIT: tickets are saved in this browser for now
- * (src/lib/support.ts). Connecting a real support inbox
- * (email/helpdesk) is the next step — the form and ticket
- * list stay exactly the same when that happens.
- */
-
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -34,7 +16,6 @@ import {
 import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
 
-/** FAQ articles. Answers must match what Postbeam does TODAY. */
 const FAQS: { question: string; answer: string }[] = [
   {
     question: "How does scheduling work in Postbeam?",
@@ -125,7 +106,6 @@ export default function SupportPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
 
-  // Form state
   const [category, setCategory] = useState<TicketCategory>("Posting issue");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -134,7 +114,6 @@ export default function SupportPage() {
   const [error, setError] = useState("");
   const [justCreated, setJustCreated] = useState<SupportTicket | null>(null);
 
-  // Load tickets, and reload if they change in another tab.
   useEffect(() => {
     const refresh = () => setTickets(loadTickets());
     refresh();
@@ -146,10 +125,8 @@ export default function SupportPage() {
     };
   }, []);
 
-  // Prefill the email from the profile, until the member edits it.
   const emailValue = emailTouched ? email : email || profile.email;
 
-  // FAQ search: match the question or the answer.
   const visibleFaqs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return FAQS;
@@ -188,7 +165,6 @@ export default function SupportPage() {
         subtitle="Search the answers below, chat with Beam (bottom-right), or open a support ticket and someone will help you resolve the issue."
       />
 
-      {/* FAQ search */}
       <div className="mb-6">
         <label htmlFor="faq-search" className="sr-only">
           Search help articles
@@ -202,7 +178,6 @@ export default function SupportPage() {
         />
       </div>
 
-      {/* FAQ accordion */}
       <section aria-label="Frequently asked questions" className="space-y-3">
         {visibleFaqs.length === 0 && (
           <p className="rounded-2xl border border-dashed border-zinc-900/15 dark:border-white/15 p-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
@@ -239,7 +214,6 @@ export default function SupportPage() {
         })}
       </section>
 
-      {/* Quick links */}
       <section aria-label="Quick links" className="mt-8 grid gap-4 sm:grid-cols-3">
         {QUICK_LINKS.map((link) => (
           <Link
@@ -260,7 +234,6 @@ export default function SupportPage() {
         ))}
       </section>
 
-      {/* Contact support form */}
       <section className="mt-8 rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           Still need help? Contact support
@@ -359,7 +332,6 @@ export default function SupportPage() {
         </form>
       </section>
 
-      {/* My tickets */}
       <section aria-label="My tickets" className="mt-8">
         <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
           My tickets

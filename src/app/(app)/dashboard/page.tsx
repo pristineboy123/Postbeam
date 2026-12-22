@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * page.tsx (in src/app) — the Dashboard, shown at "/".
- *
- * In Next.js, the folder structure IS the URL structure:
- *   src/app/page.tsx            →  /
- *   src/app/create/page.tsx     →  /create
- *   src/app/calendar/page.tsx   →  /calendar
- * That is called file-based routing.
- */
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EmptyState, PostCard, StatCard } from "@/components/ui";
@@ -26,7 +16,6 @@ import {
   type Connections,
 } from "@/lib/connections";
 
-/** A localStorage flag counts as set unless it says no. */
 function flagIsSet(key: string): boolean {
   const value = window.localStorage.getItem(key);
   return value !== null && value !== "" && value !== "0" && value !== "false";
@@ -37,9 +26,6 @@ export default function DashboardPage() {
   const profile = useProfile();
   const plan = usePlan();
   const { toast } = useToasts();
-  // Browser-only values, loaded after mount. The checklist
-  // starts "dismissed" so it never flashes for members who
-  // already hid it.
   const [local, setLocal] = useState<{
     connections: Connections;
     onboardingDismissed: boolean;
@@ -54,7 +40,6 @@ export default function DashboardPage() {
     setLocal({
       connections: loadConnections(),
       onboardingDismissed: flagIsSet("postbeam-onboarding-dismissed"),
-      // Set by the Create page when AI suggestions are tried.
       triedSuggestions: flagIsSet("postbeam-tried-suggestions"),
     });
   }, []);
@@ -66,21 +51,16 @@ export default function DashboardPage() {
     toast("Checklist hidden — you're all set here", "info");
   };
 
-  // Split posts into the three groups the dashboard shows.
-  // `.filter` keeps only the items where the test is true.
   const scheduled = posts
     .filter((p) => p.status === "scheduled")
     .sort((a, b) => (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""));
   const posted = posts.filter((p) => p.status === "posted");
   const drafts = posts.filter((p) => p.status === "draft");
 
-  // Recent = newest first, whatever the status.
   const recent = [...posts]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 4);
 
-  // Onboarding checklist, from real posts only.
-  // as "created" — only posts the member made themselves.
   const onboardingSteps = [
     {
       label: "Connect a channel",
@@ -119,8 +99,6 @@ export default function DashboardPage() {
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        {/* Greeting with the member's profile picture.
-            New members get the red Postbeam P by default. */}
         <header className="mb-8 flex items-center gap-4">
           <Avatar src={profile.avatarDataUrl} name={profile.name} size={56} />
           <div>
@@ -140,9 +118,6 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Onboarding checklist — hidden once dismissed. When
-          every step is done it becomes a congrats card, which
-          the member can dismiss for good. */}
       {!local.onboardingDismissed &&
         (onboardingComplete ? (
           <section className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5">
@@ -186,7 +161,6 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {/* Progress bar */}
             <div
               role="progressbar"
               aria-valuemin={0}
@@ -247,7 +221,6 @@ export default function DashboardPage() {
           </section>
         ))}
 
-      {/* Stats row */}
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatCard label="Scheduled" value={scheduled.length} hint="Waiting to go out" />
         <StatCard label="Posted" value={posted.length} hint="Already published" />
@@ -259,7 +232,6 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Beam insights teaser — unlocks when a channel connects */}
       <section className="mt-6 rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -281,7 +253,6 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Upcoming scheduled posts */}
       <section className="mt-10">
         <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">Upcoming</h2>
         {scheduled.length === 0 ? (
@@ -300,7 +271,6 @@ export default function DashboardPage() {
         )}
       </section>
 
-      {/* Recent posts */}
       <section className="mt-10">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Recent posts</h2>

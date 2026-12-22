@@ -1,29 +1,5 @@
 "use client";
 
-/**
- * UpgradeModal.tsx — the plan-upgrade pop-up.
- *
- * Whenever a member clicks a platform their plan does not
- * include (e.g. a Free member tapping TikTok, or a Basic
- * member tapping Instagram), this modal explains which plan
- * unlocks it instead of silently doing nothing.
- *
- * How to use it from any platform picker:
- *
- *   const { promptIfLocked } = useUpgradePrompt();
- *   function toggle(id) {
- *     // Returns true when a pop-up was shown — stop there.
- *     // Removing an already-selected platform always passes,
- *     // even if it is above the member's plan (example posts
- *     // can carry extra platforms; re-adding one is gated).
- *     if (promptIfLocked(id, selected.includes(id))) return;
- *     ...normal toggle...
- *   }
- *
- * Coming-soon platforms (X, LinkedIn) get a matching
- * "Coming soon — included in Professional at launch" variant.
- */
-
 import {
   createContext,
   useCallback,
@@ -45,13 +21,6 @@ import { usePlan } from "@/lib/usePlan";
 import { platformInfo, type PlatformId } from "@/lib/types";
 
 interface UpgradePrompt {
-  /**
-   * Call before toggling a platform. Shows the pop-up and
-   * returns true if the platform cannot be added right now
-   * (plan-locked or coming soon). Returns false when the
-   * toggle may proceed — including removing a platform that
-   * is already selected, whatever the plan.
-   */
   promptIfLocked: (id: PlatformId, currentlySelected: boolean) => boolean;
 }
 
@@ -69,10 +38,6 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
 
   const promptIfLocked = useCallback(
     (id: PlatformId, currentlySelected: boolean) => {
-      // Removing is always allowed — even above-plan platforms
-      // on example/grandfathered posts. Only ADDING is gated,
-      // so removing TikTok then tapping it again on Free/Basic
-      // correctly pops the upgrade notice.
       if (currentlySelected) return false;
       const info = platformInfo(id);
       if (info.comingSoon || !planIncludes(planId, id)) {
@@ -86,8 +51,6 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
 
   const close = useCallback(() => setPlatformId(null), []);
 
-  // Esc closes the pop-up. Capture phase + stopPropagation so
-  // the calendar day panel underneath does not also close.
   useEffect(() => {
     if (!platformId) return;
     const onKey = (e: KeyboardEvent) => {
@@ -101,8 +64,6 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
 
   const platform = platformId ? platformInfo(platformId) : null;
   const comingSoon = Boolean(platform?.comingSoon);
-  // Coming-soon platforms launch inside Professional; locked
-  // platforms point at the cheapest plan that unlocks them.
   const required = platform
     ? comingSoon
       ? planInfo("professional")
@@ -155,7 +116,6 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            {/* Current plan vs required plan */}
             <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 dark:border-white/10 dark:bg-white/[0.03]">
                 <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
@@ -190,7 +150,6 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* What the required plan includes */}
             <div className="mt-4">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
                 {required.name} includes

@@ -10,11 +10,6 @@ function accountsRedirect(siteUrl: string, result: string) {
   return NextResponse.redirect(new URL(`/accounts?meta=${encodeURIComponent(result)}`, siteUrl));
 }
 
-/**
- * GET /api/auth/meta/callback — verify state, exchange the code
- * server-side, read user + Pages + linked Instagram, store the
- * encrypted connection in an httpOnly cookie.
- */
 export async function GET(request: NextRequest) {
   const config = getMetaConfig(request);
   if (!config.configured) return accountsRedirect(config.siteUrl, "not-configured");

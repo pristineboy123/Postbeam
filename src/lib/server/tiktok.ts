@@ -1,14 +1,3 @@
-/**
- * tiktok.ts — SERVER-ONLY TikTok Login Kit OAuth.
- *
- * Never import from a client component. Tokens live only in an
- * encrypted httpOnly cookie; the browser gets display data
- * (display name, avatar, follower counts) — never tokens.
- *
- * Honest limit: until TikTok audits Postbeam's Content Posting
- * API access, only app admins/testers can connect and posts
- * made through the API may be forced private.
- */
 
 import type { NextRequest, NextResponse } from "next/server";
 import {
@@ -73,8 +62,6 @@ export function buildTikTokAuthorizationUrl(config: TikTokConfig, state: string)
   const params = new URLSearchParams({
     client_key: config.clientKey,
     response_type: "code",
-    // Always show TikTok consent so users can switch accounts
-    // instead of silently reconnecting the previous one.
     disable_auto_auth: "1",
     scope: TIKTOK_SCOPES.join(","),
     redirect_uri: config.redirectUri,
@@ -228,7 +215,6 @@ export async function revokeTikTokConnection(
   }).catch(() => undefined);
 }
 
-/* ---- Content Posting API (Direct Post, FILE_UPLOAD) ---- */
 export const TIKTOK_UPLOAD_COOKIE = "postbeam_tiktok_upload";
 const CREATOR_INFO_URL = "https://open.tiktokapis.com/v2/post/publish/creator_info/query/";
 const PUBLISH_INIT_URL = "https://open.tiktokapis.com/v2/post/publish/video/init/";
@@ -266,10 +252,7 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
   };
   const options = creator.privacy_level_options ?? ["SELF_ONLY"];
   const privacy = options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
-  // TikTok: chunk 5MB-64MB; whole file as one chunk when smaller.
   const chunkBytes = Math.min(TIKTOK_CHUNK_BYTES, fileSize);
-  // TikTok rule: remainder merges into the final chunk, so
-  // total = floor(size/chunk) (not ceil) when size > chunk.
   const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
     post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: creator.duet_disabled ?? false, disable_comment: creator.comment_disabled ?? false, disable_stitch: creator.stitch_disabled ?? false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },

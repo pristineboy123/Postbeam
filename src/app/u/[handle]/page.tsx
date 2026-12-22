@@ -1,21 +1,5 @@
 "use client";
 
-/**
- * u/[handle]/page.tsx — the public link-in-bio page, at "/u/<handle>".
- *
- * One link a creator can put in every bio: avatar, name, bio,
- * buttons to their platform profiles, and their latest posted
- * videos. No sidebar — this page is for the creator's audience.
- *
- * Next.js 16: in a client page, `params` is a Promise, read with
- * React's use() (see node_modules/next/dist/docs — dynamic routes).
- *
- * PREVIEW HONESTY: there is no database yet, so this reads the
- * profile + posts saved in THIS browser (useProfile / usePosts).
- * Any handle shows that stored profile, labelled as a preview.
- * When accounts go live, only the data source changes.
- */
-
 import Link from "next/link";
 import { Suspense, use, useEffect } from "react";
 import Avatar from "@/components/Avatar";
@@ -25,11 +9,6 @@ import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 
-/**
- * Build the public profile URL for a handle on each platform.
- * Handles may be typed with a leading "@" — strip it, and
- * URL-encode whatever is left so odd characters can't break out.
- */
 function profileUrl(id: PlatformId, rawHandle: string): string {
   const handle = encodeURIComponent(rawHandle.trim().replace(/^@+/, ""));
   switch (id) {
@@ -48,7 +27,6 @@ function profileUrl(id: PlatformId, rawHandle: string): string {
   }
 }
 
-/** "21 Dec 2026" — friendly date for a posted video. */
 function formatDate(iso: string | null): string {
   if (!iso) return "";
   const date = new Date(iso);
@@ -65,18 +43,14 @@ function LinkInBioInner({
 }: {
   params: Promise<{ handle: string }>;
 }) {
-  // Next 16 client pages: unwrap the params Promise with use().
   const { handle } = use(params);
   const profile = useProfile();
   const posts = usePosts();
 
-  // Tab title follows the profile (client page: no metadata export).
   useEffect(() => {
     document.title = `${profile.name} (@${profile.username}) · Postbeam`;
   }, [profile.name, profile.username]);
 
-  // Platform buttons, in the standard platform order, only for
-  // handles the member actually filled in on their Profile page.
   const links = PLATFORMS.flatMap((platform) => {
     const socialHandle = profile.socialHandles[platform.id]?.trim();
     return socialHandle
@@ -84,7 +58,6 @@ function LinkInBioInner({
       : [];
   });
 
-  // Latest posted videos, newest first (scheduled time, else created).
   const latestPosted = posts
     .filter((post) => post.status === "posted")
     .sort((a, b) =>
@@ -92,8 +65,6 @@ function LinkInBioInner({
     )
     .slice(0, 10);
 
-  // Preview note: shown when the URL handle isn't the stored
-  // profile's username, so nobody mistakes this for a real lookup.
   const isPreviewMismatch =
     handle.toLowerCase() !== profile.username.toLowerCase();
 
@@ -101,13 +72,11 @@ function LinkInBioInner({
     <div className="relative min-h-screen overflow-hidden bg-zinc-50 dark:bg-black">
       <div aria-hidden className="landing-bg pointer-events-none absolute inset-0" />
 
-      {/* Theme switch, top-right */}
       <div className="absolute right-5 top-5 z-10 sm:right-8 sm:top-8">
         <ThemeToggle />
       </div>
 
       <main className="relative mx-auto w-full max-w-md px-5 pb-16 pt-16 sm:pt-20">
-        {/* Identity: avatar, name, @username, bio */}
         <header className="flex flex-col items-center text-center">
           <Avatar src={profile.avatarDataUrl} name={profile.name} size={96} />
           <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
@@ -128,7 +97,6 @@ function LinkInBioInner({
           </p>
         </header>
 
-        {/* Platform profile buttons */}
         {links.length > 0 ? (
           <nav aria-label={`${profile.name} on other platforms`} className="mt-9 space-y-3">
             {links.map(({ platform, socialHandle, href }) => (
@@ -172,7 +140,6 @@ function LinkInBioInner({
           </p>
         )}
 
-        {/* Latest posted videos */}
         {latestPosted.length > 0 && (
           <section aria-label="Latest videos" className="mt-12">
             <h2 className="text-center text-sm font-semibold uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
@@ -181,8 +148,6 @@ function LinkInBioInner({
             <ul className="mt-5 space-y-3">
               {latestPosted.map((post) => (
                 <li key={post.id}>
-                  {/* href="#" for now: per-post public URLs arrive
-                      when platform publishing connects (Phase 2). */}
                   <a
                     href="#"
                     className="block rounded-3xl border border-zinc-900/10 bg-white/70 px-5 py-4 backdrop-blur transition hover:border-red-500/40 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
@@ -210,7 +175,6 @@ function LinkInBioInner({
           </section>
         )}
 
-        {/* Powered-by footer */}
         <footer className="mt-14 text-center">
           <Link
             href="/"
@@ -228,7 +192,6 @@ function LinkInBioInner({
   );
 }
 
-/** Suspense wrapper: Next 16 needs one around params access. */
 export default function LinkInBioPage({ params }: { params: Promise<{ handle: string }> }) {
   return (
     <Suspense fallback={<main className="mx-auto max-w-md px-5 py-16 text-center text-sm text-zinc-500">Loading…</main>}>

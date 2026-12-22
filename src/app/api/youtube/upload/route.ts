@@ -16,8 +16,7 @@ import {
   MAX_VIDEO_UPLOAD_LABEL,
 } from "@/lib/useVideoDrop";
 
-/** Browser sends the file in 8 MB chunks (multiple of 256 KB). */
-export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; // under Vercel's ~4.5MB body limit
+export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; 
 
 interface UploadInitBody {
   fileSize?: unknown;
@@ -28,16 +27,6 @@ interface UploadInitBody {
   privacyStatus?: unknown;
 }
 
-/**
- * POST /api/youtube/upload
- * Step 1 of a chunked upload: validate the metadata, open a
- * Google resumable session, and keep the session URI in an
- * encrypted httpOnly cookie. The browser then PUTs 8 MB chunks
- * to /api/youtube/upload/chunk — so a 2 GB video never loads
- * into server memory or hits a request-body limit.
- * Until Google audits Postbeam, YouTube may keep API uploads
- * private even if public is selected.
- */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

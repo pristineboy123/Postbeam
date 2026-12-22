@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * (marketing)/page.tsx — the landing page, at "/".
- *
- * This is the first page a visitor sees: logo, headline,
- * Google / Apple sign-in buttons, and poster cards for the
- * platforms (X + LinkedIn shown as coming soon). It has NO sidebar (that only wraps the
- * (app) pages).
- *
- * "use client" because the sign-in card checks the Google
- * session and shows notices. Google sign-in is live
- * (/api/auth/google/start); Apple is coming soon. We never
- * collect passwords here.
- */
-
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -28,11 +14,7 @@ import PosterVideo from "@/components/PosterVideo";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { GOOGLE_SIGN_IN_URL, signOut, useSession } from "@/lib/useSession";
 
-/* ---------- Sign-in brand icons (inline SVG) ----------
-   Platform logos are real images — see PlatformIcon.tsx. */
-
 function GoogleIcon() {
-  // The official-style multicolour "G", drawn with 4 paths.
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
       <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.4 3.62v3h3.87c2.26-2.09 3.58-5.16 3.58-8.81z" />
@@ -51,17 +33,6 @@ function AppleIcon() {
   );
 }
 
-
-
-
-
-/* ---------- Platform poster cards ---------- */
-
-/**
- * One entry per platform. To add a platform later, add one
- * object here — the poster card renders itself from the data.
- * Gradients use each platform's brand colours.
- */
 const POSTERS = [
   {
     name: "YouTube",
@@ -145,8 +116,6 @@ function PosterCard({
       className={`fade-up group relative aspect-[3/4] w-full overflow-hidden rounded-[2rem] bg-gradient-to-b ${poster.gradient} p-6 shadow-2xl shadow-black/60 sm:p-7 ring-1 ring-white/15 transition duration-300 hover:-translate-y-2 hover:rotate-0 ${poster.tilt} ${"comingSoon" in poster && poster.comingSoon ? "" : ""}`}
       style={{ animationDelay: `${0.35 + index * 0.1}s` }}
     >
-      {/* Muted looping video fills the box. Files have no
-          audio track, so voice can never play. */}
       <PosterVideo src={poster.video} poster={poster.videoPoster} title={poster.videoTitle} />
       <div className="absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-black/50 to-transparent" aria-hidden />
       <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 to-transparent" aria-hidden />
@@ -182,8 +151,6 @@ function PosterCard({
   );
 }
 
-/* ---------- Feature cards ---------- */
-
 const FEATURES = [
   {
     title: "Upload once",
@@ -202,21 +169,8 @@ const FEATURES = [
   },
 ];
 
-/* ---------- Referral banner (?ref=<handle>) ---------- */
-
-/**
- * Shown when a visitor arrives through an invite link like
- * "/?ref=pristine". Stores the code in localStorage
- * ("postbeam-ref") so the reward can be applied at upgrade
- * once billing connects.
- *
- * useSearchParams needs a <Suspense> boundary around it so the
- * rest of the landing page can still be prerendered statically
- * (Next 16 docs: use-search-params).
- */
 function ReferralBanner() {
   const searchParams = useSearchParams();
-  // Clean the handle: no leading @, no spaces, sensible length.
   const ref = (searchParams.get("ref") ?? "")
     .trim()
     .replace(/^@+/, "")
@@ -227,8 +181,6 @@ function ReferralBanner() {
     try {
       localStorage.setItem("postbeam-ref", ref);
     } catch {
-      // Private browsing can block localStorage — the banner
-      // still shows, the code just won't be remembered.
     }
   }, [ref]);
 
@@ -252,7 +204,6 @@ function ReferralBanner() {
   );
 }
 
-/** Sign-in result banner, from /api/auth/google/callback redirects. */
 function AuthBanner() {
   const searchParams = useSearchParams();
   const auth = searchParams.get("auth");
@@ -288,13 +239,6 @@ function AuthBanner() {
   );
 }
 
-/* ---------- Why creators switch ---------- */
-
-/**
- * Benefit cards below the posters/features. Only true facts
- * about what Postbeam does — no testimonials, no user counts,
- * no invented stats.
- */
 const BENEFITS = [
   {
     title: "4 platforms, one upload",
@@ -318,12 +262,10 @@ const BENEFITS = [
   },
 ];
 
-/* ---------- FAQ ---------- */
-
 const FAQS = [
   {
     question: "How much does Postbeam cost?",
-    answer: "", // filled with regional prices in FaqAccordion
+    answer: "", 
   },
   {
     question: "Which platforms can I post to?",
@@ -352,7 +294,6 @@ const FAQS = [
   },
 ];
 
-/** Accordion: one answer open at a time, buttons for a11y. */
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { fmt } = useCurrency();
@@ -392,36 +333,24 @@ function FaqAccordion() {
   );
 }
 
-/* ---------- The landing page itself ---------- */
-
 export default function LandingPage() {
-  // Apple is coming soon — its button shows an honest notice.
-  // Google sign-in is live and goes straight to Google.
   const [notice, setNotice] = useState<string | null>(null);
   const session = useSession();
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-zinc-50 dark:bg-black">
-      {/* Background: deep charcoal with a red glow behind the logo,
-          sampled from the logo's brand red (#e11d2e). */}
-      {/* Backdrop gradient lives in globals.css (.landing-bg)
-          so it can change with the theme. */}
       <div aria-hidden className="landing-bg pointer-events-none absolute inset-0" />
 
-      {/* Theme switch, top-right */}
       <div className="absolute right-5 top-5 z-10 sm:right-8 sm:top-8">
         <ThemeToggle />
       </div>
 
       <div className="relative mx-auto w-full max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20">
-        {/* Invite banner, only when the URL has ?ref=<handle>.
-            Suspense keeps the rest of the page static. */}
         <Suspense fallback={null}>
           <ReferralBanner />
           <AuthBanner />
         </Suspense>
 
-        {/* Hero: logo top-middle, headline, sign-in card */}
         <header className="flex flex-col items-center text-center">
           <div className="fade-up relative">
             <div
@@ -463,13 +392,10 @@ export default function LandingPage() {
             Instagram and Facebook. X and LinkedIn coming soon.
           </p>
 
-          {/* Sign-in card */}
           <div
             className="fade-up mt-9 w-full max-w-sm rounded-3xl border border-zinc-900/10 bg-white/70 p-5 shadow-2xl shadow-zinc-900/10 backdrop-blur dark:border-white/10 dark:bg-white/[0.04] dark:shadow-black/60"
             style={{ animationDelay: "0.2s" }}
           >
-            {/* New members start with the red Postbeam P as
-                their profile picture (see Avatar.tsx). */}
             <div className="flex flex-col items-center">
               <Avatar
                 src={session?.user?.picture}
@@ -547,7 +473,6 @@ export default function LandingPage() {
           </div>
         </header>
 
-        {/* Platform posters */}
         <section
           aria-label="Platforms Postbeam posts to"
           className="mx-auto mt-16 grid max-w-6xl grid-cols-2 gap-4 sm:mt-20 sm:gap-6 md:grid-cols-3 lg:gap-8"
@@ -557,7 +482,6 @@ export default function LandingPage() {
           ))}
         </section>
 
-        {/* Features */}
         <section className="mt-16 grid gap-4 sm:mt-20 md:grid-cols-3">
           {FEATURES.map((feature, i) => (
             <article
@@ -581,8 +505,6 @@ export default function LandingPage() {
           ))}
         </section>
 
-        {/* Why creators switch — true product benefits only,
-            no testimonials or invented numbers. */}
         <section className="mt-20 sm:mt-24">
           <h2 className="text-center text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
             Why creators switch
@@ -614,7 +536,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Platform logos row */}
         <section aria-label="Platforms" className="mt-16 sm:mt-20">
           <p className="text-center text-sm font-semibold uppercase tracking-[0.25em] text-zinc-500 dark:text-zinc-400">
             One upload, beamed to
@@ -639,7 +560,6 @@ export default function LandingPage() {
           </ul>
         </section>
 
-        {/* FAQ */}
         <section className="mt-20 sm:mt-24">
           <h2 className="text-center text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
             Questions, answered

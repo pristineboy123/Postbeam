@@ -1,16 +1,3 @@
-/**
- * meta.ts — SERVER-ONLY Meta (Facebook + Instagram) OAuth.
- *
- * One Facebook Login covers both: the member's Facebook Pages
- * and the Instagram professional account linked to a Page.
- * Never import from a client component. Tokens live only in an
- * encrypted httpOnly cookie; the browser gets display data
- * (names, Page name/id, IG username, picture) — never tokens.
- *
- * Honest limit: until Meta App Review approves the publishing
- * permissions, only people with a role on the Meta app
- * (admins/developers/testers) can connect.
- */
 
 import type { NextRequest, NextResponse } from "next/server";
 import {
@@ -34,9 +21,6 @@ export const META_SCOPES = [
   "instagram_content_publish",
   "business_management",
 ];
-/** Separate connect flows: Facebook card asks only Facebook
- * permissions; Instagram card only Instagram (+ Page list,
- * which Meta requires to find the linked IG account). */
 export type MetaPlatform = "facebook" | "instagram";
 export const META_PLATFORM_SCOPES: Record<MetaPlatform, string[]> = {
   facebook: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
@@ -51,7 +35,6 @@ export interface MetaConfig {
 export interface MetaPage {
   id: string; name: string; pictureUrl: string | null;
   instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
-  // Page access token: server-side only, never sent to browser.
   accessToken: string;
 }
 
@@ -62,7 +45,6 @@ export interface MetaConnection {
   userAccessToken: string;
   accessTokenExpiresAt: number;
   scope: string;
-  /** Which cards the member connected separately. */
   platforms?: { facebook: boolean; instagram: boolean };
 }
 
@@ -118,7 +100,6 @@ async function graphGet<T>(path: string, accessToken: string): Promise<T> {
   return data;
 }
 
-/** Code -> short-lived user token -> long-lived user token (~60 days). */
 export async function exchangeMetaCode(
   config: MetaConfig, code: string,
 ): Promise<{ accessToken: string; expiresAt: number }> {
@@ -129,8 +110,6 @@ export async function exchangeMetaCode(
   const short = await graphGet<{ access_token: string; expires_in?: number }>(
     `/oauth/access_token?${shortParams}`, "",
   ).catch(async () => {
-    // graphGet appends access_token; retry shape is handled by Meta
-    // ignoring the empty value, so a failure here is a real failure.
     throw new PlatformApiError(
       "Meta rejected the connection. Check the app ID, secret and redirect URI, then try again.",
       401, "meta_token_error",
@@ -150,7 +129,6 @@ export async function exchangeMetaCode(
       expiresAt: Date.now() + (long.expires_in ?? 60 * 24 * 3600) * 1000,
     };
   } catch {
-    // Long-lived exchange is best-effort; short token still works.
     return {
       accessToken: short.access_token,
       expiresAt: Date.now() + (short.expires_in ?? 3600) * 1000,

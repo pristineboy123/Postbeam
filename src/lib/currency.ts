@@ -1,8 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-/** Regional pricing display. Base prices are USD; shown prices
- * convert by approximate rate. Actual charge (Stripe, later)
- * is in USD unless local pricing is set up there. */
 export interface Currency { code: string; symbol: string; rate: number; label: string; decimals: number }
 export const CURRENCIES: Currency[] = [
   { code: "USD", symbol: "$", rate: 1, label: "US Dollar", decimals: 2 },
@@ -38,7 +35,7 @@ function detect(): Currency {
     if (tz.startsWith("Asia/Kolkata") || lang.endsWith("-IN")) return CURRENCIES[7];
     if (tz.startsWith("America/Toronto") || tz.startsWith("America/Vancouver") || lang === "en-CA") return CURRENCIES[8];
     if (tz.startsWith("Australia/") || lang === "en-AU") return CURRENCIES[9];
-  } catch { /* default USD */ }
+  } catch {  }
   return CURRENCIES[0];
 }
 export function useCurrency() {
@@ -46,16 +43,14 @@ export function useCurrency() {
   useEffect(() => {
     const refresh = () => {
       setCurrencyState(detect());
-      // Country pricing: visitor's current country wins over
-      // timezone guess, unless they manually picked a currency.
       try {
         if (window.localStorage.getItem(KEY)) return;
-      } catch { /* ignore */ }
+      } catch {  }
       fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
         const code = d.country ? COUNTRY_CURRENCY[d.country] : undefined;
         const cur = CURRENCIES.find((c) => c.code === code);
         if (cur) setCurrencyState(cur);
-      }).catch(() => { /* timezone guess stands */ });
+      }).catch(() => {  });
     };
     refresh();
     window.addEventListener(CURRENCY_CHANGED_EVENT, refresh);
@@ -65,7 +60,7 @@ export function useCurrency() {
     try {
       if (code === "AUTO") window.localStorage.removeItem(KEY);
       else window.localStorage.setItem(KEY, code);
-    } catch { /* ignore */ }
+    } catch {  }
     window.dispatchEvent(new Event(CURRENCY_CHANGED_EVENT));
   }
   function fmt(usd: number): string {

@@ -1,5 +1,3 @@
-/** Real publishing from Create post: YouTube + TikTok.
- * Facebook/Instagram publishing lands after Meta App Review. */
 export type PublishProgress = (msg: string) => void;
 
 export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
@@ -37,7 +35,6 @@ export async function publishToTikTok(file: File, title: string, onProgress: Pub
   while (offset < file.size) {
     const remaining = file.size - offset;
     const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
-    // Direct browser -> TikTok (chunk >=5MB exceeds server body limits).
     const res = await fetch(init.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4", "Content-Range": `bytes ${offset}-${offset + chunk.size - 1}/${file.size}` }, body: chunk });
     if (!res.ok) throw new Error(`TikTok chunk upload failed (${res.status}).`);
     offset += chunk.size;

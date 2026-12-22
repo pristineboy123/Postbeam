@@ -9,11 +9,6 @@ import {
   YOUTUBE_VERIFIER_COOKIE,
 } from "@/lib/server/youtube";
 
-/**
- * GET /api/auth/youtube/start
- * Starts Google OAuth with a CSRF state value + PKCE verifier.
- * Both live only in short-lived httpOnly cookies.
- */
 export async function GET(request: NextRequest) {
   const config = getYouTubeConfig(request);
   if (!config.configured) {

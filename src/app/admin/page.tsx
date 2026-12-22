@@ -1,31 +1,8 @@
 "use client";
 
-/**
- * admin/page.tsx — the OWNER admin panel, at "/admin".
- *
- * This is Pristine's control room: members, revenue (MRR), plan
- * distribution, cancel reasons and support tickets in one place.
- *
- * OWNER ONLY: hidden for everyone — no sidebar link for
- * members, and anyone else who tries this address gets the
- * ordinary "page not found" screen, so nothing discloses
- * that an Admin panel exists.
- * The ONLY way in is signing in with Google as OWNER_EMAIL
- * (postbeamhq@gmail.com), checked server-side. There is no
- * preview unlock link; it was removed at the owner's direction.
- *
- * Real data only: every registered member from the Neon
- * database (via /api/admin/members, owner-only), this
- * browser's posts/tickets/cancel answer. Stripe is not
- * connected yet, so MRR sums real paid-plan prices and is
- * labelled as collected once Stripe lands. When DATABASE_URL
- * is absent the panel says database-not-connected instead of
- * crashing.
- */
-
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { PageHeader } from "@/components/ui";
 import {
@@ -44,7 +21,6 @@ import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 
-/** One registered member row from /api/admin/members. */
 interface AdminMember {
   id: string;
   email: string;
@@ -58,13 +34,13 @@ interface AdminMember {
 
 interface MembersResponse {
   databaseConnected: boolean;
-  databaseError?: boolean;
+  databaseError?: string | null;
+  checkedAt?: string;
   totalMembers: number;
   planCounts: Record<string, number>;
   members: AdminMember[];
 }
 
-/** Cancel-survey categories; counts come only from real answers. */
 const CANCEL_REASONS: string[] = [
   "Too expensive right now", "Not posting enough to need it",
   "Missing a platform I need", "Features I need aren't available yet",
@@ -72,7 +48,6 @@ const CANCEL_REASONS: string[] = [
   "Taking a break from creating", "My channel is paused/closed",
   "Billing/payment problem", "Other",
 ];
-
 
 const cardClass =
   "rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5";
@@ -108,7 +83,6 @@ function OverviewCard({
   );
 }
 
-/** One horizontal CSS bar row (plan distribution / cancel reasons). */
 function BarRow({
   label,
   count,
@@ -172,22 +146,31 @@ export default function AdminPage() {
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [lastCancel, setLastCancel] = useState<CancelReasonRecord | null>(null);
   const [membersData, setMembersData] = useState<MembersResponse | null>(null);
+  const [membersRefreshing, setMembersRefreshing] = useState(false);
+  const [membersUpdatedAt, setMembersUpdatedAt] = useState<string | null>(null);
 
-  // Real registered members from the Neon database.
+  const refreshMembers = useCallback(async () => {
+    setMembersRefreshing(true);
+    try {
+      const res = await fetch("/api/admin/members", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as MembersResponse;
+        setMembersData(data);
+        setMembersUpdatedAt(data.checkedAt ?? new Date().toISOString());
+      }
+    } catch {  } finally {
+      setMembersRefreshing(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isOwner) return;
-    let cancelled = false;
-    fetch("/api/admin/members", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: MembersResponse | null) => {
-        if (!cancelled && data) setMembersData(data);
-      })
-      .catch(() => { /* banner explains database state */ });
-    return () => { cancelled = true; };
-  }, [isOwner]);
+    void refreshMembers();
+    const onFocus = () => { void refreshMembers(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isOwner, refreshMembers]);
 
-  // The old preview unlock is retired — clear its flag so it
-  // can never show Admin again on this browser.
   useEffect(() => {
     clearLegacyOwnerUnlock();
   }, []);
@@ -209,10 +192,6 @@ export default function AdminPage() {
     };
   }, []);
 
-  // Non-disclosure: anyone who is not the signed-in owner gets
-  // the ordinary "page not found" screen — nothing on it says
-  // an Admin panel exists, and no owner email is shown. While
-  // the session is still loading, show a plain blank state.
   if (checking) {
     return <div aria-hidden className="min-h-[40vh]" />;
   }
@@ -223,9 +202,6 @@ export default function AdminPage() {
   const databaseConnected = membersData?.databaseConnected === true;
   const dbMembers = membersData?.members ?? [];
   const ownerEmail = (session?.user?.email ?? OWNER_EMAIL).toLowerCase();
-  // Owner row deduped: if the database already has the owner,
-  // that real row is the owner row; otherwise show the local
-  // owner row so the panel is never empty for Pristine.
   const ownerInDb = dbMembers.some(
     (m) => m.email.toLowerCase() === ownerEmail,
   );
@@ -237,8 +213,6 @@ export default function AdminPage() {
   }
   if (!ownerInDb) planCounts.professional += 1;
   const totalMembers = dbMembers.length + (ownerInDb ? 0 : 1);
-  // Members list: search by username/email/name, show 10 max
-  // until "See all" (top right) expands the full list.
   const memberQuery = memberSearch.trim().toLowerCase().replace(/^@/, "");
   const matchesMember = (name: string, username: string, email: string) =>
     !memberQuery ||
@@ -259,8 +233,6 @@ export default function AdminPage() {
     ? matchingDbMembers
     : matchingDbMembers.slice(0, ownerMatches ? 9 : 10);
   const showingCount = visibleDbMembers.length + (ownerMatches ? 1 : 0);
-  // MRR: sum of real paid-plan prices (owner excluded — he
-  // pays nothing). Collected revenue starts with Stripe.
   const mrr = dbMembers
     .filter((m) => m.email.toLowerCase() !== ownerEmail)
     .reduce(
@@ -273,7 +245,6 @@ export default function AdminPage() {
   const drafts = posts.filter((p) => p.status === "draft").length;
   const openTickets = tickets.filter((t) => t.status === "Open").length;
 
-  // Cancel reasons: real stored answers only.
   const cancelRows = CANCEL_REASONS.map((reason) => ({
     reason,
     count: lastCancel?.reason === reason ? 1 : 0,
@@ -289,7 +260,6 @@ export default function AdminPage() {
         subtitle="Members, revenue, cancel reasons and support — in your standalone Admin Console, separate from the member app."
       />
 
-      {/* Honest preview banner */}
       <div className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="min-w-0 flex-1">
@@ -303,12 +273,31 @@ export default function AdminPage() {
                 : "loading registered members from the database…"}
           </p>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void refreshMembers()}
+            disabled={membersRefreshing}
+            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
+          >
+            {membersRefreshing ? "Refreshing…" : "↻ Refresh members"}
+          </button>
+          <span className="text-xs opacity-80">
+            {membersUpdatedAt
+              ? `Last updated ${new Date(membersUpdatedAt).toLocaleTimeString()}`
+              : "Members not loaded yet"}
+          </span>
+        </div>
+        {membersData?.databaseError && (
+          <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
+            Database error: {membersData.databaseError}
+          </p>
+        )}
         <p className="mt-2 text-xs leading-relaxed opacity-80">
           Signing out hides Admin again. No other account can open it.
         </p>
       </div>
 
-      {/* Overview cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <OverviewCard
           label="Members"
@@ -349,7 +338,6 @@ export default function AdminPage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        {/* Plan distribution */}
         <section className={cardClass} aria-label="Plan distribution">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-zinc-900 dark:text-white">Plan distribution</h2>
@@ -371,7 +359,6 @@ export default function AdminPage() {
           </div>
         </section>
 
-        {/* Cancel reasons */}
         <section className={cardClass} aria-label="Cancel reasons">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-zinc-900 dark:text-white">
@@ -410,7 +397,6 @@ export default function AdminPage() {
         </section>
       </div>
 
-      {/* Members table */}
       <section id="members" className={`${cardClass} mt-6 scroll-mt-24`} aria-label="Members">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-zinc-900 dark:text-white">Members</h2>
@@ -454,7 +440,6 @@ export default function AdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
-              {/* Current user — real local row */}
               {ownerMatches && (
               <tr
                 className="cursor-pointer bg-emerald-400/[0.06] transition hover:bg-emerald-400/[0.1]"
@@ -500,7 +485,6 @@ export default function AdminPage() {
                 </td>
               </tr>
               )}
-              {/* Registered members from the database */}
               {visibleDbMembers.map((member) => {
                 const isOwnerRow =
                   member.email.toLowerCase() === ownerEmail;
@@ -619,7 +603,6 @@ export default function AdminPage() {
         )}
       </section>
 
-      {/* Recent support tickets — real local data */}
       <section id="tickets" className={`${cardClass} mt-6 scroll-mt-24`} aria-label="Recent support tickets">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold text-zinc-900 dark:text-white">

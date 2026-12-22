@@ -1,12 +1,3 @@
-/**
- * (marketing)/privacy/page.tsx — the Privacy Policy, at "/privacy".
- *
- * Public page, no sidebar. Honest about the current state:
- * Postbeam is in preview, sign-in and platform connections are
- * being wired up (Phase 2), and payments via Stripe are not
- * connected yet. The policy describes both today and how data
- * will be handled when those pieces go live.
- */
 
 import type { Metadata } from "next";
 import Link from "next/link";

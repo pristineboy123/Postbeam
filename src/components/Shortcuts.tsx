@@ -1,25 +1,8 @@
 "use client";
 
-/**
- * Shortcuts.tsx — keyboard shortcuts for the app pages.
- *
- *   C  →  /create      D  →  /dashboard
- *   P  →  /posts       ?  →  this help modal
- *   Esc closes the modal.
- *
- * Shortcuts never fire while you are typing in a form field,
- * and never when Ctrl / Cmd / Alt is held (those belong to
- * the browser and the operating system).
- *
- * The sidebar's "Press ? for shortcuts" button opens the modal
- * by firing a window event (see OPEN_SHORTCUTS_EVENT below),
- * so the two components do not need shared state.
- */
-
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-/** Event the sidebar button fires to open the shortcuts modal. */
 export const OPEN_SHORTCUTS_EVENT = "postbeam-open-shortcuts";
 
 const SHORTCUTS: { key: string; label: string; href?: string }[] = [
@@ -30,7 +13,6 @@ const SHORTCUTS: { key: string; label: string; href?: string }[] = [
   { key: "Esc", label: "Close this window" },
 ];
 
-/** True when the key press is going into a form field. */
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return (
@@ -47,15 +29,12 @@ export default function Shortcuts() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // Esc always closes the modal, even mid-typing.
       if (event.key === "Escape") {
         setOpen(false);
         return;
       }
-      // Leave browser/OS shortcuts (Ctrl+C, Cmd+P, …) alone.
-      // Shift is allowed: "?" needs it on many keyboards.
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.repeat) return; // holding a key down fires once
+      if (event.repeat) return; 
       if (isTyping(event.target)) return;
 
       if (event.key === "?") {

@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * PosterVideo — muted looping video for landing poster cards.
- * The mp4 files have NO audio track at all, and the element is
- * muted too, so voice/sound can never play.
- * Respects prefers-reduced-motion and pauses off-screen.
- */
 import { useEffect, useRef } from "react";
 
 export default function PosterVideo({

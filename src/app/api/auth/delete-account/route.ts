@@ -21,13 +21,6 @@ import {
   YOUTUBE_VERIFIER_COOKIE,
 } from "@/lib/server/youtube";
 
-/**
- * POST /api/auth/delete-account
- * Real account deletion: removes the member row from Neon
- * (when connected), clears platform connection cookies
- * (YouTube/TikTok/Meta) and the session cookie. The client
- * clears localStorage and redirects home. Owner is blocked.
- */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

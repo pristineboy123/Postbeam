@@ -13,17 +13,9 @@ import {
   YOUTUBE_UPLOAD_SESSION_COOKIE,
 } from "@/lib/server/youtube";
 
-// One chunk at a time: 8 MB from the browser (16 MB hard cap).
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
-const CHUNK_MULTIPLE = 256 * 1024; // Google's rule for non-final chunks
+const CHUNK_MULTIPLE = 256 * 1024; 
 
-/**
- * PUT /api/youtube/upload/chunk?offset=<bytes already sent>
- * Body: the raw chunk. Postbeam forwards it to the Google
- * resumable session kept in the encrypted cookie, so a 2 GB
- * upload streams through in small pieces. Answers
- * { complete:false, receivedBytes } or { complete:true, video }.
- */
 export async function PUT(request: NextRequest) {
   try {
     assertSameOrigin(request);

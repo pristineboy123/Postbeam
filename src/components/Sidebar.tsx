@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * Sidebar.tsx — the left navigation.
- *
- * "use client" at the top means this component runs in the browser.
- * We need that because it uses `usePathname()` to know which page
- * we are on, so it can highlight the active link.
- */
-
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -34,9 +26,6 @@ import {
 } from "@/components/icons";
 import { useEffect, useState, type ComponentType } from "react";
 
-// Professional stroke icons (components/icons.tsx) — one per item,
-// all 20px, inheriting the link colour so the active item's icon
-// and label light up together.
 const LINKS: { href: string; label: string; Icon: ComponentType<IconProps> }[] = [
   { href: "/dashboard", label: "Dashboard", Icon: DashboardIcon },
   { href: "/create", label: "Create post", Icon: CreatePostIcon },
@@ -51,19 +40,13 @@ const LINKS: { href: string; label: string; Icon: ComponentType<IconProps> }[] =
 
 export default function Sidebar() {
   const pathname = usePathname();
-  // Live profile + plan: edits on /profile and upgrades on
-  // /billing show up here immediately (see lib/useProfile.ts).
   const profile = useProfile();
   const plan = planInfo(usePlan());
-  // Admin is owner-only: shown ONLY when signed in with the
-  // owner email. Members never see it. The old preview unlock
-  // was removed; clear its flag from browsers that used it.
   const session = useSession();
   const showAdmin = session?.isOwner === true;
   useEffect(() => {
     clearLegacyOwnerUnlock();
   }, []);
-  // Phone: sidebar is a slide-in drawer from the left.
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
@@ -73,8 +56,6 @@ export default function Sidebar() {
 
   return (
     <>
-    {/* Phone top bar: logo + hamburger only. The menu itself
-        slides in from the side (drawer below). */}
     <div className="sticky top-0 z-40 flex items-center justify-between border-b border-zinc-900/10 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95 md:hidden">
       <div className="flex items-center gap-2.5">
         <Image src="/postbeam-logo.jpg" alt="Postbeam logo" width={34} height={34} className="h-[34px] w-[34px] rounded-lg object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
@@ -123,9 +104,6 @@ export default function Sidebar() {
         })}
       </nav>
 
-      {/* Owner admin panel — OWNER ONLY. Hidden for everyone by
-          default; rendered ONLY for the signed-in owner email.
-          Members never see it. */}
       {showAdmin && (
       <div className="px-3 pt-1 md:mt-2">
         <Link
@@ -146,11 +124,6 @@ export default function Sidebar() {
       </div>
       )}
 
-      {/* Profile chip with TWO click targets:
-            1. picture + name  → /profile (personal settings)
-            2. plan pill       → /billing (choose a plan)
-          Every new member starts with the red Postbeam P as
-          their picture (Avatar.tsx) until they upload their own. */}
       <div className="mx-3 mb-5 mt-6 flex items-center gap-2 md:mt-auto md:pt-8">
         <Link
           href="/profile"
@@ -198,8 +171,6 @@ export default function Sidebar() {
         </Link>
       </div>
 
-      {/* Shortcuts hint: clicking fires an event that the
-          Shortcuts component (mounted in (app)/layout) hears. */}
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}

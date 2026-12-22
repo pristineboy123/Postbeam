@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * useProfile.ts — React hook for the member's profile.
- * Loads from localStorage on mount and reloads whenever the
- * profile is saved anywhere (e.g. the Profile page), so the
- * sidebar name/picture update live.
- *
- * Identity rule: when the local profile fields are blank, the
- * signed-in member's REAL Google name/email/picture (from
- * /api/auth/session) fill them — every member sees their own
- * name, never a default name.
- */
-
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_PROFILE,

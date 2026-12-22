@@ -1,10 +1,3 @@
-/**
- * (marketing)/terms/page.tsx — the Terms of Service, at "/terms".
- *
- * Public page, no sidebar. Honest about the preview: publishing
- * connections are Phase 2, Stripe billing is not connected yet,
- * and X / LinkedIn are coming soon. Pricing matches lib/plan.ts.
- */
 
 import type { Metadata } from "next";
 import Link from "next/link";

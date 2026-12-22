@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * calendar/page.tsx — month view of scheduled posts, at "/calendar".
- *
- * How a month grid works:
- *   1. Find the first day of the month and which weekday it falls on.
- *   2. Build a list of cells: some blank cells first (to line up
- *      the weekdays), then one cell per day of the month.
- *   3. For each day, show any posts whose scheduledAt is that day.
- */
-
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
@@ -33,8 +23,6 @@ export default function CalendarPage() {
   const { toast } = useToasts();
   const planId = usePlan();
   const { promptIfLocked } = useUpgradePrompt();
-  // Day-detail panel: which day is selected (null = panel closed),
-  // plus the inline-edit form state for one post at a time.
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -44,7 +32,6 @@ export default function CalendarPage() {
   const [editError, setEditError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Esc closes the day panel (or cancels an open edit first).
   useEffect(() => {
     if (selectedDay === null) return;
     const onKey = (e: KeyboardEvent) => {
@@ -56,13 +43,9 @@ export default function CalendarPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [selectedDay, editingId, confirmDeleteId]);
-  // Drag-and-drop: which scheduled post is being dragged, and
-  // which day cell is currently highlighted as the drop target.
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropDay, setDropDay] = useState<number | null>(null);
 
-  // 🎯 Beam's recommended posting days (next 7 days) get a star.
-  // "Now" only exists in the browser (Next.js pre-render rule).
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
@@ -89,10 +72,6 @@ export default function CalendarPage() {
       : [],
   );
 
-  // Which month are we looking at? Start with the current month.
-  // We set it in useEffect (browser-only) because "today" is
-  // different on the server and in the browser — Next.js asks us
-  // not to read the current time while pre-rendering the page.
   const [cursor, setCursor] = useState<Date | null>(null);
   useEffect(() => {
     const now = new Date();
@@ -110,10 +89,9 @@ export default function CalendarPage() {
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
-  const firstWeekday = new Date(year, month, 1).getDay(); // 0 = Sunday
+  const firstWeekday = new Date(year, month, 1).getDay(); 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  // Only scheduled/posted posts have a date to show.
   const datedPosts = posts.filter((p) => p.scheduledAt !== null);
 
   function postsOnDay(day: number) {
@@ -130,14 +108,12 @@ export default function CalendarPage() {
     setCursor(new Date(year, month + delta, 1));
   }
 
-  // Scheduled posts in the month on screen (for the empty state).
   const scheduledInMonth = datedPosts.filter((post) => {
     if (post.status !== "scheduled") return false;
     const d = new Date(post.scheduledAt as string);
     return d.getFullYear() === year && d.getMonth() === month;
   });
 
-  /** Drop a dragged scheduled post on a day: same time, new date. */
   function handleDrop(day: number) {
     const post = posts.find((p) => p.id === dragId);
     setDragId(null);
@@ -149,7 +125,7 @@ export default function CalendarPage() {
       old.getMonth() === month &&
       old.getDate() === day
     ) {
-      return; // Dropped back on its own day — nothing to change.
+      return; 
     }
     const moved = new Date(
       year,
@@ -207,8 +183,6 @@ export default function CalendarPage() {
   }
 
   function toggleEditPlatform(id: PlatformId) {
-    // Removing always works (even above-plan example posts);
-    // re-adding a platform the plan lacks pops the upgrade modal.
     if (promptIfLocked(id, editPlatforms.includes(id))) return;
     setEditPlatforms((cur) =>
       cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
@@ -248,7 +222,6 @@ export default function CalendarPage() {
     today.getMonth() === month &&
     today.getDate() === day;
 
-  // Cells: `null` = blank padding cell, number = a day of the month.
   const cells: (number | null)[] = [
     ...Array.from({ length: firstWeekday }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
@@ -333,7 +306,6 @@ export default function CalendarPage() {
 
       <div className="overflow-x-auto rounded-2xl border border-zinc-900/10 dark:border-white/10">
         <div className="min-w-[720px]">
-          {/* Weekday header row */}
           <div className="grid grid-cols-7 border-b border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03]">
             {WEEKDAYS.map((day) => (
               <div
@@ -345,7 +317,6 @@ export default function CalendarPage() {
             ))}
           </div>
 
-          {/* Day cells */}
           <div className="grid grid-cols-7">
             {cells.map((day, index) => (
               <div
@@ -371,7 +342,7 @@ export default function CalendarPage() {
                 onDragOver={
                   day !== null && dragId
                     ? (e) => {
-                        e.preventDefault(); // allow dropping here
+                        e.preventDefault(); 
                         e.dataTransfer.dropEffect = "move";
                         setDropDay(day);
                       }
@@ -485,8 +456,6 @@ export default function CalendarPage() {
         that day. Drag a scheduled (amber) post to another day to move it —
         the time stays the same.
       </p>
-      {/* Day-detail panel: click a day, manage that day's posts.
-          Slide-over on desktop, full-height sheet on mobile. */}
       {selectedDay !== null && selectedDate && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/50"
@@ -552,7 +521,6 @@ export default function CalendarPage() {
                       className="rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10"
                     >
                       <div className="flex gap-3">
-                        {/* Cover stand-in: platform logos (no thumbnail stored yet) */}
                         <div className="flex h-16 w-14 shrink-0 flex-wrap content-center items-center justify-center gap-1 rounded-xl bg-zinc-900/[0.04] p-1.5 dark:bg-white/[0.06]">
                           {post.platforms.map((id) => (
                             <PlatformIcon key={id} id={id} size={18} />

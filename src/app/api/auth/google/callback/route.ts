@@ -9,12 +9,6 @@ import {
 import { clearCookie, timingSafeEqual } from "@/lib/server/youtube";
 import { upsertMember } from "@/lib/server/db";
 
-/**
- * GET /api/auth/google/callback
- * Google sends the member back here with a code. We verify the
- * CSRF state, exchange the code server-side, read the profile,
- * and set the encrypted Postbeam session cookie.
- */
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
   const params = request.nextUrl.searchParams;
@@ -44,8 +38,6 @@ export async function GET(request: NextRequest) {
 
   try {
     const session = await exchangeGoogleCode(config, code, verifier);
-    // Record the member in Neon (non-blocking: upsertMember
-    // never throws, and sign-in proceeds without a database).
     await upsertMember(session).catch(() => false);
     const response = finish("/dashboard?welcome=google");
     await writeSession(response, request, session, config);

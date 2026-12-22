@@ -1,14 +1,5 @@
 import type { MetadataRoute } from "next";
 
-/**
- * manifest.ts — the web app manifest (PWA install).
- * When someone installs Postbeam to their home screen, this
- * gives the app its name, colours and the red P icon, and tells
- * it to open straight into the dashboard like a real app.
- * Next.js serves it automatically at /manifest.webmanifest.
- * Icons are PNGs in public/ (192 + 512, plus a maskable 512
- * with safe padding for Android's circular crop).
- */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Postbeam — Beam your videos to every platform",

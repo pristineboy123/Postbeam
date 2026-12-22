@@ -1,19 +1,9 @@
-/**
- * MarketingFooter.tsx — the rich footer for public pages
- * (landing, privacy, terms, status). No sidebar pages use it;
- * the app has its own chrome.
- *
- * Columns: brand + social placeholders, Product, Company, Legal.
- * Social links are href="#" placeholders for now (Postbeam's own
- * accounts are not set up yet) — swap in real URLs at launch.
- */
 
 import Image from "next/image";
 import Link from "next/link";
 import PlatformIcon from "@/components/PlatformIcon";
 import { PLATFORMS } from "@/lib/types";
 
-/** One footer link column, e.g. Product → Dashboard, Billing… */
 function FooterColumn({
   title,
   links,
@@ -46,7 +36,6 @@ export default function MarketingFooter() {
   return (
     <footer className="mt-20 border-t border-zinc-900/10 pt-12 dark:border-white/10">
       <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        {/* Brand block: logo, one-line pitch, social placeholders */}
         <div>
           <Link href="/" className="inline-flex items-center gap-3">
             <Image
@@ -64,8 +53,6 @@ export default function MarketingFooter() {
             Beam your videos to every platform — one upload, scheduled or
             posted instantly.
           </p>
-          {/* Placeholder social links until Postbeam's own
-              accounts exist. aria-labels say so honestly. */}
           <div className="mt-5 flex flex-wrap gap-2">
             {PLATFORMS.map((platform) => (
               <a

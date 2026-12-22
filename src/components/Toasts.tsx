@@ -1,12 +1,5 @@
 "use client";
 
-/**
- * Toasts.tsx — small pop-up confirmations ("Post scheduled ✓").
- *
- * Any page can call useToasts().toast("Saved") and a little
- * card slides in at the bottom. Toasts disappear by themselves.
- */
-
 import { createContext, useCallback, useContext, useState } from "react";
 
 type ToastKind = "success" | "info" | "error";

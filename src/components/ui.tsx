@@ -1,10 +1,3 @@
-/**
- * ui.tsx — small reusable building blocks.
- *
- * A "component" is a function that returns a piece of UI.
- * We define each piece once here and reuse it on every page,
- * so the design stays consistent and changes happen in one place.
- */
 
 import Link from "next/link";
 import { platformInfo, type PlatformId, type PostStatus, type ScheduledPost } from "@/lib/types";
@@ -12,10 +5,6 @@ import PlatformIcon from "@/components/PlatformIcon";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { formatMetric, postMetricList, summarizeMetrics } from "@/lib/analytics";
 
-/**
- * Metric row for a posted video: 👁 views ❤ likes 💬 comments
- * ↗ shares 🔁 reposts, summed across its platforms.
- */
 export function MetricRow({ post }: { post: ScheduledPost }) {
   const list = postMetricList(post);
   if (post.status !== "posted" || list.length === 0) return null;
@@ -38,7 +27,6 @@ export function MetricRow({ post }: { post: ScheduledPost }) {
   );
 }
 
-/** Pill showing one platform with its real logo, e.g. [logo] YouTube */
 export function PlatformBadge({ id }: { id: PlatformId }) {
   const info = platformInfo(id);
   return (
@@ -49,7 +37,6 @@ export function PlatformBadge({ id }: { id: PlatformId }) {
   );
 }
 
-/** Coloured pill showing a post's status. */
 export function StatusBadge({ status }: { status: PostStatus }) {
   const styles: Record<PostStatus, string> = {
     scheduled: "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20",
@@ -70,7 +57,6 @@ export function StatusBadge({ status }: { status: PostStatus }) {
   );
 }
 
-/** One big number card on the dashboard. */
 export function StatCard({
   label,
   value,
@@ -89,7 +75,6 @@ export function StatCard({
   );
 }
 
-/** A single post row/card, used on Dashboard and Posts pages. */
 export function PostCard({
   post,
   onDelete,
@@ -99,8 +84,6 @@ export function PostCard({
 }) {
   return (
     <article className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
-      {/* Title + badge on one row: the title may wrap, the
-          badge never shrinks or breaks onto its own line. */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="break-words font-medium text-zinc-900 dark:text-white">{post.title}</h3>
@@ -155,12 +138,6 @@ export function PostCard({
   );
 }
 
-/**
- * Friendly message when a list is empty.
- * Optional: a big icon/emoji, and where the button goes
- * (pass ctaHref={null} to hide the button). Existing calls
- * with just title + body keep working unchanged.
- */
 export function EmptyState({
   title,
   body,
@@ -195,7 +172,6 @@ export function EmptyState({
   );
 }
 
-/** Page heading used at the top of every page. */
 export function PageHeader({
   title,
   subtitle,

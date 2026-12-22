@@ -1,46 +1,25 @@
 @import "tailwindcss";
-
-/*
- * globals.css — styles for the whole app.
- *
- * THEME (dark / light):
- * Tailwind's `dark:` classes normally follow the visitor's
- * system setting. We want a manual switch instead, so the
- * line below tells Tailwind: "dark: applies when the <html>
- * tag has the `dark` class". The ThemeToggle button adds or
- * removes that class and remembers the choice.
- */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
-
-/* Light mode is the base; .dark flips the page colours.
-   Dark is Postbeam's brand default (matches the logo). */
 body {
-  background: #fafafa; /* zinc-50 */
-  color: #18181b; /* zinc-900 */
+  background: #fafafa;
+  color: #18181b;
 }
 
 .dark body {
-  background: #09090b; /* zinc-950 */
-  color: #f4f4f5; /* zinc-100 */
+  background: #09090b;
+  color: #f4f4f5;
 }
-
-/* Make date/time pickers readable in whichever theme is on. */
 input[type="datetime-local"] {
   color-scheme: light;
 }
 .dark input[type="datetime-local"] {
   color-scheme: dark;
 }
-
-/*
- * Landing page backdrop: soft red glow in both themes —
- * pale rose on light, deep black-red on dark.
- */
 .landing-bg {
   background:
     radial-gradient(ellipse 60% 45% at 50% 0%, rgba(225, 29, 46, 0.16), transparent 65%),
@@ -54,13 +33,6 @@ input[type="datetime-local"] {
     radial-gradient(ellipse 50% 35% at 85% 70%, rgba(225, 29, 46, 0.1), transparent 70%),
     linear-gradient(180deg, #0a0a0c 0%, #000000 55%, #0c0507 100%);
 }
-
-/*
- * Landing page entrance: elements gently fade up on load.
- * Add className="fade-up" and style={{ animationDelay: "0.1s" }}
- * to stagger them. If the visitor prefers reduced motion,
- * we respect that and show everything immediately.
- */
 @keyframes fade-up {
   from {
     opacity: 0;

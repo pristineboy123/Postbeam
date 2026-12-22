@@ -1,22 +1,3 @@
-/**
- * auth.ts — SERVER-ONLY Google sign-in for Postbeam members.
- *
- * Flow: /api/auth/google/start → Google (openid email profile,
- * state + PKCE) → /api/auth/google/callback → encrypted httpOnly
- * session cookie (30 days). No Postbeam passwords, ever.
- *
- * The same Google Cloud OAuth client as YouTube is reused:
- * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET fall back to the
- * YOUTUBE_* keys already in .env.local, so Pristine only has to
- * add one redirect URI in Google Cloud:
- *   http://localhost:3000/api/auth/google/callback
- * (and the live https equivalent after hosting).
- *
- * Until member accounts/database land, the session cookie is the
- * account: it carries the Google subject id, name, email and
- * picture — never tokens. Owner/Admin access is granted when
- * the signed-in email matches POSTBEAM_OWNER_EMAIL.
- */
 
 import type { NextRequest, NextResponse } from "next/server";
 import { OWNER_EMAIL } from "../owner";
@@ -30,7 +11,7 @@ import {
 export const SESSION_COOKIE = "postbeam_session";
 export const GOOGLE_STATE_COOKIE = "postbeam_google_oauth_state";
 export const GOOGLE_VERIFIER_COOKIE = "postbeam_google_pkce_verifier";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; 
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -48,7 +29,6 @@ export interface GoogleAuthConfig {
 }
 
 export interface PostbeamSession {
-  /** Google subject id — the stable member id. */
   sub: string;
   email: string;
   name: string;
@@ -97,7 +77,6 @@ export function getGoogleAuthConfig(
   };
 }
 
-/** Shape the shared seal helpers expect. */
 function sealConfig(config: GoogleAuthConfig): YouTubeConfig {
   return {
     clientId: config.clientId,
@@ -141,7 +120,6 @@ interface GoogleUserInfo {
   picture?: string;
 }
 
-/** Exchange the code and read the member's Google profile. */
 export async function exchangeGoogleCode(
   config: GoogleAuthConfig,
   code: string,
@@ -187,7 +165,7 @@ export async function exchangeGoogleCode(
     email: user.email,
     name: user.name?.trim() || user.email.split("@")[0],
     picture: user.picture || null,
-    emailVerified: true, // unverified emails were rejected above
+    emailVerified: true, 
     issuedAt: new Date().toISOString(),
     expiresAt: Date.now() + SESSION_MAX_AGE * 1000,
   };
@@ -232,7 +210,6 @@ export function isOwnerSession(
   );
 }
 
-/** The only session shape safe to send to the browser. */
 export function publicSession(
   session: PostbeamSession | null,
   config: GoogleAuthConfig,

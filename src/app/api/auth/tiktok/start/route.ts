@@ -4,7 +4,6 @@ import {
   buildTikTokAuthorizationUrl, cookieOptions, getTikTokConfig, TIKTOK_STATE_COOKIE,
 } from "@/lib/server/tiktok";
 
-/** GET /api/auth/tiktok/start — TikTok Login Kit OAuth with CSRF state. */
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
   if (!config.configured) {

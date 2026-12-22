@@ -13,12 +13,6 @@ import {
   YOUTUBE_UPLOAD_SESSION_COOKIE,
 } from "@/lib/server/youtube";
 
-/**
- * POST /api/youtube/upload/status
- * Ask Google how many bytes of the current upload it has, so
- * the browser can resume from the right byte after a dropped
- * connection instead of starting a 2 GB file over.
- */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

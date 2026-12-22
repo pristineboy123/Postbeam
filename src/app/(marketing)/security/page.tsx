@@ -1,13 +1,3 @@
-/**
- * (marketing)/security/page.tsx — the Security page, at
- * "/security". Public page using the LegalPage shell.
- *
- * Plain-English explanation of how accounts stay safe: Google/
- * Apple sign-in (no Postbeam passwords), platform tokens kept
- * server-side, least-privilege permissions, Stripe for cards,
- * data export/deletion — plus an honest note on what is still
- * preview today.
- */
 
 import type { Metadata } from "next";
 import LegalPage from "@/components/LegalPage";

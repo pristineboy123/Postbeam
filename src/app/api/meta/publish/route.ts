@@ -3,7 +3,6 @@ import { getMetaConfig, readMetaConnection } from "@/lib/server/meta";
 import { assertSameOrigin, sealPayload, cookieOptions } from "@/lib/server/oauthShared";
 const GRAPH = "https://graph.facebook.com/v21.0";
 export const META_PUBLISH_COOKIE = "postbeam_meta_publish";
-/** Start resumable Facebook Page video upload. */
 export async function POST(request: NextRequest) {
   assertSameOrigin(request);
   const config = getMetaConfig(request);

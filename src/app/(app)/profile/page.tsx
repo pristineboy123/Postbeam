@@ -1,19 +1,5 @@
 "use client";
 
-/**
- * profile/page.tsx — personal settings, at "/profile".
- *
- * Reached by clicking your picture or name in the sidebar.
- * Here a member can change their profile picture, name,
- * username, email, bio and timezone. Changes save to
- * localStorage (lib/profile.ts) and update the sidebar and
- * dashboard immediately.
- *
- * Sign-in is Google or Apple only — Postbeam has no passwords.
- * Account settings therefore cover sign-in methods, notification
- * preferences and default posting preferences.
- */
-
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,22 +53,16 @@ const cardClass =
   "rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 sm:p-6";
 
 export default function ProfilePage() {
-  // The saved profile (from localStorage). The `key` makes the
-  // form below restart with fresh values whenever the saved
-  // profile loads or changes — a clean React pattern for forms.
   const savedProfile = useProfile();
   const session = useSession();
   const { toast } = useToasts();
 
-  // First Google sign-in fills the empty email field for you.
   useEffect(() => {
     if (session?.signedIn && session.user && !savedProfile.email) {
       saveProfile({ ...savedProfile, email: session.user.email });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.signedIn]);
-  // The "saved" message lives here, above the form, so it is
-  // still visible after the form restarts with the new values.
   const [savedMessage, setSavedMessage] = useState("");
   return (
     <div>
@@ -118,22 +98,14 @@ function ProfileForm({
   const billingPeriod = useBillingPeriod();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Form state starts as a copy of the saved profile; edits only
-  // become permanent when Save is pressed.
   const [form, setForm] = useState<Profile>(initialProfile);
   const [errorMessage, setErrorMessage] = useState("");
 
-  /** Update one field of the form. */
   function update<K extends keyof Profile>(key: K, value: Profile[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
     onEdit();
   }
 
-  /**
-   * Change profile picture: read the chosen image, shrink it to
-   * at most 256×256 with a canvas (so localStorage doesn't fill
-   * up), and keep it in the form until Save is pressed.
-   */
   function onPickPicture(file: File | undefined) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -181,7 +153,6 @@ function ProfileForm({
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initialProfile);
 
-  // Ctrl/Cmd+S saves from anywhere on the page.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -196,8 +167,6 @@ function ProfileForm({
 
   return (
     <div>
-      {/* Sticky top bar: ONE Save changes for the whole page,
-          top-right beside the current plan, always in reach. */}
       <div className="sticky top-4 z-30 mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-900/10 bg-white/85 px-5 py-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/85">
         <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Profile</h1>
@@ -246,7 +215,6 @@ function ProfileForm({
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          {/* Picture + name */}
           <section className={cardClass}>
             <div className="flex flex-wrap items-center gap-5">
               <Avatar src={form.avatarDataUrl} name={form.name} size={96} />
@@ -272,7 +240,6 @@ function ProfileForm({
                     </button>
                   )}
                 </div>
-                {/* Hidden file picker, opened by the button above */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -284,7 +251,6 @@ function ProfileForm({
             </div>
           </section>
 
-          {/* Personal details */}
           <section className={cardClass}>
             <h2 className="font-semibold text-zinc-900 dark:text-white">
               Personal details
@@ -367,7 +333,6 @@ function ProfileForm({
 
         </div>
 
-        {/* Side summary: plan + account */}
         <aside className="space-y-6">
           <section className={cardClass}>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">Current plan</p>
@@ -428,7 +393,6 @@ function ProfileForm({
         </aside>
       </div>
 
-          {/* Danger zone */}
           <section className="mt-6 rounded-2xl border border-red-400/25 bg-red-400/[0.04] p-5 sm:p-6">
             <h2 className="font-semibold text-red-700 dark:text-red-300">Danger zone</h2>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -451,13 +415,6 @@ function ProfileForm({
   );
 }
 
-/**
- * Account settings — Postbeam sign-in is Google or Apple ONLY.
- * There are no Postbeam passwords, so instead of a password
- * section this shows: connected sign-in methods, notification
- * preferences, and default posting preferences. Toggles edit
- * the same form state, so "Save changes" at the top persists them.
- */
 function AccountSettingsSection({
   form,
   update,
@@ -478,8 +435,6 @@ function AccountSettingsSection({
 
   function toggleDefaultPlatform(id: PlatformId) {
     const has = form.defaultPlatforms.includes(id);
-    // Removing always works; adding a platform the plan lacks
-    // (or a coming-soon one) pops the upgrade/coming-soon modal.
     if (promptIfLocked(id, has)) return;
     update(
       "defaultPlatforms",
@@ -489,13 +444,6 @@ function AccountSettingsSection({
     );
   }
 
-  /**
-   * Download a JSON copy of everything Postbeam holds for you
-   * in this browser: profile, posts, plan, caption templates,
-   * support tickets and team invites. Real local data — the
-   * same export will read from the database once accounts land.
-   * The avatar image itself is omitted (it is just a picture).
-   */
   function exportData() {
     const data = {
       exportedAt: new Date().toISOString(),
@@ -520,7 +468,6 @@ function AccountSettingsSection({
 
   return (
     <>
-      {/* Connected sign-in methods */}
       <section className={cardClass}>
         <h2 className="font-semibold text-zinc-900 dark:text-white">
           Sign-in methods
@@ -580,7 +527,6 @@ function AccountSettingsSection({
         </div>
       </section>
 
-      {/* Notification preferences */}
       <section className={cardClass}>
         <h2 className="font-semibold text-zinc-900 dark:text-white">
           Notifications
@@ -607,7 +553,6 @@ function AccountSettingsSection({
         </div>
       </section>
 
-      {/* Default posting preferences */}
       <section className={cardClass}>
         <h2 className="font-semibold text-zinc-900 dark:text-white">
           Default posting preferences
@@ -664,7 +609,6 @@ function AccountSettingsSection({
         </label>
       </section>
 
-      {/* Your data */}
       <section className={cardClass}>
         <h2 className="font-semibold text-zinc-900 dark:text-white">Your data</h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
@@ -688,7 +632,6 @@ function AccountSettingsSection({
   );
 }
 
-/** One labelled on/off switch row. */
 function ToggleRow({
   label,
   hint,
@@ -727,7 +670,6 @@ function ToggleRow({
   );
 }
 
-/** Delete account: type-to-confirm, then real deletion. */
 function DeleteAccountButton() {
   const session = useSession();
   const [open, setOpen] = useState(false);
@@ -749,14 +691,13 @@ function DeleteAccountButton() {
         setDeleting(false);
         return;
       }
-      // Clear every Postbeam key in this browser.
       try {
         for (const key of Object.keys(window.localStorage)) {
           if (key.startsWith("postbeam") || key.startsWith("pristine-")) {
             window.localStorage.removeItem(key);
           }
         }
-      } catch { /* private browsing */ }
+      } catch {  }
       window.location.href = "/?deleted=1";
     } catch {
       setError("Deletion did not finish. Check your connection and try again.");
@@ -855,12 +796,6 @@ function DeleteAccountButton() {
   );
 }
 
-/**
- * Social handles — shown on the public link-in-bio page
- * (/u/{username}). Saved with "Save changes" at the top, like the
- * rest of the form. X / LinkedIn handles can be added now even
- * though posting there is coming soon.
- */
 function SocialHandlesSection({
   form,
   update,
@@ -938,12 +873,6 @@ function SocialHandlesSection({
   );
 }
 
-/**
- * Team seats — Professional plan only. Invites are saved in
- * this browser (lib/team.ts) as a preview; real invite emails
- * and shared access activate when the backend + email sending
- * are connected.
- */
 function TeamSection() {
   const planId = usePlan();
   const { toast } = useToasts();

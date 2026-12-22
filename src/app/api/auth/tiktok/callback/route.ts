@@ -9,10 +9,6 @@ function accountsRedirect(siteUrl: string, result: string) {
   return NextResponse.redirect(new URL(`/accounts?tiktok=${encodeURIComponent(result)}`, siteUrl));
 }
 
-/**
- * GET /api/auth/tiktok/callback — verify state, exchange the code
- * server-side, read the profile, store encrypted httpOnly cookie.
- */
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
   if (!config.configured) return accountsRedirect(config.siteUrl, "not-configured");

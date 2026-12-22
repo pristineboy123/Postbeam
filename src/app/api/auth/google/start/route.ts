@@ -11,11 +11,6 @@ import {
   randomUrlSafe,
 } from "@/lib/server/youtube";
 
-/**
- * GET /api/auth/google/start
- * Sends the member to Google sign-in (openid email profile)
- * with CSRF state + PKCE, kept in short-lived httpOnly cookies.
- */
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
   if (!config.configured) {

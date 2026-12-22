@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * posts/page.tsx — every post in one list, at "/posts",
- * with simple filter tabs (All / Scheduled / Posted / Drafts).
- */
-
 import { useState } from "react";
 import Link from "next/link";
 import { EmptyState, PageHeader, PostCard } from "@/components/ui";
@@ -21,7 +16,6 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "draft", label: "Drafts" },
 ];
 
-// A friendly empty message for each filter tab.
 const EMPTY_STATES: Record<
   Filter,
   { icon: string; title: string; body: string; ctaLabel: string }

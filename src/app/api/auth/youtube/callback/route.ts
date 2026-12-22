@@ -18,12 +18,6 @@ function accountsRedirect(siteUrl: string, result: string) {
   );
 }
 
-/**
- * GET /api/auth/youtube/callback
- * Google returns here after consent. We verify state, exchange
- * the one-time code server-side, read the member's channel, and
- * store the encrypted connection in an httpOnly cookie.
- */
 export async function GET(request: NextRequest) {
   const config = getYouTubeConfig(request);
   if (!config.configured) {
@@ -69,9 +63,6 @@ export async function GET(request: NextRequest) {
       channel,
       connectedAt: new Date().toISOString(),
       accessToken,
-      // Google normally returns a refresh token because we ask
-      // for offline access + consent. Keep the previous one for
-      // the same channel if Google omits it on a reconnect.
       refreshToken:
         token.refresh_token ||
         (previous?.channel.id === channel.id ? previous.refreshToken : null),

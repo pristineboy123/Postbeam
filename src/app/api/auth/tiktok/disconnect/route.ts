@@ -5,7 +5,6 @@ import {
   revokeTikTokConnection, TIKTOK_CONNECTION_COOKIE,
 } from "@/lib/server/tiktok";
 
-/** POST /api/auth/tiktok/disconnect — revoke + forget TikTok. */
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);

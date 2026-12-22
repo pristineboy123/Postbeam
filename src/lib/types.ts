@@ -1,12 +1,4 @@
-/**
- * types.ts — the "shapes" of our data.
- *
- * In TypeScript, a `type` describes what an object must look like.
- * If we try to create a post that is missing a title, TypeScript
- * will warn us before the app even runs. That saves a lot of bugs.
- */
 
-/** The platforms: 4 live video platforms + X/LinkedIn coming soon. */
 export type PlatformId =
   | "youtube"
   | "tiktok"
@@ -15,27 +7,8 @@ export type PlatformId =
   | "x"
   | "linkedin";
 
-/**
- * Where a post is in its life:
- * - "draft"     → saved, but not scheduled yet
- * - "scheduled" → will (in Phase 2) be published at `scheduledAt`
- * - "posted"    → marked as published
- */
 export type PostStatus = "draft" | "scheduled" | "posted";
 
-/**
- * Per-post performance numbers for ONE platform.
- * Filled automatically by the analytics adapters (analytics.ts)
- * once a channel is connected:
- *   YouTube   views / likes / comments / shares
- *   TikTok    views / likes / comments / shares
- *   Instagram views / likes / comments / shares / saves
- *   Facebook  views / reactions(=likes) / comments / shares
- *   X         views / likes / replies(=comments) / shares / reposts
- *   LinkedIn  views / reactions(=likes) / comments / shares / reposts
- * Reposts only exist where the platform supports them —
- * otherwise the field stays undefined and the UI shows "—".
- */
 export interface PostMetrics {
   views: number;
   likes: number;
@@ -43,69 +16,32 @@ export interface PostMetrics {
   shares: number;
   reposts?: number;
   saves?: number;
-  /** ISO moment these numbers were last refreshed. */
   updatedAt: string;
 }
 
-/** One video post, ready for one or more platforms. */
 export interface ScheduledPost {
-  /** Unique id, e.g. "post_1712345678901_ab12" */
   id: string;
   title: string;
   caption: string;
   platforms: PlatformId[];
   status: PostStatus;
-  /** ISO date string for when it should go out. Null for drafts. */
   scheduledAt: string | null;
-  /** ISO date string for when the post was created here. */
   createdAt: string;
-  /**
-   * Name of the uploaded video file, e.g. "black-hole.mp4".
-   * NOTE: in this MVP we only remember the file *name*.
-   * The actual video file is too big for localStorage — in Phase 2
-   * it will be uploaded to cloud storage (e.g. Supabase / S3).
-   */
-  /**
-   * Optional first comment, posted right after the video
-   * (great for hashtag groups). Auto-posting activates when
-   * platform connections go live in Phase 2.
-   */
   firstComment?: string;
   videoName: string | null;
-  /** File size in bytes, just for display. */
   videoSize: number | null;
-  /**
-   * Performance per platform, once posted + channel connected.
-   * Undefined for drafts/scheduled and until APIs connect.
-   */
   metrics?: Partial<Record<PlatformId, PostMetrics>>;
 }
 
-/** Everything the UI needs to know about one platform. */
 export interface PlatformInfo {
   id: PlatformId;
   name: string;
-  /** Brand colour, used for accents and calendar dots. */
   color: string;
-  /** Real platform logo image, in public/platforms/. */
   logo: string;
-  /** Short honest note about connecting this platform's API. */
   apiNote: string;
-  /**
-   * True for X + LinkedIn for now: visible in the UI with a
-   * "Coming soon" badge, but NOT selectable or postable.
-   * Pristine paused X because its API charges per post, which
-   * could drain the budget; LinkedIn waits with it. Flip this
-   * off (and add them back to Professional in plan.ts) at launch.
-   */
   comingSoon?: boolean;
 }
 
-/**
- * The single list of platforms used everywhere in the app.
- * To add a platform later, add one entry here and add its id
- * to PlatformId above — the UI updates itself.
- */
 export const PLATFORMS: PlatformInfo[] = [
   {
     id: "youtube",
@@ -159,10 +95,8 @@ export const PLATFORMS: PlatformInfo[] = [
   },
 ];
 
-/** Helper: look up a platform's info by id. */
 export function platformInfo(id: PlatformId): PlatformInfo {
   const found = PLATFORMS.find((p) => p.id === id);
-  // This can only happen if the data is corrupted, so fail loudly.
   if (!found) throw new Error(`Unknown platform: ${id}`);
   return found;
 }

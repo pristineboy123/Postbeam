@@ -4,7 +4,6 @@ import {
   buildMetaAuthorizationUrl, cookieOptions, getMetaConfig, META_STATE_COOKIE, type MetaPlatform,
 } from "@/lib/server/meta";
 
-/** GET /api/auth/meta/start — Facebook Login OAuth with CSRF state. */
 export async function GET(request: NextRequest) {
   const config = getMetaConfig(request);
   if (!config.configured) {

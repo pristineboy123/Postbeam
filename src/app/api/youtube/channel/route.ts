@@ -12,11 +12,6 @@ import {
   YOUTUBE_CONNECTION_COOKIE,
 } from "@/lib/server/youtube";
 
-/**
- * GET /api/youtube/channel
- * Real channel stats + recent video statistics for Beam's
- * analytics adapter. The OAuth token stays on the server.
- */
 export async function GET(request: NextRequest) {
   const config = getYouTubeConfig(request);
   if (!config.configured) {

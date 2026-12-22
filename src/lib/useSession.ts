@@ -1,13 +1,5 @@
 "use client";
 
-/**
- * useSession.ts — who is signed in with Google?
- *
- * Reads /api/auth/session once per page (the session itself
- * lives in an encrypted httpOnly cookie the browser JS cannot
- * read). Returns null while checking.
- */
-
 import { useEffect, useState } from "react";
 
 export interface SessionState {
@@ -56,12 +48,10 @@ export function useSession(): SessionState | null {
   return session;
 }
 
-/** Sign out of Postbeam, then back to the landing page. */
 export async function signOut(): Promise<void> {
   try {
     await fetch("/api/auth/logout", { method: "POST" });
   } finally {
-    // Full reload on purpose: clears all signed-in client state.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/";
   }

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTikTokConfig, readTikTokConnection } from "@/lib/server/tiktok";
-/** Proxy TikTok avatar (CDN URLs expire / block hotlinking). */
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
   const connection = config.configured ? await readTikTokConnection(request, config) : null;

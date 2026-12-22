@@ -5,7 +5,6 @@ import {
   TIKTOK_CONNECTION_COOKIE, writeTikTokConnection,
 } from "@/lib/server/tiktok";
 
-/** GET /api/auth/tiktok/status — safe display data only, no tokens. */
 export async function GET(request: NextRequest) {
   const config = getTikTokConfig(request);
   if (!config.configured) {

@@ -1,28 +1,10 @@
 "use client";
 
-/**
- * PwaPrompt.tsx — makes Postbeam installable like a real app.
- *
- * Two jobs, no extra dependency:
- *   1. Register the service worker (public/sw.js) in production,
- *      so Postbeam gets an offline fallback page. Skipped in
- *      development so cached files never confuse local testing.
- *   2. Catch the browser's "beforeinstallprompt" event and show
- *      our own friendly "Install Postbeam" card instead of the
- *      browser's tiny default prompt. Dismissing it is remembered
- *      in localStorage, and it never shows when Postbeam is
- *      already running as an installed app.
- *
- * Note: browsers only offer install on a secure site (HTTPS, or
- * localhost while testing) — another reason hosting comes next.
- */
-
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
 const DISMISS_KEY = "postbeam-install-dismissed-v1";
 
-/** The browser's install event (not in TypeScript's DOM types yet). */
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -33,7 +15,6 @@ export default function PwaPrompt() {
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
-    // 1) Service worker — production only.
     if (
       process.env.NODE_ENV === "production" &&
       "serviceWorker" in navigator
@@ -41,20 +22,16 @@ export default function PwaPrompt() {
       navigator.serviceWorker
         .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .catch(() => {
-          // Offline support is a bonus; never break the app for it.
         });
     }
 
-    // 2) Install prompt.
     const alreadyInstalled =
       window.matchMedia("(display-mode: standalone)").matches ||
-      // iOS Safari's older flag for home-screen apps.
       (window.navigator as { standalone?: boolean }).standalone === true;
     if (alreadyInstalled) return;
     try {
       if (window.localStorage.getItem(DISMISS_KEY)) return;
     } catch {
-      // Storage blocked — still allow the prompt once.
     }
 
     const onBeforeInstall = (event: Event) => {
@@ -87,7 +64,6 @@ export default function PwaPrompt() {
     try {
       window.localStorage.setItem(DISMISS_KEY, new Date().toISOString());
     } catch {
-      // Nothing to remember it in — fine.
     }
   }
 

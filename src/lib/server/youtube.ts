@@ -1,17 +1,3 @@
-/**
- * youtube.ts — SERVER-ONLY YouTube OAuth + Data API helpers.
- *
- * Never import this file from a client component. It reads the
- * Google client secret from environment variables and handles
- * OAuth tokens. The browser only receives harmless channel
- * display data (title, handle, public counts).
- *
- * Local-preview storage: until Postbeam has member accounts and
- * a database, the encrypted YouTube connection lives in an
- * httpOnly cookie on the member's own browser. JavaScript on
- * the page cannot read it. When accounts/database land, move
- * the same encrypted payload server-side against the member ID.
- */
 
 import type { NextRequest, NextResponse } from "next/server";
 
@@ -27,12 +13,6 @@ const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
 const YOUTUBE_UPLOAD_URL =
   "https://www.googleapis.com/upload/youtube/v3/videos";
 
-/**
- * Least-privilege scopes for this step:
- * - youtube.upload: upload videos chosen by the member.
- * - youtube.readonly: read their channel + video statistics.
- * Analytics API scopes can be added later with a reconnect.
- */
 export const YOUTUBE_SCOPES = [
   "https://www.googleapis.com/auth/youtube.upload",
   "https://www.googleapis.com/auth/youtube.readonly",
@@ -67,7 +47,6 @@ export interface YouTubeConnection {
   scope: string;
 }
 
-/** The only connection shape safe to send to the browser. */
 export interface PublicYouTubeConnection {
   connected: true;
   connectedAt: string;
@@ -230,10 +209,6 @@ export function clearCookie(
 }
 
 async function encryptionKey(config: YouTubeConfig): Promise<CryptoKey> {
-  // POSTBEAM_TOKEN_SECRET is the production key. Falling back to
-  // the Google client secret keeps localhost setup to the two
-  // keys Pristine already created; rotating that secret simply
-  // means reconnecting YouTube once.
   const material =
     cleanEnv(process.env.POSTBEAM_TOKEN_SECRET) || config.clientSecret;
   const digest = await crypto.subtle.digest(
@@ -293,13 +268,6 @@ export async function unsealConnection(
   return parsed;
 }
 
-/**
- * One in-progress resumable upload. The Google session URI is a
- * bearer capability, so it stays server-side in an encrypted
- * httpOnly cookie — the browser only sends 8 MB chunks to
- * Postbeam, which forwards them. That keeps 2 GB uploads from
- * ever loading into server memory or hitting body-size limits.
- */
 export interface YouTubeUploadSession {
   sessionUrl: string;
   totalBytes: number;
@@ -328,7 +296,6 @@ export async function writeUploadSession(
   response.cookies.set(
     YOUTUBE_UPLOAD_SESSION_COOKIE,
     await sealPayload(session, config),
-    // Google resumable sessions expire; a day is plenty for 2 GB.
     cookieOptions(request, 60 * 60 * 24),
   );
 }
@@ -351,8 +318,6 @@ export async function writeConnection(
   response.cookies.set(
     YOUTUBE_CONNECTION_COOKIE,
     await sealConnection(connection, config),
-    // Refresh tokens in Google "Testing" mode can expire after
-    // 7 days; the status route will ask for a reconnect then.
     cookieOptions(request, 60 * 60 * 24 * 30),
   );
 }
@@ -456,11 +421,6 @@ async function refreshAccessToken(
   };
 }
 
-/**
- * Return a connection with a usable access token, refreshing it
- * when it is expired or about to expire. `changed` tells the
- * route to write the encrypted cookie again.
- */
 export async function ensureFreshConnection(
   config: YouTubeConfig,
   connection: YouTubeConnection,
@@ -612,7 +572,6 @@ export async function fetchRecentVideos(
         views: numberOrNull(video.statistics?.viewCount) ?? 0,
         likes: numberOrNull(video.statistics?.likeCount) ?? 0,
         comments: numberOrNull(video.statistics?.commentCount) ?? 0,
-        // The Data API does not expose share counts.
         shares: 0,
       },
     ];
@@ -639,7 +598,6 @@ export type YouTubeChunkResult =
   | { complete: false; receivedBytes: number }
   | { complete: true; video: YouTubeUploadResult };
 
-/** Step 1: open a Google resumable-upload session (metadata only). */
 export async function startResumableUpload(
   accessToken: string,
   input: YouTubeUploadInput,
@@ -649,7 +607,7 @@ export async function startResumableUpload(
       title: input.title,
       description: input.description,
       tags: input.tags,
-      categoryId: "22", // People & Blogs
+      categoryId: "22", 
     },
     status: {
       privacyStatus: input.privacyStatus,
@@ -688,8 +646,6 @@ export async function startResumableUpload(
 }
 
 function parseRangeHeader(range: string | null): number {
-  // Google answers 308 with "Range: bytes=0-8388607" (0-based),
-  // meaning that many + 1 bytes have been received.
   const match = range?.match(/bytes=0-(\d+)/);
   return match ? Number(match[1]) + 1 : 0;
 }
@@ -728,10 +684,6 @@ async function readChunkResponse(
   };
 }
 
-/**
- * Step 2: forward one chunk (the browser sends 8 MB at a time).
- * Non-final chunks must be a multiple of 256 KB — Google's rule.
- */
 export async function uploadChunk(
   accessToken: string,
   session: YouTubeUploadSession,
@@ -753,7 +705,6 @@ export async function uploadChunk(
   return readChunkResponse(response, session);
 }
 
-/** Ask Google how many bytes it has — used to resume after a drop. */
 export async function uploadStatus(
   accessToken: string,
   session: YouTubeUploadSession,
@@ -783,7 +734,6 @@ export async function revokeConnection(
   }).catch(() => undefined);
 }
 
-/** Reject cross-site POSTs to state-changing API routes. */
 export function assertSameOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (origin && origin !== request.nextUrl.origin) {

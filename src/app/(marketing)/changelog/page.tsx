@@ -1,11 +1,3 @@
-/**
- * (marketing)/changelog/page.tsx — "What's new in Postbeam",
- * at "/changelog". Public page, no sidebar, marketing footer.
- *
- * Entries are data at the top of this file: add a new dated
- * block whenever a feature ships, newest first. Honest labels:
- * pending integrations say so, exactly like the rest of the site.
- */
 
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -210,7 +202,6 @@ export default function ChangelogPage() {
         <ol className="relative mt-12 space-y-10 border-l border-zinc-900/10 pl-6 dark:border-white/10 sm:pl-8">
           {ENTRIES.map((entry) => (
             <li key={`${entry.date}-${entry.title}`} className="relative">
-              {/* Timeline dot */}
               <span
                 aria-hidden
                 className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full bg-red-600 ring-4 ring-zinc-50 dark:ring-black sm:-left-[39px]"
