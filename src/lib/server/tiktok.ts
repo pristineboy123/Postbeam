@@ -73,6 +73,9 @@ export function buildTikTokAuthorizationUrl(config: TikTokConfig, state: string)
   const params = new URLSearchParams({
     client_key: config.clientKey,
     response_type: "code",
+    // Always show TikTok consent so users can switch accounts
+    // instead of silently reconnecting the previous one.
+    disable_auto_auth: "1",
     scope: TIKTOK_SCOPES.join(","),
     redirect_uri: config.redirectUri,
     state,
