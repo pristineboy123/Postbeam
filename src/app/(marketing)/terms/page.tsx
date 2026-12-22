@@ -23,16 +23,15 @@ export default function TermsPage() {
       intro={
         <>
           These terms are the agreement between you and Postbeam when you use
-          the service. Postbeam is currently in <strong>preview</strong>:
-          platform publishing connections and payments are still being wired
-          up, so some features described here switch on in phases — we say so
-          where it matters. By using Postbeam you agree to these terms and to
+          the service. Google sign-in and platform connections are live;
+          payments are still being wired up, so some features described here
+          switch on in phases — we say so where it matters. By using Postbeam you agree to these terms and to
           our <Link href="/privacy">privacy policy</Link>.
         </>
       }
       summary={[
         "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon.",
-        "You sign in with Google or Apple — there are no Postbeam passwords.",
+        "You sign in with Google (Apple sign-in is coming soon) — there are no Postbeam passwords.",
         "Plans: Free, Basic $8/month ($1 for your first month), Creator $21/month, Professional $50/month. Yearly billing is 40% off. Cancel anytime.",
         "Your videos are yours. You give us permission to publish them only where and when you tell us to.",
         "You must follow each platform's own rules, and only post content you have the rights to post.",
@@ -61,11 +60,14 @@ export default function TermsPage() {
                 launch).
               </p>
               <p>
-                During the preview, platform publishing connections are being
-                built (Phase 2). Until they go live, posts you create are saved
-                in the app and in your browser, and are not yet published to
-                the platforms automatically. Features may change, move or be
-                removed during the preview.
+                YouTube, TikTok and Facebook publishing are live through each
+                platform&apos;s official API once you connect and approve;
+                Instagram publishing opens after Meta App Review. Until a
+                platform&apos;s review approves Postbeam, that platform may
+                limit posts (for example, private-only) or limit who can
+                connect — Postbeam shows the platform&apos;s own message
+                rather than pretending a post went live. Features may change
+                as Postbeam grows.
               </p>
             </>
           ),
@@ -76,9 +78,9 @@ export default function TermsPage() {
             <>
               <p>
                 You create an account by signing in with{" "}
-                <strong>Google</strong> or <strong>Apple</strong>. Postbeam has
-                no passwords of its own. You are responsible for keeping your
-                Google or Apple account secure and for everything that happens
+                <strong>Google</strong> (Apple sign-in is coming soon).
+                Postbeam has no passwords of its own. You are responsible for
+                keeping your Google account secure and for everything that happens
                 under your Postbeam account. Give accurate profile information,
                 and tell us through <Link href="/support">Support</Link> if you
                 believe your account has been used without your permission.

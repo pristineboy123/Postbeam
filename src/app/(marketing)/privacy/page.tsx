@@ -27,14 +27,13 @@ export default function PrivacyPage() {
           Postbeam helps you upload a video once and schedule or post it to
           YouTube, TikTok, Instagram and Facebook (X and LinkedIn are coming
           soon). This policy explains what data we handle, why, and the
-          choices you have. Postbeam is currently in{" "}
-          <strong>preview</strong>: sign-in, platform connections and payments
-          are still being connected, and where that matters we say so plainly
-          below.
+          choices you have. Google sign-in and platform connections are
+          live; payments are still being connected, and where that matters
+          we say so plainly below.
         </>
       }
       summary={[
-        "You sign in with Google or Apple. Postbeam never asks for, sees, or stores a password.",
+        "You sign in with Google (Apple sign-in is coming soon). Postbeam never asks for, sees, or stores a password.",
         "When you connect a platform account, we use that access only to publish the posts you create or schedule, and to read your own post analytics (views, likes, comments) back to your dashboard.",
         "Your videos, titles, captions and hashtags stay yours. We store them only so we can publish them where and when you tell us to.",
         "Payments will be handled by Stripe (not connected yet). We never see or store your card number.",
@@ -48,23 +47,22 @@ export default function PrivacyPage() {
             <>
               <p>
                 Postbeam accounts are created by signing in with{" "}
-                <strong>Google</strong> or <strong>Apple</strong>. There is no
-                Postbeam password — we never ask for one, and you should never
-                type your Google or Apple password anywhere except on Google
-                or Apple&apos;s own sign-in screen.
+                <strong>Google</strong> (Apple sign-in is coming soon). There
+                is no Postbeam password — we never ask for one, and you should
+                never type your Google password anywhere except on
+                Google&apos;s own sign-in screen.
               </p>
               <p>
                 From your sign-in provider we receive the basics needed to run
                 your account: your name, email address, and profile picture if
                 you have one. We use your email for account messages (for
                 example, a post failing to publish) and, only if you opt in,
-                product updates. Apple&apos;s &ldquo;Hide My Email&rdquo;
-                relay addresses work fine.
+                product updates.
               </p>
               <p>
-                During the preview, sign-in is still being connected and the
-                profile you see in the app is stored in your own browser (see
-                &ldquo;Cookies and local storage&rdquo; below).
+                Google sign-in is live. An essential cookie keeps you signed
+                in securely (see &ldquo;Cookies and local storage&rdquo;
+                below).
               </p>
             </>
           ),
@@ -109,9 +107,13 @@ export default function PrivacyPage() {
                 unless you delete them there.
               </p>
               <p>
-                Platform connections are part of Phase 2 and are still being
-                connected during the preview, so no platform access tokens are
-                collected until that launches.
+                Platform connections are live: YouTube, TikTok, Facebook and
+                Instagram connect through each platform&apos;s official
+                OAuth. Access tokens are stored server-side in encrypted
+                form and are never exposed to browser JavaScript.
+                Disconnecting in Postbeam, or revoking access in the
+                platform&apos;s own settings, stops future publishing and
+                analytics reading.
               </p>
             </>
           ),
@@ -138,8 +140,12 @@ export default function PrivacyPage() {
                 it does not delete copies already published on a platform.
               </p>
               <p>
-                In the current preview, post details are kept in your browser
-                and video files are not uploaded to our servers yet.
+                When you tap Post now, your video passes through
+                Postbeam&apos;s servers — or directly from your browser to
+                the platform, for TikTok — only to publish it to the
+                platforms you chose. Scheduled-post cloud storage is still
+                being connected; until it launches, scheduled posts are
+                saved in your browser.
               </p>
             </>
           ),
@@ -164,15 +170,15 @@ export default function PrivacyPage() {
             <>
               <p>
                 Postbeam uses your browser&apos;s local storage to remember
-                things on your device: your dark/light theme choice, and
-                during the preview your profile, posts, plan choice and a
-                referral code if you arrived through an invite link. This data
-                stays in your browser and you can clear it any time in your
-                browser settings.
+                things on your device: your dark/light theme choice, your
+                profile, posts, plan choice and a referral code if you
+                arrived through an invite link. This data stays in your
+                browser and you can clear it any time in your browser
+                settings.
               </p>
               <p>
-                When sign-in goes live we will use essential cookies to keep
-                you signed in securely. We do not use advertising or
+                Essential cookies keep you signed in and hold your encrypted
+                platform connections. We do not use advertising or
                 cross-site tracking cookies, and we do not sell data to
                 advertisers.
               </p>
@@ -191,7 +197,7 @@ export default function PrivacyPage() {
               </p>
               <p>We share data only with the services needed to run Postbeam:</p>
               <ul>
-                <li>Google and Apple, for sign-in.</li>
+                <li>Google, for sign-in (Apple sign-in is coming soon).</li>
                 <li>
                   The platforms you connect (YouTube, TikTok, Instagram,
                   Facebook — later X and LinkedIn), to publish your posts and
@@ -230,7 +236,7 @@ export default function PrivacyPage() {
                 platforms and are yours to remove there.
               </p>
               <p>
-                Preview data stored in your browser is deleted by clearing
+                Data stored in your browser is deleted by clearing
                 your browser&apos;s site data for Postbeam.
               </p>
             </>
@@ -241,10 +247,10 @@ export default function PrivacyPage() {
           body: (
             <p>
               We protect data with encrypted connections (HTTPS), keep platform
-              access tokens server-side once connections launch, and limit who
+              access tokens server-side in encrypted form, and limit who
               can access production systems. No service can promise perfect
               security, but because Postbeam has no passwords, there is no
-              Postbeam password database to leak — your Google or Apple account
+              Postbeam password database to leak — your Google account
               security (including two-factor authentication) protects your
               sign-in.
             </p>
