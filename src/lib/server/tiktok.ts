@@ -242,13 +242,25 @@ async function tiktokPost(url: string, accessToken: string, body?: unknown) {
   });
   const data = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown>; error?: { code?: string; message?: string } };
   if (!res.ok || (data.error?.code && data.error.code !== "ok")) {
-    throw new PlatformApiError(data.error?.message || "TikTok rejected the post. Please try again.", res.status === 401 ? 401 : 502, data.error?.code || "tiktok_publish_error");
+    const code = data.error?.code || "tiktok_publish_error";
+    const friendly =
+      code === "unaudited_client_can_only_post_to_private_accounts"
+        ? "TikTok blocked this because Postbeam is not audited yet: unaudited apps can only post to a TikTok account set to Private. Set your TikTok account to Private (Settings > Privacy), post again, then you can switch back to Public and change the video to public. This lifts for everyone once TikTok approves Postbeam's audit."
+        : code === "privacy_level_option_mismatch"
+          ? "TikTok rejected the privacy level for this account. Reconnect TikTok and try again."
+          : code === "reached_active_user_cap"
+            ? "TikTok's daily cap for unaudited apps is reached. Try again tomorrow; this lifts after TikTok approves Postbeam's audit."
+            : data.error?.message || "TikTok rejected the post. Please try again.";
+    throw new PlatformApiError(friendly, res.status === 401 ? 401 : 502, code);
   }
   return data.data ?? {};
 }
 
 export async function initTikTokDirectPost(accessToken: string, title: string, fileSize: number): Promise<TikTokUploadSession> {
-  const creator = await tiktokPost(CREATOR_INFO_URL, accessToken) as { privacy_level_options?: string[] };
+  const creator = await tiktokPost(CREATOR_INFO_URL, accessToken) as {
+    privacy_level_options?: string[];
+    comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean;
+  };
   const options = creator.privacy_level_options ?? ["SELF_ONLY"];
   const privacy = options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
   // TikTok: chunk 5MB-64MB; whole file as one chunk when smaller.
@@ -257,7 +269,7 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
   // total = floor(size/chunk) (not ceil) when size > chunk.
   const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
-    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },
+    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: creator.duet_disabled ?? false, disable_comment: creator.comment_disabled ?? false, disable_stitch: creator.stitch_disabled ?? false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },
     source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },
   }) as { publish_id?: string; upload_url?: string };
   if (!data.publish_id || !data.upload_url) throw new PlatformApiError("TikTok did not start the upload. Please try again.", 502, "tiktok_init_error");
