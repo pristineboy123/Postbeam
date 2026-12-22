@@ -3,7 +3,7 @@
 /**
  * useVideoDrop.ts — drag-and-drop video files onto an upload area.
  *
- * Used by Create post, Bulk upload and the YouTube test upload.
+ * Used by Create post, Bulk upload and the YouTube upload.
  * The hook owns the fiddly parts:
  *  - highlighting the drop area while a file is dragged over it
  *    (a counter, so moving over child elements does not flicker)

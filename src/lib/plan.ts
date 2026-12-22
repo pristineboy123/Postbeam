@@ -295,18 +295,8 @@ function loadStored(): StoredPlan {
       typeof offer.acceptedAt === "string"
         ? offer
         : null;
-    // Preview seed: an existing Basic monthly member with no
-    // recorded payment history defaults to 2 payments (paid $1 +
-    // $8) so the retention offer can be seen/tested. The Billing
-    // page simulate toggle can set it back to 1.
-    const paymentsCount =
-      typeof parsed.paymentsCount === "number" && parsed.paymentsCount >= 0
-        ? Math.floor(parsed.paymentsCount)
-        : plan === "basic" && period === "monthly"
-          ? 2
-          : plan === "free"
-            ? 0
-            : 1;
+    // Real payments only: 0 until Stripe invoice history lands.
+    const paymentsCount = 0;
     return {
       plan,
       period,
@@ -336,7 +326,7 @@ export function loadRetentionOffer(): RetentionOffer | null {
   return loadStored().retentionOffer ?? null;
 }
 
-/** Successful payments on the current subscription (preview). */
+/** Successful payments (0 until Stripe connects). */
 export function loadPaymentsCount(): number {
   return loadStored().paymentsCount ?? 0;
 }
@@ -348,7 +338,7 @@ export function loadLastCancelReason(): CancelReasonRecord | null {
 
 /**
  * The full stored plan state, for the data export on Profile.
- * Contains no secrets — plan, period and preview bookkeeping.
+ * Contains no secrets — plan, period and billing bookkeeping.
  */
 export function loadPlanState(): {
   plan: PlanId;
@@ -385,18 +375,8 @@ export function isRetentionEligible(): boolean {
   );
 }
 
-/**
- * Preview-only simulation of payment history so both cases can
- * be tested before Stripe exists. Real eligibility will read
- * Stripe invoice history instead.
- */
-export function setSimulatedPaymentsCount(count: number): void {
-  if (typeof window === "undefined") return;
-  const stored = loadStored();
-  writeStored({ ...stored, paymentsCount: Math.max(0, Math.floor(count)) });
-}
 
-/** Store the cancel-survey answer (preview analytics). */
+/** Store the cancel-survey answer (Admin reads it). */
 export function recordCancelReason(
   reason: string,
   detail?: string,

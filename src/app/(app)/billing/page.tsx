@@ -17,9 +17,9 @@
  *                  X + LinkedIn coming soon, included at launch
  *
  * Payments are NOT connected yet (Stripe is the next step), so
- * the checkout modal is a clearly-labelled preview: it shows
+ * the checkout modal shows exact prices; Stripe is not
  * exactly what would be charged, but no card is collected and
- * no money moves. "Preview upgrade" just saves the plan +
+ * connected yet, so checkout is disabled and no money moves.
  * billing period in this browser so the rest of the UI updates.
  */
 
@@ -37,7 +37,6 @@ import {
   recordCancelReason,
   retentionNextMonthPrice,
   savePlan,
-  setSimulatedPaymentsCount,
   yearlyMonthlyEquivalent,
   yearlyPrice,
   yearlySavings,
@@ -106,7 +105,7 @@ export default function BillingPage() {
     setCancelStep(null);
     toast("Staying on Basic — 40% off your next month ($4.80)");
     setNotice(
-      "Offer applied (preview): your next Basic bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after. When Stripe connects this applies as a one-invoice coupon — no charge has happened yet.",
+      "Offer saved: your next Basic bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after. When Stripe connects this applies as a one-invoice coupon — no charge has happened yet.",
     );
   }
 
@@ -114,23 +113,14 @@ export default function BillingPage() {
     const was = current.name;
     savePlan("free", "monthly");
     setCancelStep(null);
-    toast(`${was} cancelled (preview) — now on Free`);
+    toast(`${was} cancelled — now on Free`);
     setNotice(
-      `Preview only: your ${was} subscription is shown as cancelled and you're back on Free in this browser. With real billing (Stripe, next step) you would keep ${was} until the end of the paid period, then move to Free — no further charge.`,
-    );
-  }
-
-  function previewUpgrade(plan: PlanInfo) {
-    savePlan(plan.id, period);
-    setCheckoutPlan(null);
-    toast(`Preview: now shown on the ${plan.name} plan (${period}) — no charge`);
-    setNotice(
-      `Preview only: you're now shown as being on the ${plan.name} plan (${period} billing) in this browser. No card was charged — real payments connect with Stripe next.`,
+      `Your ${was} plan is cancelled and you are back on Free. No payment was connected, so nothing was charged.`,
     );
   }
 
   // Referral link uses the member's username (Profile page).
-  const referralLink = `https://postbeam.com/?ref=${encodeURIComponent(profile.username || "you")}`;
+  const referralLink = `https://www.postbeamhq.com/?ref=${encodeURIComponent(profile.username || "you")}`;
 
   async function copyReferralLink() {
     try {
@@ -180,8 +170,7 @@ export default function BillingPage() {
           bill — {formatMoney(retentionNextMonthPrice(current))} instead
           of {formatMoney(current.pricePerMonth)}</strong>, then back to{" "}
           {formatMoney(current.pricePerMonth)}/month. Cancel anytime
-          after. <span className="opacity-80">(Preview — Stripe will
-          apply this as a one-invoice coupon.)</span>
+          after. <span className="opacity-80">(Stripe will apply this as a one-invoice coupon when payments connect.)</span>
         </p>
       )}
 
@@ -197,46 +186,11 @@ export default function BillingPage() {
               you keep the plan until the end of the paid period.
             </p>
             {currentPlanId === "basic" && currentPeriod === "monthly" && (
-              <div className="mt-3 text-xs leading-relaxed text-zinc-500">
-                <p>
-                  Payment history (preview): month 1 — $1{" "}
-                  {paymentsCount >= 1 ? "paid ✓" : "not paid"} · month 2
-                  — $8 {paymentsCount >= 2 ? "paid ✓" : "not paid yet"}.
-                  The 40% stay offer only appears after both are paid.
-                </p>
-                <div
-                  role="group"
-                  aria-label="Simulate payment history (preview only)"
-                  className="mt-2 inline-flex rounded-full border border-dashed border-zinc-400/50 p-1"
-                >
-                  {[
-                    { count: 1, label: "Simulate: paid 1 month" },
-                    { count: 2, label: "Simulate: paid 2+ months" },
-                  ].map((option) => (
-                    <button
-                      key={option.count}
-                      type="button"
-                      aria-pressed={
-                        option.count === 1
-                          ? paymentsCount < 2
-                          : paymentsCount >= 2
-                      }
-                      onClick={() => setSimulatedPaymentsCount(option.count)}
-                      className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                        (option.count === 1
-                          ? paymentsCount < 2
-                          : paymentsCount >= 2)
-                          ? "bg-zinc-800 text-white dark:bg-white dark:text-zinc-900"
-                          : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-                <span className="ml-2">Preview only — Stripe invoice
-                history will decide this for real.</span>
-              </div>
+              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+                Payments are not connected yet (Stripe next), so no payment
+                history exists. The 40% stay offer appears only after both
+                the $1 first month and $8 second month are really paid.
+              </p>
             )}
           </div>
           <button
@@ -404,7 +358,7 @@ export default function BillingPage() {
             </p>
           </div>
           <span className="rounded-full border border-zinc-400/25 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            Referrals: 0 · Preview
+            Referrals: 0
           </span>
         </div>
         {/* Reward table: friend's plan -> your free month.
@@ -470,7 +424,7 @@ export default function BillingPage() {
           of downgrading you. Honest
           note: referral tracking and rewards activate when real
           accounts + payments connect (the reward will apply as a free
-          month/coupon) — the count above is a preview (0) until then.
+          month/coupon) — the count above stays 0 until then.
         </p>
       </section>
 
@@ -515,7 +469,6 @@ export default function BillingPage() {
           plan={checkoutPlan}
           period={period}
           onClose={() => setCheckoutPlan(null)}
-          onPreviewUpgrade={() => previewUpgrade(checkoutPlan)}
         />
       )}
     </div>
@@ -699,12 +652,10 @@ function CheckoutModal({
   plan,
   period,
   onClose,
-  onPreviewUpgrade,
 }: {
   plan: PlanInfo;
   period: BillingPeriod;
   onClose: () => void;
-  onPreviewUpgrade: () => void;
 }) {
   const { fmt: formatMoney } = useCurrency();
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
@@ -833,17 +784,17 @@ function CheckoutModal({
         </div>
 
         <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-          Payments are being connected next (Stripe) — no card is charged
-          yet, and Postbeam never stores card numbers. Use Preview upgrade
-          to see how the app looks on this plan.
+          Payments are not connected yet (Stripe next) — no card is
+          charged and Postbeam never stores card numbers. Paid plans
+          unlock when checkout goes live; Free (YouTube) works now.
         </p>
 
         <button
           type="button"
-          onClick={onPreviewUpgrade}
-          className="mt-4 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+          disabled
+          className="mt-4 w-full cursor-not-allowed rounded-xl bg-zinc-400 px-5 py-3 text-sm font-semibold text-white opacity-70"
         >
-          Preview upgrade to {plan.name} (no charge)
+          Checkout connecting — {plan.name} opens with Stripe
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
           Questions? See the{" "}
@@ -935,7 +886,7 @@ function RetentionModal({
           No thanks, cancel anyway
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
-          Preview — when payments connect (Stripe), the 40% applies as a
+          When payments connect (Stripe), the 40% applies as a
           one-invoice coupon to your next bill. No charge happens now.
         </p>
       </div>
@@ -995,7 +946,7 @@ function CancelConfirmModal({
           Keep my plan
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
-          Preview — payments are not connected yet (Stripe next), so
+          Payments are not connected yet (Stripe next), so
           nothing is charged or refunded.
         </p>
       </div>

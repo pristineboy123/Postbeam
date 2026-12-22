@@ -434,16 +434,16 @@ function ProfileForm({
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => router.push("/")}
+                onClick={() => void signOut()}
                 className="rounded-xl border border-zinc-900/15 dark:border-white/15 px-4 py-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-100 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
               >
-                Sign out (preview)
+                Sign out
               </button>
               <DeleteAccountButton />
             </div>
             <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              Sign-in is not connected yet, so signing out simply returns to
-              the landing page. Account deletion activates with real accounts.
+              Signing out ends your Google session in Postbeam.
+              Account deletion activates with the member database.
             </p>
           </section>
     </div>
@@ -907,7 +907,7 @@ function TeamSection() {
     setError("");
     setMembers(addTeamMember(email, inviteRole));
     setInviteEmail("");
-    toast(`Invite saved for ${email} (preview)`);
+    toast(`Invite saved for ${email} — email sending connects with team accounts`);
   }
 
   return (
@@ -976,7 +976,7 @@ function TeamSection() {
                   {member.email}
                 </span>
                 <span className="block text-xs text-zinc-500">
-                  Invite pending (preview) · invited{" "}
+                  Invite saved · email pending · invited{" "}
                   {new Date(member.invitedAt).toLocaleDateString()}
                 </span>
               </span>

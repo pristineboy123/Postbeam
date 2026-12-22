@@ -161,7 +161,7 @@ export default function AccountsPage() {
   const [tiktokChecking, setTiktokChecking] = useState(true);
   const [tiktokDisconnecting, setTiktokDisconnecting] = useState(false);
 
-  /* Test-upload form state */
+  /* Upload form state */
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState("");
   const [uploadDescription, setUploadDescription] = useState("");
@@ -345,7 +345,7 @@ export default function AccountsPage() {
     }
   }
 
-  /** One gate for picked AND drag-and-dropped test-upload files. */
+  /** One gate for picked AND drag-and-dropped upload files. */
   function handleUploadFile(file: File | null) {
     if (!file) {
       setUploadFile(null);
@@ -793,7 +793,7 @@ export default function AccountsPage() {
 
 /* ------------------------------------------------------------------ */
 /* YouTube card body: checking / setup help / connect / channel /     */
-/* test upload                                                        */
+/* upload                                                        */
 /* ------------------------------------------------------------------ */
 
 interface UploadFormState {
@@ -833,7 +833,7 @@ function YouTubeCardBody({
   upload: UploadFormState;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  // Drag & drop for the test-upload video (disabled mid-upload).
+  // Drag & drop for the upload video (disabled mid-upload).
   const { isDragging, dropHandlers } = useVideoDrop({
     disabled: upload.uploading,
     onFiles: (files) => {
@@ -978,7 +978,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
             automatically — the analytics reading system is already installed.
           </p>
 
-          {/* Test upload */}
+          {/* Upload */}
           <form
             onSubmit={upload.onSubmit}
             className="mt-6 rounded-xl border border-zinc-900/10 p-4 dark:border-white/10"

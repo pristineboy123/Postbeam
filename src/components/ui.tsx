@@ -15,7 +15,6 @@ import { formatMetric, postMetricList, summarizeMetrics } from "@/lib/analytics"
 /**
  * Metric row for a posted video: 👁 views ❤ likes 💬 comments
  * ↗ shares 🔁 reposts, summed across its platforms.
- * Sample metrics (example posts only) are labelled "Sample".
  */
 export function MetricRow({ post }: { post: ScheduledPost }) {
   const list = postMetricList(post);
@@ -35,11 +34,6 @@ export function MetricRow({ post }: { post: ScheduledPost }) {
           {icon} {formatMetric(value)}
         </span>
       ))}
-      {post.metricsSample && (
-        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-          Sample
-        </span>
-      )}
     </div>
   );
 }

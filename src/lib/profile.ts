@@ -39,8 +39,8 @@ export interface Profile {
 }
 
 export const DEFAULT_PROFILE: Profile = {
-  name: "Pristine",
-  username: "pristine",
+  name: "",
+  username: "",
   email: "",
   bio: "",
   timezone: "Africa/Lagos",

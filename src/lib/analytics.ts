@@ -441,35 +441,3 @@ export function formatMetric(n: number): string {
 }
 
 // ------------------------------------------------------------------
-// 6. Sample dataset — for tests/dev preview ONLY.
-//    Never shown to users as if it were their real analytics.
-// ------------------------------------------------------------------
-
-export function sampleChannelPosts(): ChannelPost[] {
-  const make = (
-    id: string,
-    title: string,
-    publishedAt: string,
-    views: number,
-  ): ChannelPost => ({
-    platform: "youtube",
-    id,
-    title,
-    publishedAt,
-    views,
-    likes: Math.round(views * 0.04),
-    comments: Math.round(views * 0.004),
-    shares: Math.round(views * 0.002),
-    reposts: Math.round(views * 0.001),
-  });
-  // Lagos is UTC+1, so 11:00Z = 12:00 Lagos, 18:00Z = 19:00 Lagos.
-  return [
-    make("s1", "He Found $10 Million. Caught Over $10 of Gas.", "2026-12-14T11:00:00Z", 8200),
-    make("s2", "She Invented Monopoly. She Got $500.", "2026-12-15T11:00:00Z", 9100),
-    make("s3", "What Happens If You Fall Into a Black Hole?", "2026-12-16T11:00:00Z", 12400),
-    make("s4", "Job Nobody Wants in Japan", "2026-12-16T18:00:00Z", 3100),
-    make("s5", "Why Sailors Carried Storm Oil", "2026-12-17T11:00:00Z", 7800),
-    make("s6", "The Rise and Fall of the Roman Empire", "2026-12-18T18:00:00Z", 2600),
-    make("s7", "Your Brain's Secret Idea Zone", "2026-12-19T11:00:00Z", 8600),
-  ];
-}

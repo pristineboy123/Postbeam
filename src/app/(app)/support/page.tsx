@@ -39,7 +39,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "How does scheduling work in Postbeam?",
     answer:
-      "Go to Create post, upload your video, write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar, and everything is listed on the Posts page. YouTube can connect and test-upload from Accounts now; automatic scheduled publishing and the other platforms switch on as their developer approvals and cloud storage land, so queued posts are saved in Postbeam as a preview for now.",
+      "Go to Create post, upload your video, write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar, and everything is listed on the Posts page. YouTube, TikTok and Facebook publish from Create post once connected; Instagram publishing and automatic scheduled publishing switch on as Meta review and cloud storage land, so scheduled posts are saved in Postbeam until then.",
   },
   {
     question: "Which platforms does each plan include, and what do they cost?",
@@ -69,7 +69,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel my plan? What is the refund policy?",
     answer:
-      "You can cancel anytime — there is no lock-in. Right now payments are not connected yet (Stripe is the next step), so no card has been charged and there is nothing to refund; the checkout on the Billing page is a labelled preview. Once payments are live, cancelling will stop the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Basic monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Professional, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
+      "You can cancel anytime — there is no lock-in. Right now payments are not connected yet (Stripe is the next step), so no card has been charged and there is nothing to refund; checkout on the Billing page stays disabled until Stripe connects. Once payments are live, cancelling will stop the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Basic monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Professional, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
   },
   {
     question: "My video didn't post. What went wrong?",
@@ -84,12 +84,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "How does the referral reward work?",
     answer:
-      "Share your referral link from the Billing page. When a friend signs up through it and subscribes to the Creator or Professional plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Basic plan free; Professional plan earns you a Creator plan free. Inviting a Basic subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan instead of downgrading you. Honest note: referral tracking and rewards activate when real accounts + payments connect, and the reward will apply as a free month/coupon — the referral count is a preview (0) until then.",
+      "Share your referral link from the Billing page. When a friend signs up through it and subscribes to the Creator or Professional plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Basic plan free; Professional plan earns you a Creator plan free. Inviting a Basic subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan instead of downgrading you. Honest note: referral tracking and rewards activate when real accounts + payments connect, and the reward will apply as a free month/coupon — the referral count stays 0 until then.",
   },
   {
     question: "How do I reach a human for help?",
     answer:
-      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also chat with Beam, the assistant at the bottom-right of every page, for instant answers. Honest note: connecting the real support inbox (email/helpdesk) is the next step, so tickets are saved in your browser as a preview for now.",
+      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also chat with Beam, the assistant at the bottom-right of every page, for instant answers. Honest note: connecting the real support inbox (email/helpdesk) is the next step, so tickets are saved in your browser until the support inbox connects.",
   },
 ];
 
@@ -175,7 +175,7 @@ export default function SupportPage() {
       email: emailValue,
     });
     setJustCreated(ticket);
-    toast(`Ticket ${ticket.id} created (preview — saved in this browser)`);
+    toast(`Ticket ${ticket.id} created — saved in this browser`);
     setSubject("");
     setMessage("");
     setExpandedTicket(ticket.id);
@@ -268,7 +268,7 @@ export default function SupportPage() {
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Tell us what happened and you&apos;ll get a ticket number to track
           it. Honest note: the support inbox connection (email/helpdesk) is
-          the next step, so tickets are saved in this browser as a preview
+          the next step, so tickets are saved in this browser
           for now.
         </p>
 
@@ -279,7 +279,7 @@ export default function SupportPage() {
           >
             ✅ Ticket <strong>{justCreated.id}</strong> created — “
             {justCreated.subject}”. It&apos;s listed under My tickets below
-            with status <strong>Open</strong>. (Preview: saved in this
+            with status <strong>Open</strong>. (Saved in this
             browser until the support inbox is connected.)
           </div>
         )}

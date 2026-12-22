@@ -208,7 +208,7 @@ const FEATURES = [
  * Shown when a visitor arrives through an invite link like
  * "/?ref=pristine". Stores the code in localStorage
  * ("postbeam-ref") so the reward can be applied at upgrade
- * once billing connects. Preview offer — labelled as such.
+ * once billing connects.
  *
  * useSearchParams needs a <Suspense> boundary around it so the
  * rest of the landing page can still be prerendered statically
@@ -246,7 +246,7 @@ function ReferralBanner() {
         <strong className="font-semibold">
           @{ref} earns a free month once
         </strong>{" "}
-        <span className="text-red-600/80 dark:text-red-300/80">(preview)</span>
+        <span className="text-red-600/80 dark:text-red-300/80">(rewards activate with payments)</span>
       </span>
     </div>
   );

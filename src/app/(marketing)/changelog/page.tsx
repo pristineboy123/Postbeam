@@ -4,7 +4,7 @@
  *
  * Entries are data at the top of this file: add a new dated
  * block whenever a feature ships, newest first. Honest labels:
- * preview features say so, exactly like the rest of the site.
+ * pending integrations say so, exactly like the rest of the site.
  */
 
 import type { Metadata } from "next";
@@ -27,6 +27,16 @@ interface ChangelogEntry {
 }
 
 const ENTRIES: ChangelogEntry[] = [
+  {
+    date: "22 December 2026",
+    title: "Production cleanup — real data only",
+    tag: "Improved",
+    points: [
+      "Removed every example post, sample metric, sample member and simulated payment history. Dashboards, Analytics and Admin now show your real data or honest empty states.",
+      "Admin shows the owner only with $0 MRR until the member database and Stripe connect.",
+      "Checkout stays disabled until Stripe is connected — no fake upgrades.",
+    ],
+  },
   {
     date: "20 December 2026",
     title: "Sign in with Google",
@@ -54,7 +64,7 @@ const ENTRIES: ChangelogEntry[] = [
     points: [
       "Once YouTube is connected, Analytics shows your real channel at the top: subscribers, total views, video count, recent likes, comments and engagement.",
       "See your best recent video and a table of your latest 10 uploads with views, likes and comments, plus a Refresh button for fresh numbers.",
-      "Example posts below keep their clearly labelled sample metrics, separate from your live channel data.",
+      "Analytics shows real channel data only — no sample numbers.",
     ],
   },
   {
@@ -63,18 +73,18 @@ const ENTRIES: ChangelogEntry[] = [
     tag: "Improved",
     points: [
       "Drag a video straight onto Create post — the box lights up, and dropping onto an existing preview replaces it. Clicking to browse still works.",
-      "Bulk upload accepts several dropped videos at once, and the YouTube test upload on Accounts accepts drag & drop too.",
+      "Bulk upload accepts several dropped videos at once, and the YouTube upload on Accounts accepts drag & drop too.",
       "Non-video files are rejected with a clear message, and dropping a file outside the upload box no longer makes the browser open it and lose your form.",
     ],
   },
   {
     date: "20 December 2026",
-    title: "YouTube connection & test upload",
+    title: "YouTube connection & upload",
     tag: "New",
     points: [
       "Connect YouTube from Accounts with real Google OAuth — Postbeam never sees your Google password, and tokens stay server-side in an encrypted httpOnly cookie for the local preview.",
       "Connected channel title, handle, subscribers, videos and views appear on Accounts, and Beam's analytics adapter now reads real recent-video statistics through a server route.",
-      "Test-upload one video directly to your channel with title, description, tags and privacy choice. Until Google audits Postbeam, YouTube may keep API uploads private.",
+      "Upload one video directly to your channel with title, description, tags and privacy choice. Until Google audits Postbeam, YouTube may keep API uploads private.",
     ],
   },
   {
@@ -191,7 +201,7 @@ export default function ChangelogPage() {
             What&apos;s new
           </h1>
           <p className="mt-4 leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Every Postbeam update, newest first. Features marked preview are
+            Every Postbeam update, newest first. Features still connecting are
             built and ready — they switch on fully when accounts, payments and
             platform connections go live.
           </p>

@@ -14,14 +14,10 @@
  * (postbeamhq@gmail.com), checked server-side. There is no
  * preview unlock link; it was removed at the owner's direction.
  *
- * HONEST PREVIEW: real accounts + Stripe payments are not
- * connected yet, so member/revenue numbers are SAMPLE data,
- * clearly labelled "Sample preview" on every card. What IS real
- * is labelled "Real local data": posts from this browser's store,
- * support tickets saved here, the last cancel-survey answer, and
- * the current user's own row. When the backend lands, the sample
- * constants below are replaced by database queries — the layout
- * stays the same.
+ * Real data only: owner row, this browser's posts/tickets/
+ * cancel answer. Member database + Stripe are not connected
+ * yet, so members = 1 (owner), MRR = $0, plan counts show the
+ * owner only, cancel reasons show only real answers.
  */
 
 import Link from "next/link";
@@ -45,57 +41,23 @@ import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 
-/** SAMPLE member counts per plan — preview only, not real members. */
-const SAMPLE_PLAN_COUNTS: Record<PlanId, number> = {
-  free: 128,
-  basic: 46,
-  creator: 31,
-  professional: 12,
+/** Real plan counts: owner only until member database lands. */
+const PLAN_COUNTS: Record<PlanId, number> = {
+  free: 0, basic: 0, creator: 0, professional: 1,
 };
 
-/** SAMPLE cancel-survey answers — preview only. */
-const SAMPLE_CANCEL_REASONS: { reason: string; count: number }[] = [
-  { reason: "Too expensive right now", count: 9 },
-  { reason: "Not posting enough to need it", count: 7 },
-  { reason: "Missing a platform I need", count: 5 },
-  { reason: "Features I need aren't available yet", count: 4 },
-  { reason: "Technical problems / bugs", count: 3 },
-  { reason: "Found another tool", count: 3 },
-  { reason: "Taking a break from creating", count: 2 },
-  { reason: "My channel is paused/closed", count: 2 },
-  { reason: "Billing/payment problem", count: 1 },
-  { reason: "Other", count: 1 },
+/** Cancel-survey categories; counts come only from real answers. */
+const CANCEL_REASONS: string[] = [
+  "Too expensive right now", "Not posting enough to need it",
+  "Missing a platform I need", "Features I need aren't available yet",
+  "Technical problems / bugs", "Found another tool",
+  "Taking a break from creating", "My channel is paused/closed",
+  "Billing/payment problem", "Other",
 ];
 
-/** SAMPLE member rows — preview only, clearly not real people. */
-const SAMPLE_MEMBERS: {
-  name: string;
-  username: string;
-  email: string;
-  plan: PlanId;
-  joined: string;
-  status: string;
-}[] = [
-  { name: "Sample Creator 01", username: "samplecreator01", email: "sample01@example.com", plan: "professional", joined: "Nov 2026", status: "Active" },
-  { name: "Sample Creator 02", username: "samplecreator02", email: "sample02@example.com", plan: "creator", joined: "Nov 2026", status: "Active" },
-  { name: "Sample Creator 03", username: "samplecreator03", email: "sample03@example.com", plan: "creator", joined: "Dec 2026", status: "Active" },
-  { name: "Sample Creator 04", username: "samplecreator04", email: "sample04@example.com", plan: "basic", joined: "Dec 2026", status: "Active" },
-  { name: "Sample Creator 05", username: "samplecreator05", email: "sample05@example.com", plan: "basic", joined: "Dec 2026", status: "Past due" },
-  { name: "Sample Creator 06", username: "samplecreator06", email: "sample06@example.com", plan: "free", joined: "Dec 2026", status: "Active" },
-  { name: "Sample Creator 07", username: "samplecreator07", email: "sample07@example.com", plan: "free", joined: "Dec 2026", status: "Active" },
-  { name: "Sample Creator 08", username: "samplecreator08", email: "sample08@example.com", plan: "creator", joined: "Dec 2026", status: "Cancelled" },
-];
 
 const cardClass =
   "rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5";
-
-function SampleBadge() {
-  return (
-    <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-      Sample preview
-    </span>
-  );
-}
 
 function RealBadge() {
   return (
@@ -114,13 +76,13 @@ function OverviewCard({
   label: string;
   value: string;
   hint: string;
-  badge: "sample" | "real";
+  badge: "real";
 }) {
   return (
     <div className={cardClass}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-zinc-600 dark:text-zinc-400">{label}</p>
-        {badge === "sample" ? <SampleBadge /> : <RealBadge />}
+        <RealBadge />
       </div>
       <p className="mt-1 text-3xl font-semibold text-zinc-900 dark:text-white">{value}</p>
       <p className="mt-1 text-xs leading-relaxed text-zinc-500">{hint}</p>
@@ -184,7 +146,7 @@ export default function AdminPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedMember, setSelectedMember] = useState<{
     name: string; username: string; email: string; plan: string;
-    joined: string; status: string; sample: boolean;
+    joined: string; status: string;
   } | null>(null);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
@@ -226,7 +188,7 @@ export default function AdminPage() {
     notFound();
   }
 
-  const sampleMembers = Object.values(SAMPLE_PLAN_COUNTS).reduce((a, b) => a + b, 0);
+  const totalMembers = Object.values(PLAN_COUNTS).reduce((a, b) => a + b, 0);
   // Members list: search by username/email/name, show 10 max
   // until "See all" (top right) expands the full list.
   const memberQuery = memberSearch.trim().toLowerCase().replace(/^@/, "");
@@ -236,34 +198,26 @@ export default function AdminPage() {
     username.toLowerCase().includes(memberQuery) ||
     email.toLowerCase().includes(memberQuery);
   const ownerEmail = session?.user?.email ?? OWNER_EMAIL;
-  const ownerMatches = matchesMember(profile.name, profile.username, ownerEmail);
-  const filteredSamples = SAMPLE_MEMBERS.filter((m) =>
-    matchesMember(m.name, m.username, m.email),
-  );
-  const totalMatching = (ownerMatches ? 1 : 0) + filteredSamples.length;
-  const visibleSamples = showAllMembers
-    ? filteredSamples
-    : filteredSamples.slice(0, ownerMatches ? 9 : 10);
-  const showingCount = (ownerMatches ? 1 : 0) + visibleSamples.length;
-  // MRR preview: sample paid members x monthly list price.
-  const sampleMrr = PLANS.reduce(
-    (sum, plan) => sum + SAMPLE_PLAN_COUNTS[plan.id] * plan.pricePerMonth,
-    0,
-  );
+  const ownerName = profile.name || "Pristine";
+  const ownerUsername = profile.username || "pristine";
+  const ownerMatches = matchesMember(ownerName, ownerUsername, ownerEmail);
+  const totalMatching = ownerMatches ? 1 : 0;
+  const showingCount = totalMatching;
+  // MRR: $0 until Stripe connects (owner pays nothing).
+  const mrr = 0;
   const scheduled = posts.filter((p) => p.status === "scheduled").length;
   const posted = posts.filter((p) => p.status === "posted").length;
   const drafts = posts.filter((p) => p.status === "draft").length;
   const openTickets = tickets.filter((t) => t.status === "Open").length;
 
-  // Cancel reasons: sample counts, plus the real stored answer (+1)
-  // when this browser has one — labelled on its row.
-  const cancelRows = SAMPLE_CANCEL_REASONS.map((row) => ({
-    ...row,
-    count: row.count + (lastCancel?.reason === row.reason ? 1 : 0),
-    highlight: lastCancel?.reason === row.reason,
-  })).sort((a, b) => b.count - a.count);
+  // Cancel reasons: real stored answers only.
+  const cancelRows = CANCEL_REASONS.map((reason) => ({
+    reason,
+    count: lastCancel?.reason === reason ? 1 : 0,
+    highlight: lastCancel?.reason === reason,
+  })).filter((row) => row.count > 0);
   const cancelMax = Math.max(...cancelRows.map((r) => r.count), 1);
-  const planMax = Math.max(...Object.values(SAMPLE_PLAN_COUNTS), 1);
+  const planMax = Math.max(...Object.values(PLAN_COUNTS), 1);
 
   return (
     <div id="overview" className="scroll-mt-24">
@@ -278,12 +232,9 @@ export default function AdminPage() {
           <p className="min-w-0 flex-1">
             <strong className="font-semibold">Owner only.</strong> This panel is
             hidden from every member — you are seeing it because you
-            signed in as the owner ({OWNER_EMAIL}). Member and revenue
-            numbers below are{" "}
-            <strong className="font-semibold">sample data</strong> until real accounts
-            and Stripe payments connect. Cards marked{" "}
-            <strong className="font-semibold">Real local data</strong> are read live from
-            this browser — your posts, support tickets and cancel-survey answer.
+            signed in as the owner ({OWNER_EMAIL}). Numbers below are
+            real: member database and Stripe are not connected yet, so
+            members show you only and MRR is $0 until they land.
           </p>
         </div>
         <p className="mt-2 text-xs leading-relaxed opacity-80">
@@ -295,15 +246,15 @@ export default function AdminPage() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <OverviewCard
           label="Members"
-          value={String(sampleMembers)}
-          hint="Sample total across all plans. Real member count arrives with sign-in + database."
-          badge="sample"
+          value={String(totalMembers)}
+          hint="You, the owner. Member count grows when the member database connects."
+          badge="real"
         />
         <OverviewCard
           label="Monthly recurring revenue (MRR)"
-          value={formatMoney(sampleMrr)}
-          hint="Sample: paid members × monthly list price. Real MRR comes from Stripe."
-          badge="sample"
+          value={formatMoney(mrr)}
+          hint="No payments connected yet. Real MRR comes from Stripe."
+          badge="real"
         />
         <OverviewCard
           label="Posts scheduled"
@@ -314,14 +265,14 @@ export default function AdminPage() {
         <OverviewCard
           label="Posts posted"
           value={String(posted)}
-          hint="Marked posted in this browser. Platform publishing connects in Phase 2."
+          hint="Marked posted in this browser."
           badge="real"
         />
         <OverviewCard
           label="Referral rewards earned"
           value="0"
-          hint="Preview count. Tracking activates with real accounts + payments (Creator friend → free Basic month, Professional friend → free Creator month, once per friend)."
-          badge="sample"
+          hint="Tracking activates with real accounts + payments (Creator friend → free Basic month, Professional friend → free Creator month, once per friend)."
+          badge="real"
         />
         <OverviewCard
           label="Open support tickets"
@@ -336,23 +287,19 @@ export default function AdminPage() {
         <section className={cardClass} aria-label="Plan distribution">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-zinc-900 dark:text-white">Plan distribution</h2>
-            <SampleBadge />
+            <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            How sample members split across plans — and what each plan contributes to MRR.
+            Real members per plan. Owner has Professional access; paid MRR starts with Stripe.
           </p>
           <div className="mt-4 space-y-4">
             {PLANS.map((plan) => (
               <BarRow
                 key={plan.id}
                 label={`${plan.name} plan`}
-                count={SAMPLE_PLAN_COUNTS[plan.id]}
+                count={PLAN_COUNTS[plan.id]}
                 max={planMax}
-                detail={
-                  plan.pricePerMonth > 0
-                    ? `${formatMoney(SAMPLE_PLAN_COUNTS[plan.id] * plan.pricePerMonth)}/mo`
-                    : "free"
-                }
+                detail={plan.pricePerMonth > 0 ? "$0/mo collected" : "free"}
               />
             ))}
           </div>
@@ -364,13 +311,11 @@ export default function AdminPage() {
             <h2 className="font-semibold text-zinc-900 dark:text-white">
               Why members cancel
             </h2>
-            <SampleBadge />
+            <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            From the cancel survey on Billing. Sample answers
-            {lastCancel
-              ? ", plus your real local answer counted in its row."
-              : " — answer the survey once and your real answer is counted here too."}
+            From the cancel survey on Billing — real answers only.
+            {lastCancel ? "" : " No cancellations recorded yet."}
           </p>
           <div className="mt-4 space-y-3.5">
             {cancelRows.map((row) => (
@@ -405,7 +350,6 @@ export default function AdminPage() {
           <h2 className="font-semibold text-zinc-900 dark:text-white">Members</h2>
           <span className="flex items-center gap-2">
             <RealBadge />
-            <SampleBadge />
             <button
               type="button"
               onClick={() => setShowAllMembers((v) => !v)}
@@ -420,8 +364,7 @@ export default function AdminPage() {
           Click any member to see their username and email. Showing{" "}
           {showingCount} of {totalMatching}
           {memberQuery ? " matching" : ""} members
-          {showAllMembers ? "" : " (10 max — See all shows everyone)"}. Your
-          own row is real (this browser); the rest are sample rows.
+          {showAllMembers ? "" : " (10 max — See all shows everyone)"}.
         </p>
         <label className="relative mt-3 block max-w-md">
           <span className="sr-only">Search members by username or email</span>
@@ -451,28 +394,27 @@ export default function AdminPage() {
                 className="cursor-pointer bg-emerald-400/[0.06] transition hover:bg-emerald-400/[0.1]"
                 onClick={() =>
                   setSelectedMember({
-                    name: profile.name,
-                    username: profile.username,
+                    name: ownerName,
+                    username: ownerUsername,
                     email: session?.user?.email ?? OWNER_EMAIL,
                     plan: planInfo(planId).name,
                     joined: "This browser",
                     status: "Active · owner",
-                    sample: false,
                   })
                 }
               >
                 <td className="py-3 pr-4">
                   <span className="flex items-center gap-3">
-                    <Avatar src={profile.avatarDataUrl} name={profile.name} size={32} />
+                    <Avatar src={profile.avatarDataUrl} name={ownerName} size={32} />
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-zinc-900 dark:text-white">
-                        {profile.name}{" "}
+                        {ownerName}{" "}
                         <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           (you · owner)
                         </span>
                       </span>
                       <span className="block truncate text-xs text-zinc-500">
-                        @{profile.username}
+                        @{ownerUsername}
                         {session?.user?.email ? ` · ${session.user.email}` : profile.email ? ` · ${profile.email}` : ""}
                       </span>
                     </span>
@@ -492,54 +434,6 @@ export default function AdminPage() {
                 </td>
               </tr>
               )}
-              {visibleSamples.map((member) => (
-                <tr
-                  key={member.name}
-                  className="cursor-pointer opacity-80 transition hover:bg-zinc-900/[0.03] dark:hover:bg-white/[0.03]"
-                  onClick={() =>
-                    setSelectedMember({
-                      name: member.name,
-                      username: member.username,
-                      email: member.email,
-                      plan: planInfo(member.plan).name,
-                      joined: member.joined,
-                      status: member.status,
-                      sample: true,
-                    })
-                  }
-                >
-                  <td className="py-3 pr-4">
-                    <span className="flex items-center gap-3">
-                      <Avatar src={null} name={member.name} size={32} />
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-zinc-700 dark:text-zinc-300">
-                          {member.name}
-                        </span>
-                        <span className="block truncate text-xs text-zinc-500">
-                          @{member.username} · {member.email}
-                        </span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
-                    {planInfo(member.plan).name}
-                  </td>
-                  <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">{member.joined}</td>
-                  <td className="py-3">
-                    <span
-                      className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                        member.status === "Active"
-                          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
-                          : member.status === "Past due"
-                            ? "border-amber-400/30 bg-amber-400/10 text-amber-700 dark:text-amber-300"
-                            : "border-zinc-400/30 bg-zinc-400/10 text-zinc-600 dark:text-zinc-400"
-                      }`}
-                    >
-                      {member.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
               {totalMatching === 0 && (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-sm text-zinc-500">
@@ -555,13 +449,10 @@ export default function AdminPage() {
           <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar src={selectedMember.sample ? null : profile.avatarDataUrl} name={selectedMember.name} size={44} />
+                <Avatar src={profile.avatarDataUrl} name={selectedMember.name} size={44} />
                 <div>
                   <p className="font-semibold text-zinc-900 dark:text-white">
                     {selectedMember.name}
-                    {selectedMember.sample && (
-                      <span className="ml-2 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Sample</span>
-                    )}
                   </p>
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">@{selectedMember.username}</p>
                 </div>

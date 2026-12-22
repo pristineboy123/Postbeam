@@ -6,9 +6,8 @@
  * Views, likes, comments, shares and reposts for every post.
  * The reading system is pre-installed (src/lib/analytics.ts):
  * once a channel API connects, Beam pulls these numbers
- * automatically. Until then, example posts carry clearly
- * labelled SAMPLE metrics so the page can be explored —
- * sample data is never presented as real analytics.
+ * automatically. No invented numbers: with nothing connected
+ * or posted, this page shows honest empty states.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -125,7 +124,6 @@ export default function AnalyticsPage() {
   );
   const best = withMetrics[0] ?? null;
   const maxViews = Math.max(1, ...withMetrics.map((r) => r.totals.views));
-  const showingSample = withMetrics.some(({ post }) => post.metricsSample);
 
   // --- Weekly summary: posted posts from the last 7 days --------
   const weekAgo = now ? now.getTime() - 7 * 24 * 60 * 60 * 1000 : null;
@@ -150,7 +148,6 @@ export default function AnalyticsPage() {
     weeklyWithMetrics.flatMap(({ post }) => postMetricList(post)),
   );
   const weeklyBest = weeklyWithMetrics[0] ?? null;
-  const weeklySample = weeklyWithMetrics.some(({ post }) => post.metricsSample);
   // Any metrics at all (unfiltered) — drives the empty state.
   const anyMetrics = posts.some((post) => postMetricList(post).length > 0);
 
@@ -342,11 +339,10 @@ export default function AnalyticsPage() {
         <div className="mb-6 rounded-2xl border border-amber-400/25 bg-amber-400/[0.07] p-5">
           <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
             <strong className="text-amber-800 dark:text-amber-200">
-              Sample data —
+              No channel connected yet —
             </strong>{" "}
             connect your channels and Beam will pull your real views, likes,
-            comments, shares and reposts automatically. The numbers below are
-            on example posts only, so you can see how this page will look.
+            comments, shares and reposts automatically.
           </p>
           <Link
             href="/accounts"
@@ -361,9 +357,8 @@ export default function AnalyticsPage() {
         Posts tracked in Postbeam
       </h2>
       <p className="mb-4 text-xs text-zinc-500">
-        Your scheduled/posted queue below. Example posts keep their
-        clearly labelled sample metrics until real platform numbers
-        are matched to them.
+        Your scheduled/posted queue below, with real platform
+        numbers as they are matched to your posts.
       </p>
 
       {/* Platform filter */}
@@ -429,11 +424,6 @@ export default function AnalyticsPage() {
           </p>
         </div>
       </section>
-      {showingSample && (
-        <p className="mt-2 text-xs text-zinc-500">
-          Totals above include sample metrics from example posts.
-        </p>
-      )}
 
       {/* Weekly summary (last 7 days) */}
       {anyMetrics ? (
@@ -442,11 +432,6 @@ export default function AnalyticsPage() {
             <div>
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
                 📬 Weekly summary
-                {weeklySample && (
-                  <span className="ml-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                    Sample data
-                  </span>
-                )}
               </h2>
               <p className="mt-0.5 text-xs text-zinc-500">
                 Last 7 days · {weeklyPosts.length}{" "}
@@ -496,7 +481,7 @@ export default function AnalyticsPage() {
                     {weeklyBest.post.title}
                   </strong>{" "}
                   — 👁 {formatMetric(weeklyBest.totals.views)} views
-                  {weeklyBest.post.metricsSample ? " (sample)" : ""}
+                  
                 </p>
               )}
             </>
@@ -548,7 +533,7 @@ export default function AnalyticsPage() {
       {best && (
         <section className="mt-8 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
-            🏆 Best post{best.post.metricsSample ? " (sample)" : ""}
+            🏆 Best post
           </p>
           <p className="mt-1 font-semibold text-zinc-900 dark:text-white">
             {best.post.title}
@@ -624,11 +609,6 @@ export default function AnalyticsPage() {
                       {post.title}
                     </span>
                     <StatusBadge status={post.status} />
-                    {post.metricsSample && (
-                      <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                        Sample
-                      </span>
-                    )}
                   </div>
                 </td>
                 {hasMetrics ? (
@@ -697,13 +677,13 @@ export default function AnalyticsPage() {
               <div className="border-b border-zinc-100 px-6 py-4 text-sm">
                 <p>
                   <span className="text-zinc-500">From:</span>{" "}
-                  <strong>Postbeam</strong> &lt;hello@postbeam.com&gt;
+                  <strong>Postbeam</strong> &lt;hello@postbeamhq.com&gt;
                 </p>
                 <p className="mt-1">
                   <span className="text-zinc-500">Subject:</span>{" "}
                   <strong>
                     Your week on Postbeam: {formatMetric(weeklyTotals.views)}{" "}
-                    views{weeklySample ? " (sample)" : ""} 📬
+                    views 📬
                   </strong>
                 </p>
               </div>
@@ -716,8 +696,6 @@ export default function AnalyticsPage() {
                   Here is how your videos did in the last 7 days —{" "}
                   {weeklyPosts.length}{" "}
                   {weeklyPosts.length === 1 ? "post" : "posts"} published.
-                  {weeklySample &&
-                    " (These are sample numbers from example posts.)"}
                 </p>
                 <div className="mt-5 grid grid-cols-2 gap-3">
                   {(

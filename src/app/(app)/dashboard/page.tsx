@@ -79,7 +79,7 @@ export default function DashboardPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 4);
 
-  // Onboarding checklist. Example (seed) posts do not count
+  // Onboarding checklist, from real posts only.
   // as "created" — only posts the member made themselves.
   const onboardingSteps = [
     {
@@ -92,7 +92,7 @@ export default function DashboardPage() {
       label: "Create your first post",
       hint: "Upload a video and pick your platforms",
       href: "/create",
-      done: posts.some((p) => !p.id.startsWith("seed_")),
+      done: posts.length > 0,
     },
     {
       label: "Schedule a post",
@@ -125,7 +125,7 @@ export default function DashboardPage() {
           <Avatar src={profile.avatarDataUrl} name={profile.name} size={56} />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white sm:text-3xl">
-              Welcome, {profile.name}
+              Welcome{profile.name ? `, ${profile.name}` : ""}
             </h1>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
               Upload a video once. Schedule it or post it everywhere.

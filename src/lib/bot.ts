@@ -55,7 +55,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["talk to support", "human", "agent", "real person", "help me", "issue", "problem", "complaint"],
     reply:
-      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Heads-up: the support inbox connection is the next step, so tickets are saved in your browser as a preview for now.",
+      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Heads-up: the support inbox connection is the next step, so tickets are saved in your browser until the support inbox connects.",
     action: { label: "Open Support", href: "/support" },
   },
   // --- Cancel / refund -----------------------------------------
@@ -90,7 +90,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["youtube"],
     reply:
-      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Beam can read your channel statistics and you can test-upload a video. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",
+      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Beam can read your channel statistics and you can upload a video. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   // --- Connect TikTok ------------------------------------------
@@ -146,7 +146,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["schedule", "post", "upload", "publish", "create", "video"],
     reply:
-      "To schedule a post: go to Create post, upload your video (you'll see a preview), write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar. Honest note: YouTube can connect and test-upload from Accounts now, while automatic scheduled publishing and the other platforms are still being wired up, so queued posts are saved in Postbeam as a preview for now.",
+      "To schedule a post: go to Create post, upload your video (you'll see a preview), write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar. Honest note: YouTube, TikTok and Facebook publish once connected; automatic scheduled publishing switches on with cloud storage, so scheduled posts are saved in Postbeam until then.",
     action: { label: "Create a post", href: "/create" },
   },
   // --- Sign-in / password --------------------------------------

@@ -18,82 +18,7 @@ import type { ScheduledPost } from "./types";
 /** The localStorage key. The "v1" lets us change the format later. */
 const STORAGE_KEY = "pristine-scheduler-posts-v1";
 
-/**
- * A few example posts so the dashboard/calendar are not empty
- * the first time you open the app. Delete them from the Posts page.
- * Dates are relative to "today" so they always look sensible.
- */
-function seedPosts(): ScheduledPost[] {
-  const now = new Date();
-  const at = (daysFromNow: number, hour: number) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() + daysFromNow);
-    d.setHours(hour, 0, 0, 0);
-    return d.toISOString();
-  };
-
-  return [
-    {
-      id: "seed_1",
-      title: "What Happens If You Fall Into a Black Hole (example)",
-      caption: "Stretched like spaghetti 😳 #blackhole #space #fyp",
-      platforms: ["youtube", "tiktok", "instagram"],
-      status: "scheduled",
-      scheduledAt: at(1, 12),
-      createdAt: now.toISOString(),
-      videoName: "black-hole-v2-fullhd.mp4",
-      videoSize: null,
-    },
-    {
-      id: "seed_2",
-      title: "He Found $10 Million. Caught Over $10 of Gas. (example)",
-      caption: "He found $10 million… and got caught over $10 of gas 😳",
-      platforms: ["youtube", "tiktok", "instagram", "facebook"],
-      status: "scheduled",
-      scheduledAt: at(3, 12),
-      createdAt: now.toISOString(),
-      videoName: "ten-million-gas-v2-fullhd.mp4",
-      videoSize: null,
-    },
-    {
-      id: "seed_3",
-      title: "The Rise and Fall of the Roman Empire (example)",
-      caption: "Rome didn't fall in a day. 🏛️ #rome #history",
-      platforms: ["youtube", "instagram"],
-      status: "posted",
-      scheduledAt: at(-2, 12),
-      createdAt: at(-3, 10),
-      videoName: "roman-empire-v2-fullhd.mp4",
-      videoSize: null,
-      // SAMPLE metrics on the example post only, clearly flagged.
-      // Real numbers arrive via analytics.ts once channels connect.
-      metricsSample: true,
-      metrics: {
-        youtube: {
-          views: 1930, likes: 84, comments: 6, shares: 11, reposts: 3,
-          updatedAt: now.toISOString(),
-        },
-        instagram: {
-          views: 1450, likes: 67, comments: 4, shares: 8, saves: 19,
-          updatedAt: now.toISOString(),
-        },
-      },
-    },
-    {
-      id: "seed_4",
-      title: "New idea — not ready yet (example draft)",
-      caption: "",
-      platforms: ["tiktok"],
-      status: "draft",
-      scheduledAt: null,
-      createdAt: now.toISOString(),
-      videoName: null,
-      videoSize: null,
-    },
-  ];
-}
-
-/** Load all posts. Returns the seed examples on first run. */
+/** Load all posts. Empty until the user creates real posts. */
 export function loadPosts(): ScheduledPost[] {
   // localStorage only exists in the browser, not on the server.
   // Next.js renders pages on the server first, so guard against that.
@@ -101,13 +26,19 @@ export function loadPosts(): ScheduledPost[] {
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const seeds = seedPosts();
-      savePosts(seeds);
-      return seeds;
-    }
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as ScheduledPost[];
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Purge legacy built-in example posts + sample metrics.
+    const real = parsed
+      .filter((post) => !post.id.startsWith("seed_"))
+      .map((post) => {
+        if (!("metricsSample" in post)) return post;
+        const { metricsSample: _drop, ...rest } = post as ScheduledPost & { metricsSample?: boolean };
+        return rest as ScheduledPost;
+      });
+    if (real.length !== parsed.length) savePosts(real);
+    return real;
   } catch {
     // Corrupted data should never crash the app — start fresh.
     return [];

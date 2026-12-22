@@ -79,12 +79,6 @@ export interface ScheduledPost {
    * Undefined for drafts/scheduled and until APIs connect.
    */
   metrics?: Partial<Record<PlatformId, PostMetrics>>;
-  /**
-   * True ONLY for the built-in example posts' demo numbers.
-   * Sample metrics must always be labelled as sample in the UI
-   * and never presented as the member's real analytics.
-   */
-  metricsSample?: boolean;
 }
 
 /** Everything the UI needs to know about one platform. */
