@@ -18,6 +18,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useCurrency } from "@/lib/currency";
+import CurrencySelector from "@/components/CurrencySelector";
 import Avatar from "@/components/Avatar";
 import MarketingFooter from "@/components/MarketingFooter";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -309,8 +311,7 @@ const BENEFITS = [
 const FAQS = [
   {
     question: "How much does Postbeam cost?",
-    answer:
-      "Free is $0 (YouTube, 10 scheduled posts a month). Basic is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for all 4 video platforms with unlimited posts, and Professional is $50/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Payments via Stripe are being connected, so nothing is charged yet.",
+    answer: "", // filled with regional prices in FaqAccordion
   },
   {
     question: "Which platforms can I post to?",
@@ -342,10 +343,12 @@ const FAQS = [
 /** Accordion: one answer open at a time, buttons for a11y. */
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const { fmt } = useCurrency();
+  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Basic is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Professional is ${fmt(50)}/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments via Stripe are being connected, so nothing is charged yet.` } : f);
 
   return (
     <div className="mx-auto mt-8 max-w-3xl divide-y divide-zinc-900/[0.06] overflow-hidden rounded-3xl border border-zinc-900/10 bg-white/60 dark:divide-white/[0.06] dark:border-white/10 dark:bg-white/[0.03]">
-      {FAQS.map((faq, i) => {
+      {faqs.map((faq, i) => {
         const open = openIndex === i;
         return (
           <div key={faq.question}>
@@ -625,6 +628,7 @@ export default function LandingPage() {
           <h2 className="text-center text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-white sm:text-4xl">
             Questions, answered
           </h2>
+          <div className="mt-4 flex justify-center"><CurrencySelector /></div>
           <FaqAccordion />
           <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
             Still curious?{" "}

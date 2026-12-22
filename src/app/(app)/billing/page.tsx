@@ -29,7 +29,6 @@ import { PageHeader } from "@/components/ui";
 import PlatformIcon from "@/components/PlatformIcon";
 import {
   acceptBasicRetentionOffer,
-  formatMoney,
   periodPrice,
   PLANS,
   REFERRAL_REWARDS,
@@ -55,9 +54,12 @@ import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
 import { useSession } from "@/lib/useSession";
 import { PLATFORMS } from "@/lib/types";
+import { useCurrency } from "@/lib/currency";
+import CurrencySelector from "@/components/CurrencySelector";
 
 export default function BillingPage() {
   const { toast } = useToasts();
+  const { fmt: formatMoney } = useCurrency();
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
@@ -141,10 +143,13 @@ export default function BillingPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Choose your plan"
-        subtitle="Beam to more platforms as you grow. Cancel anytime."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <PageHeader
+          title="Choose your plan"
+          subtitle="Beam to more platforms as you grow. Cancel anytime. Prices show in your region's currency — change it anytime."
+        />
+        <CurrencySelector />
+      </div>
 
       {/* Current plan banner */}
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-600/25 bg-red-600/[0.06] p-5">
@@ -554,6 +559,7 @@ function PlanCard({
   isCurrent: boolean;
   onUpgrade: () => void;
 }) {
+  const { fmt: formatMoney } = useCurrency();
   const featured = plan.id === "creator";
   // Creator ("Most popular") stands out more on yearly billing,
   // where the 40% saving makes it the best-value pick.
@@ -701,6 +707,7 @@ function CheckoutModal({
   onClose: () => void;
   onPreviewUpgrade: () => void;
 }) {
+  const { fmt: formatMoney } = useCurrency();
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
   // The $1 first-month offer is monthly-billing only.
   const dueToday =
@@ -869,6 +876,7 @@ function RetentionModal({
   onDecline: () => void;
   onClose: () => void;
 }) {
+  const { fmt: formatMoney } = useCurrency();
   const discounted = retentionNextMonthPrice(plan);
   return (
     <div
