@@ -62,7 +62,10 @@ export function useCurrency() {
     return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, refresh);
   }, []);
   function setCurrency(code: string) {
-    try { window.localStorage.setItem(KEY, code); } catch { /* ignore */ }
+    try {
+      if (code === "AUTO") window.localStorage.removeItem(KEY);
+      else window.localStorage.setItem(KEY, code);
+    } catch { /* ignore */ }
     window.dispatchEvent(new Event(CURRENCY_CHANGED_EVENT));
   }
   function fmt(usd: number): string {
