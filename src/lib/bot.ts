@@ -139,7 +139,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["not posting", "didn't post", "didnt post", "did not post", "not post", "didn't go out", "not go out", "failed", "stuck", "not working", "error"],
     reply:
-      "Sorry about that. Quick checks: 1) Is the platform connected on the Accounts page? YouTube, Facebook + Instagram and TikTok connect on Accounts; automatic publishing still waits on platform approvals, so scheduled posts save in Postbeam until then. 2) Is the platform included in your plan? (Free = YouTube only.) 3) Check the Calendar/Posts page for the post's status and time. For a YouTube test upload, also check whether Google kept it private until Postbeam is audited. If it's still wrong, open a support ticket with the post title and what happened.",
+      "Sorry about that. Quick checks: 1) Is the platform connected on the Accounts page? YouTube, Facebook + Instagram and TikTok connect on Accounts; automatic publishing still waits on platform approvals, so scheduled posts save in Postbeam until then. 2) Is the platform included in your plan? (Free = YouTube only.) 3) Check the Calendar/Posts page for the post's status and time. For a YouTube upload, also check its privacy status on YouTube. If it's still wrong, open a support ticket with the post title and what happened.",
     action: { label: "Open Support", href: "/support" },
   },
   // --- Scheduling / posting ------------------------------------

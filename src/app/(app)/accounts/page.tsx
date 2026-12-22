@@ -737,7 +737,7 @@ export default function AccountsPage() {
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">YouTube — live now.</strong>{" "}
             Google Cloud project + YouTube Data API + OAuth sign-in, working
-            above. Connect your channel and try a private test upload.
+            above. Connect your channel and publish straight from Postbeam.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">Facebook + Instagram — connect above.</strong>{" "}
@@ -959,7 +959,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
             className="mt-6 rounded-xl border border-zinc-900/10 p-4 dark:border-white/10"
           >
             <h3 className="font-semibold text-zinc-900 dark:text-white">
-              🧪 Test upload to YouTube
+              ▶️ Upload to YouTube
             </h3>
             <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
               Prove the connection works: send one video straight to{" "}
@@ -995,7 +995,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   {...dropHandlers}
                   onClick={() => fileInputRef.current?.click()}
                   disabled={upload.uploading}
-                  aria-label="Test upload video — drag and drop, or click to browse"
+                  aria-label="Upload video — drag and drop, or click to browse"
                   className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition disabled:cursor-not-allowed disabled:opacity-60 ${
                     isDragging
                       ? "border-red-400 bg-red-500/15 ring-4 ring-red-500/15"
@@ -1017,7 +1017,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   </span>
                   <span className="mt-0.5 text-xs text-zinc-500">
                     {isDragging
-                      ? "Let go to load it for the test upload"
+                      ? "Let go to load your video"
                       : `or click to browse — MP4 or MOV, up to ${MAX_VIDEO_UPLOAD_LABEL}`}
                   </span>
                 </button>
@@ -1040,7 +1040,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   type="text"
                   value={upload.title}
                   onChange={(e) => upload.setTitle(e.target.value)}
-                  placeholder="e.g. Postbeam test upload"
+                  placeholder="Your video title"
                   maxLength={100}
                   className={inputClass}
                 />
@@ -1069,7 +1069,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
                   type="text"
                   value={upload.tags}
                   onChange={(e) => upload.setTags(e.target.value)}
-                  placeholder="postbeam, test, shorts"
+                  placeholder="shorts, animation, storytime"
                   className={inputClass}
                 />
               </div>
@@ -1147,7 +1147,7 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
               disabled={upload.uploading}
               className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {upload.uploading ? "Uploading…" : "Upload test video"}
+              {upload.uploading ? "Uploading…" : "Publish to YouTube"}
             </button>
           </form>
         </>
