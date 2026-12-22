@@ -471,14 +471,14 @@ export default function AccountsPage() {
           init.error ?? "The upload could not start. Please try again.",
         );
       }
-      const chunkBytes = init.chunkBytes || 8 * 1024 * 1024;
+      const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
 
       // Step 2: stream the file chunk by chunk, resuming on drops.
       let offset = 0;
       let failures = 0;
       while (offset < file.size) {
         const remaining = file.size - offset;
-        const chunk = file.slice(offset, offset + (remaining < chunkBytes * 2 ? remaining : chunkBytes));
+        const chunk = file.slice(offset, offset + chunkBytes);
         try {
           const result = await sendChunk(offset, chunk);
           failures = 0;

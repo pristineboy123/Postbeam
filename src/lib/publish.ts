@@ -10,7 +10,7 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   });
   const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
   if (!initRes.ok || !init.started) throw new Error(init.error ?? "YouTube upload could not start. Connect YouTube in Accounts first.");
-  const chunkBytes = init.chunkBytes || 8 * 1024 * 1024;
+  const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
   let offset = 0;
   while (offset < file.size) {
     const chunk = file.slice(offset, offset + chunkBytes);
