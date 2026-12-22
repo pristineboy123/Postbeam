@@ -199,7 +199,7 @@ function ProfileForm({
       {/* Sticky top bar: ONE Save changes for the whole page,
           top-right beside the current plan, always in reach. */}
       <div className="sticky top-4 z-30 mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-900/10 bg-white/85 px-5 py-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-zinc-950/85">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Profile</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             Your picture, name and personal details.
