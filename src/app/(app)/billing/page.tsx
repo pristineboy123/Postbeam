@@ -161,7 +161,7 @@ export default function BillingPage() {
               {isOwner
                 ? "Every platform and Professional feature, free for the creator account"
                 : current.pricePerMonth === 0
-                  ? "$0 / month"
+                  ? `${formatMoney(0)} / month`
                   : currentPeriod === "yearly"
                     ? `${formatMoney(yearlyPrice(current))} / year (${formatMoney(yearlyMonthlyEquivalent(current))}/month, billed yearly)`
                     : `${formatMoney(current.pricePerMonth)} / month`}
@@ -335,7 +335,7 @@ export default function BillingPage() {
                   {plan.name}
                   <span className="block text-xs font-normal">
                     {plan.pricePerMonth === 0
-                      ? "$0/mo"
+                      ? `${formatMoney(0)}/mo`
                       : period === "yearly"
                         ? `${formatMoney(yearlyPrice(plan))}/year`
                         : `${formatMoney(plan.pricePerMonth)}/mo`}
@@ -597,7 +597,7 @@ function PlanCard({
         {plan.pricePerMonth === 0 ? (
           <p className="flex items-baseline gap-2">
             <span className="text-4xl font-extrabold text-zinc-900 dark:text-white">
-              $0
+              {formatMoney(0)}
             </span>
             <span className="text-sm text-zinc-500">/ month</span>
           </p>
@@ -621,20 +621,20 @@ function PlanCard({
           <>
             <p className="flex flex-wrap items-baseline gap-2">
               <span className="text-4xl font-extrabold text-zinc-900 dark:text-white">
-                ${plan.firstMonthPrice}
+                {formatMoney(plan.firstMonthPrice)}
               </span>
               <span className="text-sm text-zinc-500">
-                first month, then ${plan.pricePerMonth}/month
+                first month, then {formatMoney(plan.pricePerMonth)}/month
               </span>
             </p>
             <span className="mt-2 inline-block rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              First-timer offer: $1 first month
+              First-timer offer: {formatMoney(plan.firstMonthPrice)} first month
             </span>
           </>
         ) : (
           <p className="flex items-baseline gap-2">
             <span className="text-4xl font-extrabold text-zinc-900 dark:text-white">
-              ${plan.pricePerMonth}
+              {formatMoney(plan.pricePerMonth)}
             </span>
             <span className="text-sm text-zinc-500">/ month</span>
           </p>
@@ -683,7 +683,7 @@ function PlanCard({
         >
           Upgrade to {plan.name}
           {period === "monthly" && plan.firstMonthPrice !== undefined
-            ? ` — $${plan.firstMonthPrice} first month`
+            ? ` — ${formatMoney(plan.firstMonthPrice)} first month`
             : ""}
         </button>
       )}
