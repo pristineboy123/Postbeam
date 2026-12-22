@@ -14,10 +14,13 @@
  * (postbeamhq@gmail.com), checked server-side. There is no
  * preview unlock link; it was removed at the owner's direction.
  *
- * Real data only: owner row, this browser's posts/tickets/
- * cancel answer. Member database + Stripe are not connected
- * yet, so members = 1 (owner), MRR = $0, plan counts show the
- * owner only, cancel reasons show only real answers.
+ * Real data only: every registered member from the Neon
+ * database (via /api/admin/members, owner-only), this
+ * browser's posts/tickets/cancel answer. Stripe is not
+ * connected yet, so MRR sums real paid-plan prices and is
+ * labelled as collected once Stripe lands. When DATABASE_URL
+ * is absent the panel says database-not-connected instead of
+ * crashing.
  */
 
 import Link from "next/link";
@@ -41,10 +44,25 @@ import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 
-/** Real plan counts: owner only until member database lands. */
-const PLAN_COUNTS: Record<PlanId, number> = {
-  free: 0, basic: 0, creator: 0, professional: 1,
-};
+/** One registered member row from /api/admin/members. */
+interface AdminMember {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  plan: string;
+  status: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
+interface MembersResponse {
+  databaseConnected: boolean;
+  databaseError?: boolean;
+  totalMembers: number;
+  planCounts: Record<string, number>;
+  members: AdminMember[];
+}
 
 /** Cancel-survey categories; counts come only from real answers. */
 const CANCEL_REASONS: string[] = [
@@ -146,13 +164,27 @@ export default function AdminPage() {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [selectedMember, setSelectedMember] = useState<{
     name: string; username: string; email: string; plan: string;
-    joined: string; status: string;
+    joined: string; status: string; avatarUrl?: string | null;
   } | null>(null);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [lastCancel, setLastCancel] = useState<CancelReasonRecord | null>(null);
+  const [membersData, setMembersData] = useState<MembersResponse | null>(null);
+
+  // Real registered members from the Neon database.
+  useEffect(() => {
+    if (!isOwner) return;
+    let cancelled = false;
+    fetch("/api/admin/members", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: MembersResponse | null) => {
+        if (!cancelled && data) setMembersData(data);
+      })
+      .catch(() => { /* banner explains database state */ });
+    return () => { cancelled = true; };
+  }, [isOwner]);
 
   // The old preview unlock is retired — clear its flag so it
   // can never show Admin again on this browser.
@@ -188,7 +220,23 @@ export default function AdminPage() {
     notFound();
   }
 
-  const totalMembers = Object.values(PLAN_COUNTS).reduce((a, b) => a + b, 0);
+  const databaseConnected = membersData?.databaseConnected === true;
+  const dbMembers = membersData?.members ?? [];
+  const ownerEmail = (session?.user?.email ?? OWNER_EMAIL).toLowerCase();
+  // Owner row deduped: if the database already has the owner,
+  // that real row is the owner row; otherwise show the local
+  // owner row so the panel is never empty for Pristine.
+  const ownerInDb = dbMembers.some(
+    (m) => m.email.toLowerCase() === ownerEmail,
+  );
+  const planCounts: Record<PlanId, number> = {
+    free: 0, basic: 0, creator: 0, professional: 0,
+  };
+  for (const m of dbMembers) {
+    if (m.plan in planCounts) planCounts[m.plan as PlanId] += 1;
+  }
+  if (!ownerInDb) planCounts.professional += 1;
+  const totalMembers = dbMembers.length + (ownerInDb ? 0 : 1);
   // Members list: search by username/email/name, show 10 max
   // until "See all" (top right) expands the full list.
   const memberQuery = memberSearch.trim().toLowerCase().replace(/^@/, "");
@@ -197,14 +245,29 @@ export default function AdminPage() {
     name.toLowerCase().includes(memberQuery) ||
     username.toLowerCase().includes(memberQuery) ||
     email.toLowerCase().includes(memberQuery);
-  const ownerEmail = session?.user?.email ?? OWNER_EMAIL;
-  const ownerName = profile.name || "Pristine";
+  const usernameOf = (email: string) =>
+    email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
+  const ownerName = profile.name || session?.user?.name || "Pristine";
   const ownerUsername = profile.username || "pristine";
-  const ownerMatches = matchesMember(ownerName, ownerUsername, ownerEmail);
-  const totalMatching = ownerMatches ? 1 : 0;
-  const showingCount = totalMatching;
-  // MRR: $0 until Stripe connects (owner pays nothing).
-  const mrr = 0;
+  const ownerMatches =
+    !ownerInDb && matchesMember(ownerName, ownerUsername, ownerEmail);
+  const matchingDbMembers = dbMembers.filter((m) =>
+    matchesMember(m.name || m.email, usernameOf(m.email), m.email),
+  );
+  const totalMatching = matchingDbMembers.length + (ownerMatches ? 1 : 0);
+  const visibleDbMembers = showAllMembers
+    ? matchingDbMembers
+    : matchingDbMembers.slice(0, ownerMatches ? 9 : 10);
+  const showingCount = visibleDbMembers.length + (ownerMatches ? 1 : 0);
+  // MRR: sum of real paid-plan prices (owner excluded — he
+  // pays nothing). Collected revenue starts with Stripe.
+  const mrr = dbMembers
+    .filter((m) => m.email.toLowerCase() !== ownerEmail)
+    .reduce(
+      (sum, m) =>
+        sum + (PLANS.find((plan) => plan.id === m.plan)?.pricePerMonth ?? 0),
+      0,
+    );
   const scheduled = posts.filter((p) => p.status === "scheduled").length;
   const posted = posts.filter((p) => p.status === "posted").length;
   const drafts = posts.filter((p) => p.status === "draft").length;
@@ -217,7 +280,7 @@ export default function AdminPage() {
     highlight: lastCancel?.reason === reason,
   })).filter((row) => row.count > 0);
   const cancelMax = Math.max(...cancelRows.map((r) => r.count), 1);
-  const planMax = Math.max(...Object.values(PLAN_COUNTS), 1);
+  const planMax = Math.max(...Object.values(planCounts), 1);
 
   return (
     <div id="overview" className="scroll-mt-24">
@@ -233,8 +296,11 @@ export default function AdminPage() {
             <strong className="font-semibold">Owner only.</strong> This panel is
             hidden from every member — you are seeing it because you
             signed in as the owner ({OWNER_EMAIL}). Numbers below are
-            real: member database and Stripe are not connected yet, so
-            members show you only and MRR is $0 until they land.
+            real: {databaseConnected
+              ? "every registered member from the database is listed below. Stripe is not connected yet, so MRR shows paid-plan value, collected once Stripe lands."
+              : membersData
+                ? "the member database is not connected yet (DATABASE_URL missing on Vercel), so only your owner row shows. Connect Neon and every registration appears here."
+                : "loading registered members from the database…"}
           </p>
         </div>
         <p className="mt-2 text-xs leading-relaxed opacity-80">
@@ -247,13 +313,13 @@ export default function AdminPage() {
         <OverviewCard
           label="Members"
           value={String(totalMembers)}
-          hint="You, the owner. Member count grows when the member database connects."
+          hint={databaseConnected ? "Every Google registration, from the database." : "Database not connected yet — showing you, the owner."}
           badge="real"
         />
         <OverviewCard
           label="Monthly recurring revenue (MRR)"
           value={formatMoney(mrr)}
-          hint="No payments connected yet. Real MRR comes from Stripe."
+          hint="Paid-plan value of real members. Collected revenue starts when Stripe connects."
           badge="real"
         />
         <OverviewCard
@@ -290,16 +356,16 @@ export default function AdminPage() {
             <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Real members per plan. Owner has Professional access; paid MRR starts with Stripe.
+            Real members per plan. Owner has Professional access; collected MRR starts with Stripe.
           </p>
           <div className="mt-4 space-y-4">
             {PLANS.map((plan) => (
               <BarRow
                 key={plan.id}
                 label={`${plan.name} plan`}
-                count={PLAN_COUNTS[plan.id]}
+                count={planCounts[plan.id]}
                 max={planMax}
-                detail={plan.pricePerMonth > 0 ? "$0/mo collected" : "free"}
+                detail={plan.pricePerMonth > 0 ? `${formatMoney(planCounts[plan.id] * plan.pricePerMonth)}/mo` : "free"}
               />
             ))}
           </div>
@@ -434,6 +500,72 @@ export default function AdminPage() {
                 </td>
               </tr>
               )}
+              {/* Registered members from the database */}
+              {visibleDbMembers.map((member) => {
+                const isOwnerRow =
+                  member.email.toLowerCase() === ownerEmail;
+                const username = isOwnerRow
+                  ? ownerUsername
+                  : usernameOf(member.email);
+                const displayName = member.name || username;
+                const joined = member.createdAt
+                  ? new Date(member.createdAt).toLocaleDateString(undefined, {
+                      day: "numeric", month: "short", year: "numeric",
+                    })
+                  : "—";
+                const planName =
+                  PLANS.find((plan) => plan.id === member.plan)?.name ??
+                  member.plan;
+                return (
+                  <tr
+                    key={member.id}
+                    className={`cursor-pointer transition hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] ${isOwnerRow ? "bg-emerald-400/[0.06]" : ""}`}
+                    onClick={() =>
+                      setSelectedMember({
+                        name: displayName,
+                        username,
+                        email: member.email,
+                        plan: planName,
+                        joined,
+                        status: isOwnerRow
+                          ? `${member.status} · owner`
+                          : member.status,
+                        avatarUrl: member.avatarUrl,
+                      })
+                    }
+                  >
+                    <td className="py-3 pr-4">
+                      <span className="flex items-center gap-3">
+                        <Avatar src={member.avatarUrl} name={displayName} size={32} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-zinc-900 dark:text-white">
+                            {displayName}{" "}
+                            {isOwnerRow && (
+                              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                (you · owner)
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-xs text-zinc-500">
+                            @{username} · {member.email}
+                          </span>
+                        </span>
+                      </span>
+                    </td>
+                    <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
+                      {planName}
+                    </td>
+                    <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
+                      {joined}
+                    </td>
+                    <td className="py-3">
+                      <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                        {member.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
               {totalMatching === 0 && (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-sm text-zinc-500">
@@ -449,7 +581,7 @@ export default function AdminPage() {
           <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar src={profile.avatarDataUrl} name={selectedMember.name} size={44} />
+                <Avatar src={selectedMember.avatarUrl || profile.avatarDataUrl} name={selectedMember.name} size={44} />
                 <div>
                   <p className="font-semibold text-zinc-900 dark:text-white">
                     {selectedMember.name}

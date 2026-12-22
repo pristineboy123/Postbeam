@@ -295,7 +295,7 @@ function ProfileForm({
                 <input
                   value={form.name}
                   onChange={(e) => update("name", e.target.value)}
-                  placeholder="Pristine"
+                  placeholder="Your name"
                   className={inputClass}
                 />
               </label>
@@ -310,7 +310,7 @@ function ProfileForm({
                     onChange={(e) =>
                       update("username", e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))
                     }
-                    placeholder="pristine"
+                    placeholder="yourusername"
                     className={`${inputClass} mt-0 pl-7`}
                   />
                 </span>
@@ -443,7 +443,8 @@ function ProfileForm({
             </div>
             <p className="mt-3 text-xs leading-relaxed text-zinc-500">
               Signing out ends your Google session in Postbeam.
-              Account deletion activates with the member database.
+              Deleting removes your account and disconnects your
+              platforms in Postbeam.
             </p>
           </section>
     </div>
@@ -726,14 +727,48 @@ function ToggleRow({
   );
 }
 
-/** Delete account: confirm modal with an honest note. */
+/** Delete account: type-to-confirm, then real deletion. */
 function DeleteAccountButton() {
+  const session = useSession();
   const [open, setOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState("");
+  const isOwner = session?.isOwner === true;
+
+  async function onDelete() {
+    setDeleting(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/delete-account", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as {
+        deleted?: boolean; error?: string;
+      };
+      if (!res.ok || !data.deleted) {
+        setError(data.error || "Deletion did not finish. Please try again.");
+        setDeleting(false);
+        return;
+      }
+      // Clear every Postbeam key in this browser.
+      try {
+        for (const key of Object.keys(window.localStorage)) {
+          if (key.startsWith("postbeam") || key.startsWith("pristine-")) {
+            window.localStorage.removeItem(key);
+          }
+        }
+      } catch { /* private browsing */ }
+      window.location.href = "/?deleted=1";
+    } catch {
+      setError("Deletion did not finish. Check your connection and try again.");
+      setDeleting(false);
+    }
+  }
+
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); setConfirmText(""); setError(""); }}
         className="rounded-xl border border-red-400/40 px-4 py-2.5 text-sm font-medium text-red-700 dark:text-red-300 transition hover:bg-red-400/10"
       >
         Delete account
@@ -744,7 +779,7 @@ function DeleteAccountButton() {
           role="dialog"
           aria-modal="true"
           aria-label="Delete account"
-          onClick={() => setOpen(false)}
+          onClick={() => !deleting && setOpen(false)}
         >
           <div
             className="w-full max-w-md rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
@@ -753,19 +788,66 @@ function DeleteAccountButton() {
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
               Delete your account?
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Real accounts are not connected yet, so there is nothing to
-              delete on a server. Your posts and profile currently live only
-              in this browser. Account deletion will be available here once
-              sign-in is live.
-            </p>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
-            >
-              Keep my account
-            </button>
+            {isOwner ? (
+              <>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  The owner account cannot be deleted — it controls
+                  Postbeam Admin. Sign in with a member account to
+                  delete that account instead.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
+                >
+                  Keep my account
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  This permanently deletes your Postbeam account
+                  {session?.user?.email ? ` (${session.user.email})` : ""},
+                  disconnects YouTube, TikTok, Facebook and Instagram
+                  in Postbeam, and clears your Postbeam data in this
+                  browser. Videos already posted stay on those
+                  platforms. This cannot be undone.
+                </p>
+                <label className="mt-4 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                  Type DELETE to confirm
+                  <input
+                    value={confirmText}
+                    onChange={(e) => setConfirmText(e.target.value)}
+                    placeholder="DELETE"
+                    autoComplete="off"
+                    className={`${inputClass} mt-1.5`}
+                  />
+                </label>
+                {error && (
+                  <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-400/10 px-3.5 py-2.5 text-sm text-red-700 dark:text-red-300">
+                    {error}
+                  </p>
+                )}
+                <div className="mt-5 grid gap-2.5">
+                  <button
+                    type="button"
+                    disabled={confirmText !== "DELETE" || deleting}
+                    onClick={() => void onDelete()}
+                    className="w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {deleting ? "Deleting…" : "Permanently delete my account"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setOpen(false)}
+                    className="w-full rounded-xl border border-zinc-900/15 px-5 py-3 text-sm font-medium text-zinc-700 transition hover:bg-zinc-900/5 disabled:opacity-40 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
+                  >
+                    Keep my account
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -832,15 +914,25 @@ function SocialHandlesSection({
           </label>
         ))}
       </div>
-      <Link
-        href={`/u/${form.username || "pristine"}`}
-        className="mt-5 inline-block rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
-      >
-        Preview link-in-bio →
-      </Link>
+      {form.username ? (
+        <Link
+          href={`/u/${form.username}`}
+          className="mt-5 inline-block rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
+        >
+          Preview link-in-bio →
+        </Link>
+      ) : (
+        <span
+          aria-disabled="true"
+          className="mt-5 inline-block cursor-not-allowed rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-400 dark:border-white/15"
+        >
+          Preview link-in-bio →
+        </span>
+      )}
       <p className="mt-2 text-xs text-zinc-500">
-        Opens /u/{form.username || "pristine"} — save first if you just
-        changed your username or handles.
+        {form.username
+          ? `Opens /u/${form.username} — save first if you just changed your username or handles.`
+          : "Set a username above to enable your /u/yourusername link-in-bio page."}
       </p>
     </section>
   );

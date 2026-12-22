@@ -23,6 +23,9 @@ import {
 } from "@/lib/bot";
 
 const SESSION_KEY = "postbeam-beam-chat-v1";
+const POS_KEY = "postbeam-beam-pos-v1";
+const EDGE = 20;
+const DRAG_THRESHOLD = 6;
 
 export default function ChatWidget() {
   const [onAdmin] = useState(
@@ -38,6 +41,98 @@ export default function ChatWidget() {
   const [typing, setTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // Draggable Beam button: null = default bottom-right corner.
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<{
+    pointerId: number; startX: number; startY: number;
+    originX: number; originY: number; moved: boolean;
+  } | null>(null);
+
+  const clampPos = (x: number, y: number) => {
+    const w = buttonRef.current?.offsetWidth ?? 132;
+    const h = buttonRef.current?.offsetHeight ?? 50;
+    return {
+      x: Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - w - EDGE)),
+      y: Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - h - EDGE)),
+    };
+  };
+
+  // Restore saved position (clamped to this viewport).
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(POS_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { x?: number; y?: number };
+        if (typeof saved.x === "number" && typeof saved.y === "number") {
+          setPos(clampPos(saved.x, saved.y));
+        }
+      }
+    } catch { /* default corner */ }
+    const onResize = () =>
+      setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function onPointerDown(e: React.PointerEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX, startY: e.clientY,
+      originX: rect.left, originY: rect.top,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    drag.moved = true;
+    setPos(clampPos(drag.originX + dx, drag.originY + dy));
+  }
+  function onPointerUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (!drag.moved) {
+      setOpen(true); // tap/click, not a drag
+      return;
+    }
+    // Snap to the nearest horizontal edge, persist position.
+    setPos((prev) => {
+      if (!prev) return prev;
+      const w = buttonRef.current?.offsetWidth ?? 132;
+      const snapped = clampPos(
+        prev.x + w / 2 < window.innerWidth / 2
+          ? EDGE
+          : window.innerWidth - w - EDGE,
+        prev.y,
+      );
+      try {
+        window.localStorage.setItem(POS_KEY, JSON.stringify(snapped));
+      } catch { /* private browsing */ }
+      return snapped;
+    });
+  }
+
+  // Chat panel anchored near the button, clamped on-screen.
+  const panelStyle = (): React.CSSProperties => {
+    if (!pos || typeof window === "undefined") return {};
+    const width = Math.min(380, window.innerWidth - 16);
+    const height = Math.min(560, window.innerHeight - 16);
+    const btnH = buttonRef.current?.offsetHeight ?? 50;
+    const left = Math.min(Math.max(8, pos.x), window.innerWidth - width - 8);
+    const above = pos.y - height - 12;
+    const top = above >= 8
+      ? above
+      : Math.min(pos.y + btnH + 12, window.innerHeight - height - 8);
+    return { left, top: Math.max(8, top), width, height };
+  };
 
   // Restore the conversation from this tab session, if any.
   useEffect(() => {
@@ -95,11 +190,16 @@ export default function ChatWidget() {
       {/* Floating open button — red P + chat badge */}
       {!open && (
         <button
+          ref={buttonRef}
           type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Chat with Beam, the Postbeam assistant"
-          title="Chat with Beam"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full bg-red-600 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg shadow-red-600/30 transition hover:scale-105 hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => { dragRef.current = null; }}
+          aria-label="Chat with Beam, the Postbeam assistant (drag to move)"
+          title="Chat with Beam — drag to move"
+          style={pos ? { left: pos.x, top: pos.y } : undefined}
+          className={`fixed z-50 flex touch-none select-none items-center gap-2 rounded-full bg-red-600 py-2 pl-2 pr-4 text-sm font-semibold text-white shadow-lg shadow-red-600/30 hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-400 ${pos ? "" : "bottom-5 right-5"}`}
         >
           <Avatar name="Beam" size={34} className="ring-white/40" />
           Chat
@@ -111,7 +211,8 @@ export default function ChatWidget() {
       {open && (
         <section
           aria-label="Chat with Beam, the Postbeam assistant"
-          className="fixed bottom-0 right-0 z-50 flex h-[min(560px,100dvh)] w-full flex-col overflow-hidden border border-zinc-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-950 sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[380px] sm:rounded-3xl"
+          style={panelStyle()}
+          className={`fixed z-50 flex flex-col overflow-hidden rounded-3xl border border-zinc-900/10 bg-white shadow-2xl dark:border-white/10 dark:bg-zinc-950 ${pos ? "" : "bottom-0 right-0 h-[min(560px,100dvh)] w-full sm:bottom-5 sm:right-5 sm:h-[560px] sm:w-[380px]"}`}
         >
           {/* Header */}
           <header className="flex items-center gap-3 border-b border-zinc-900/10 bg-zinc-900/[0.03] px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">

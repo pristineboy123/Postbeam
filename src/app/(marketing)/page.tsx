@@ -256,6 +256,7 @@ function ReferralBanner() {
 function AuthBanner() {
   const searchParams = useSearchParams();
   const auth = searchParams.get("auth");
+  const deleted = searchParams.get("deleted");
   const messages: Record<string, string> = {
     cancelled: "Google sign-in was cancelled — no account was created.",
     error: "Google sign-in did not finish. Please try again.",
@@ -264,6 +265,17 @@ function AuthBanner() {
     "not-configured":
       "Google sign-in is not configured on this server yet (missing Google keys).",
   };
+  if (deleted === "1") {
+    return (
+      <div
+        role="status"
+        className="fade-up mx-auto mb-10 flex max-w-2xl flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-5 py-3 text-center text-sm text-emerald-800 dark:text-emerald-100"
+      >
+        <span aria-hidden>✓</span>
+        <span>Your Postbeam account was deleted. You can create a new one anytime.</span>
+      </div>
+    );
+  }
   if (!auth || !messages[auth]) return null;
   return (
     <div
@@ -466,7 +478,7 @@ export default function LandingPage() {
               />
               <p className="mt-3 text-sm font-medium text-zinc-700 dark:text-zinc-300">
                 {session?.signedIn
-                  ? `Welcome back, ${session.user?.name ?? "creator"}`
+                  ? `You're signed in${session.user?.name ? `, ${session.user.name}` : ""}`
                   : "Create your account"}
               </p>
               <p className="mt-0.5 max-w-full truncate text-xs text-zinc-500">
@@ -495,6 +507,7 @@ export default function LandingPage() {
               </a>
             )}
 
+            {!session?.signedIn && (
             <button
               type="button"
               onClick={() => setNotice("Apple")}
@@ -503,6 +516,7 @@ export default function LandingPage() {
               <AppleIcon />
               Continue with Apple
             </button>
+            )}
 
             {session?.signedIn && (
               <button
@@ -525,9 +539,11 @@ export default function LandingPage() {
               </div>
             )}
 
-            <p className="mt-4 text-xs text-zinc-500">
-              Free to start · No credit card
-            </p>
+            {!session?.signedIn && (
+              <p className="mt-4 text-xs text-zinc-500">
+                Free to start · No credit card
+              </p>
+            )}
           </div>
         </header>
 

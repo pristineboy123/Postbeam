@@ -7,6 +7,7 @@ import {
   GOOGLE_VERIFIER_COOKIE,
 } from "@/lib/server/auth";
 import { clearCookie, timingSafeEqual } from "@/lib/server/youtube";
+import { upsertMember } from "@/lib/server/db";
 
 /**
  * GET /api/auth/google/callback
@@ -43,6 +44,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const session = await exchangeGoogleCode(config, code, verifier);
+    // Record the member in Neon (non-blocking: upsertMember
+    // never throws, and sign-in proceeds without a database).
+    await upsertMember(session).catch(() => false);
     const response = finish("/dashboard?welcome=google");
     await writeSession(response, request, session, config);
     return response;
