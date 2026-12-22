@@ -24,15 +24,99 @@ export interface TicketReply {
   from: "owner" | "member";
 }
 
+export interface SupportMessage {
+  id: string;
+  ticketId: string;
+  sender: "member" | "support";
+  body: string;
+  createdAt: string;
+}
+
 export interface SupportTicket {
   id: string;
+  memberId?: string;
+  memberName?: string;
   category: TicketCategory;
   subject: string;
   message: string;
   email: string;
   status: TicketStatus;
   createdAt: string;
+  updatedAt?: string;
+  memberUnread?: boolean;
+  supportUnread?: boolean;
+  messages?: SupportMessage[];
   replies?: TicketReply[];
+}
+
+export interface SupportTicketCounts {
+  total: number;
+  open: number;
+  answered: number;
+  closed: number;
+  unread: number;
+}
+
+export function normalizeDbTicket(raw: Record<string, unknown>): SupportTicket {
+  const messages = Array.isArray(raw.messages)
+    ? (raw.messages as SupportMessage[])
+    : [];
+  return {
+    id: String(raw.id ?? ""),
+    memberId: raw.memberId ? String(raw.memberId) : undefined,
+    memberName: raw.memberName ? String(raw.memberName) : undefined,
+    category: (TICKET_CATEGORIES.includes(raw.category as TicketCategory)
+      ? raw.category
+      : "Other") as TicketCategory,
+    subject: String(raw.subject ?? ""),
+    message: messages.find((m) => m.sender === "member")?.body ?? messages[0]?.body ?? "",
+    email: String(raw.email ?? ""),
+    status: (["Open", "Answered", "Closed"].includes(String(raw.status))
+      ? raw.status
+      : "Open") as TicketStatus,
+    createdAt: String(raw.createdAt ?? new Date().toISOString()),
+    updatedAt: raw.updatedAt ? String(raw.updatedAt) : undefined,
+    memberUnread: Boolean(raw.memberUnread),
+    supportUnread: Boolean(raw.supportUnread),
+    messages,
+  };
+}
+
+export async function fetchSupportTickets(scope?: "all"): Promise<{
+  tickets: SupportTicket[];
+  counts: SupportTicketCounts | null;
+}> {
+  const res = await fetch(`/api/support/tickets${scope === "all" ? "?scope=all" : ""}`, {
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new Error(String(data.error ?? "Could not load support tickets."));
+  return {
+    tickets: Array.isArray(data.tickets)
+      ? (data.tickets as Array<Record<string, unknown>>).map(normalizeDbTicket)
+      : [],
+    counts: (data.counts as SupportTicketCounts | undefined) ?? null,
+  };
+}
+
+export async function postSupportTicketAction(
+  id: string,
+  payload: Record<string, unknown>,
+): Promise<SupportTicket> {
+  const res = await fetch(`/api/support/tickets/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new Error(String(data.error ?? "Support action failed."));
+  return normalizeDbTicket((data.ticket ?? {}) as Record<string, unknown>);
+}
+
+export function clearLocalTickets(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(TICKETS_CHANGED_EVENT));
 }
 
 const STORAGE_KEY = "postbeam-support-tickets-v1";

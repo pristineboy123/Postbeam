@@ -93,6 +93,30 @@ async function ensureMembersTable(
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
       await sql`
+        CREATE TABLE IF NOT EXISTS support_tickets (
+          id TEXT PRIMARY KEY,
+          member_id TEXT NOT NULL,
+          email TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'Other',
+          subject TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'Open',
+          legacy_id TEXT,
+          member_unread BOOLEAN NOT NULL DEFAULT false,
+          support_unread BOOLEAN NOT NULL DEFAULT true,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS support_tickets_legacy_idx ON support_tickets (member_id, legacy_id) WHERE legacy_id IS NOT NULL`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS support_messages (
+          id TEXT PRIMARY KEY,
+          ticket_id TEXT NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+          sender TEXT NOT NULL CHECK (sender IN ('member','support')),
+          body TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS support_messages_ticket_idx ON support_messages (ticket_id, created_at)`;
+      await sql`
         CREATE TABLE IF NOT EXISTS refund_records (
           id TEXT PRIMARY KEY,
           member_id TEXT NOT NULL,
@@ -391,4 +415,242 @@ export async function getDeletionFeedbackSummary(): Promise<DeletionFeedbackSumm
           : String(row.created_at ?? ""),
     })),
   };
+}
+
+export type SupportTicketStatus = "Open" | "Answered" | "Closed";
+
+export interface SupportMessageRow {
+  id: string;
+  ticketId: string;
+  sender: "member" | "support";
+  body: string;
+  createdAt: string;
+}
+
+export interface SupportTicketRow {
+  id: string;
+  memberId: string;
+  email: string;
+  memberName: string;
+  category: string;
+  subject: string;
+  status: SupportTicketStatus;
+  memberUnread: boolean;
+  supportUnread: boolean;
+  createdAt: string;
+  updatedAt: string;
+  messages: SupportMessageRow[];
+}
+
+function isoValue(v: unknown): string {
+  return v instanceof Date ? v.toISOString() : v ? String(v) : "";
+}
+
+function mapSupportTicket(row: Record<string, unknown>): SupportTicketRow {
+  const status = String(row.status ?? "Open");
+  return {
+    id: String(row.id),
+    memberId: String(row.member_id),
+    email: String(row.email ?? ""),
+    memberName: String(row.member_name ?? ""),
+    category: String(row.category ?? "Other"),
+    subject: String(row.subject ?? ""),
+    status: status === "Answered" || status === "Closed" ? status : "Open",
+    memberUnread: Boolean(row.member_unread),
+    supportUnread: Boolean(row.support_unread),
+    createdAt: isoValue(row.created_at),
+    updatedAt: isoValue(row.updated_at),
+    messages: [],
+  };
+}
+
+async function attachSupportMessages(
+  sql: NeonQueryFunction<false, false>,
+  tickets: SupportTicketRow[],
+): Promise<SupportTicketRow[]> {
+  if (tickets.length === 0) return tickets;
+  const ids = tickets.map((t) => t.id);
+  const rows = (await sql.query(
+    `SELECT id, ticket_id, sender, body, created_at FROM support_messages
+     WHERE ticket_id = ANY($1::text[]) ORDER BY created_at ASC`,
+    [ids],
+  )) as Array<Record<string, unknown>>;
+  const byTicket = new Map(tickets.map((t) => [t.id, t]));
+  for (const row of rows) {
+    byTicket.get(String(row.ticket_id))?.messages.push({
+      id: String(row.id),
+      ticketId: String(row.ticket_id),
+      sender: row.sender === "support" ? "support" : "member",
+      body: String(row.body ?? ""),
+      createdAt: isoValue(row.created_at),
+    });
+  }
+  return tickets;
+}
+
+const SUPPORT_TICKET_SELECT = `
+  SELECT t.id, t.member_id, t.email, COALESCE(m.name, '') AS member_name,
+    t.category, t.subject, t.status, t.member_unread, t.support_unread,
+    t.created_at, t.updated_at
+  FROM support_tickets t
+  LEFT JOIN members m ON m.id = t.member_id`;
+
+export async function createSupportTicket(input: {
+  memberId: string;
+  email: string;
+  category: string;
+  subject: string;
+  message: string;
+  legacyId?: string | null;
+  status?: SupportTicketStatus;
+  createdAt?: string | null;
+  replies?: Array<{ body: string; at?: string; from?: string }>;
+}): Promise<SupportTicketRow> {
+  const sql = getSql();
+  if (!sql) throw new Error("DATABASE_URL is not set on the server.");
+  await ensureMembersTable(sql);
+  if (input.legacyId) {
+    const existing = await getSupportTicketByLegacy(input.memberId, input.legacyId);
+    if (existing) return existing;
+  }
+  let ticketId = "";
+  for (let attempt = 0; attempt < 20 && !ticketId; attempt++) {
+    const candidate = `PB-${Math.floor(1000 + Math.random() * 9000)}`;
+    const rows = (await sql`
+      INSERT INTO support_tickets
+        (id, member_id, email, category, subject, status, legacy_id,
+         member_unread, support_unread, created_at, updated_at)
+      VALUES (${candidate}, ${input.memberId}, ${input.email.toLowerCase()},
+        ${input.category}, ${input.subject}, ${input.status ?? "Open"},
+        ${input.legacyId ?? null}, false, true,
+        COALESCE(${input.createdAt ?? null}::timestamptz, now()),
+        COALESCE(${input.createdAt ?? null}::timestamptz, now()))
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id`) as unknown[];
+    if (rows.length > 0) ticketId = candidate;
+  }
+  if (!ticketId) throw new Error("Could not create a ticket number. Please try again.");
+  await sql`
+    INSERT INTO support_messages (id, ticket_id, sender, body, created_at)
+    VALUES (${crypto.randomUUID()}, ${ticketId}, 'member', ${input.message},
+      COALESCE(${input.createdAt ?? null}::timestamptz, now()))`;
+  for (const reply of input.replies ?? []) {
+    if (!reply.body?.trim()) continue;
+    await sql`
+      INSERT INTO support_messages (id, ticket_id, sender, body, created_at)
+      VALUES (${crypto.randomUUID()}, ${ticketId},
+        ${reply.from === "owner" || reply.from === "support" ? "support" : "member"},
+        ${reply.body.trim()},
+        COALESCE(${reply.at ?? null}::timestamptz, now()))`;
+  }
+  const ticket = await getSupportTicket(ticketId);
+  if (!ticket) throw new Error("Ticket was created but could not be loaded.");
+  return ticket;
+}
+
+async function getSupportTicketByLegacy(
+  memberId: string,
+  legacyId: string,
+): Promise<SupportTicketRow | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${SUPPORT_TICKET_SELECT} WHERE t.member_id = $1 AND t.legacy_id = $2 LIMIT 1`,
+    [memberId, legacyId],
+  )) as Array<Record<string, unknown>>;
+  if (!rows[0]) return null;
+  return (await attachSupportMessages(sql, [mapSupportTicket(rows[0])]))[0];
+}
+
+export async function listSupportTicketsForMember(
+  memberId: string,
+  email: string,
+): Promise<SupportTicketRow[]> {
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${SUPPORT_TICKET_SELECT}
+     WHERE t.member_id = $1 OR lower(t.email) = $2
+     ORDER BY t.updated_at DESC LIMIT 200`,
+    [memberId, email.toLowerCase()],
+  )) as Array<Record<string, unknown>>;
+  return attachSupportMessages(sql, rows.map(mapSupportTicket));
+}
+
+export async function listAllSupportTickets(): Promise<SupportTicketRow[]> {
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${SUPPORT_TICKET_SELECT} ORDER BY t.updated_at DESC LIMIT 500`,
+  )) as Array<Record<string, unknown>>;
+  return attachSupportMessages(sql, rows.map(mapSupportTicket));
+}
+
+export async function getSupportTicket(id: string): Promise<SupportTicketRow | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql.query(
+    `${SUPPORT_TICKET_SELECT} WHERE t.id = $1 LIMIT 1`,
+    [id],
+  )) as Array<Record<string, unknown>>;
+  if (!rows[0]) return null;
+  return (await attachSupportMessages(sql, [mapSupportTicket(rows[0])]))[0];
+}
+
+export async function addSupportMessage(
+  ticketId: string,
+  sender: "member" | "support",
+  body: string,
+): Promise<SupportTicketRow | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  await sql`
+    INSERT INTO support_messages (id, ticket_id, sender, body)
+    VALUES (${crypto.randomUUID()}, ${ticketId}, ${sender}, ${body})`;
+  if (sender === "support") {
+    await sql`
+      UPDATE support_tickets
+      SET status = 'Answered', member_unread = true, support_unread = false,
+          updated_at = now()
+      WHERE id = ${ticketId}`;
+  } else {
+    await sql`
+      UPDATE support_tickets
+      SET status = 'Open', member_unread = false, support_unread = true,
+          updated_at = now()
+      WHERE id = ${ticketId}`;
+  }
+  return getSupportTicket(ticketId);
+}
+
+export async function setSupportTicketStatus(
+  ticketId: string,
+  status: SupportTicketStatus,
+): Promise<SupportTicketRow | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  await sql`
+    UPDATE support_tickets SET status = ${status}, updated_at = now()
+    WHERE id = ${ticketId}`;
+  return getSupportTicket(ticketId);
+}
+
+export async function markSupportTicketRead(
+  ticketId: string,
+  viewer: "member" | "support",
+): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  if (viewer === "support") {
+    await sql`UPDATE support_tickets SET support_unread = false WHERE id = ${ticketId}`;
+  } else {
+    await sql`UPDATE support_tickets SET member_unread = false WHERE id = ${ticketId}`;
+  }
 }

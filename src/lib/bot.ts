@@ -25,7 +25,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["talk to support", "human", "agent", "real person", "help me", "issue", "problem", "complaint"],
     reply:
-      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Heads-up: the support inbox connection is the next step, so tickets are saved in your browser until the support inbox connects.",
+      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Your ticket goes straight to Postbeam Support and replies appear under My tickets on the Support page.",
     action: { label: "Open Support", href: "/support" },
   },
   {

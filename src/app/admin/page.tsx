@@ -16,7 +16,7 @@ import {
 } from "@/lib/plan";
 import { clearLegacyOwnerUnlock, OWNER_EMAIL } from "@/lib/owner";
 import { useSession } from "@/lib/useSession";
-import { closeTicket, loadTickets, reopenTicket, replyToTicket, TICKETS_CHANGED_EVENT, type SupportTicket } from "@/lib/support";
+import { fetchSupportTickets, postSupportTicketAction, type SupportTicket, type SupportTicketCounts } from "@/lib/support";
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
@@ -155,6 +155,11 @@ export default function AdminPage() {
   const [noticeBody, setNoticeBody] = useState("");
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const [ticketCounts, setTicketCounts] = useState<SupportTicketCounts | null>(null);
+  const [ticketsError, setTicketsError] = useState("");
+  const [ticketsLoading, setTicketsLoading] = useState(true);
+  const [ticketBusy, setTicketBusy] = useState<string | null>(null);
+  const [ticketsUpdatedAt, setTicketsUpdatedAt] = useState<string | null>(null);
   const [memberSearch, setMemberSearch] = useState("");
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [lastCancel, setLastCancel] = useState<CancelReasonRecord | null>(null);
@@ -184,23 +189,57 @@ export default function AdminPage() {
     return () => window.removeEventListener("focus", onFocus);
   }, [isAdmin, refreshMembers]);
 
+  const refreshTickets = useCallback(async () => {
+    try {
+      const data = await fetchSupportTickets("all");
+      setTickets(data.tickets);
+      setTicketCounts(data.counts);
+      setTicketsError("");
+      setTicketsUpdatedAt(new Date().toISOString());
+    } catch (e) {
+      setTicketsError(e instanceof Error ? e.message : "Could not load support tickets.");
+    } finally {
+      setTicketsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    void refreshTickets();
+    const onFocus = () => { void refreshTickets(); };
+    const timer = window.setInterval(onFocus, 30000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [isAdmin, refreshTickets]);
+
+  const ticketAction = useCallback(async (id: string, payload: Record<string, unknown>) => {
+    setTicketBusy(id);
+    try {
+      const updated = await postSupportTicketAction(id, payload);
+      setTickets((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      if (payload.action === "reply") setReplyDraft("");
+      await refreshTickets();
+    } catch (e) {
+      setTicketsError(e instanceof Error ? e.message : "Support action failed.");
+    } finally {
+      setTicketBusy(null);
+    }
+  }, [refreshTickets]);
+
   useEffect(() => {
     clearLegacyOwnerUnlock();
   }, []);
 
   useEffect(() => {
-    const refreshTickets = () => setTickets(loadTickets());
     const refreshCancel = () => setLastCancel(loadLastCancelReason());
-    refreshTickets();
     refreshCancel();
-    window.addEventListener(TICKETS_CHANGED_EVENT, refreshTickets);
     window.addEventListener(PLAN_CHANGED_EVENT, refreshCancel);
-    window.addEventListener("storage", refreshTickets);
     window.addEventListener("storage", refreshCancel);
     return () => {
-      window.removeEventListener(TICKETS_CHANGED_EVENT, refreshTickets);
       window.removeEventListener(PLAN_CHANGED_EVENT, refreshCancel);
-      window.removeEventListener("storage", refreshTickets);
       window.removeEventListener("storage", refreshCancel);
     };
   }, []);
@@ -291,7 +330,8 @@ export default function AdminPage() {
   const scheduled = posts.filter((p) => p.status === "scheduled").length;
   const posted = posts.filter((p) => p.status === "posted").length;
   const drafts = posts.filter((p) => p.status === "draft").length;
-  const openTickets = tickets.filter((t) => t.status === "Open").length;
+  const openTickets = ticketCounts?.open ?? tickets.filter((t) => t.status === "Open").length;
+  const unreadTickets = ticketCounts?.unread ?? tickets.filter((t) => t.supportUnread).length;
 
   const cancelRows = CANCEL_REASONS.map((reason) => ({
     reason,
@@ -380,7 +420,7 @@ export default function AdminPage() {
         <OverviewCard
           label="Open support tickets"
           value={String(openTickets)}
-          hint={`${tickets.length} ticket${tickets.length === 1 ? "" : "s"} saved in this browser. A real support inbox connects later.`}
+          hint={`${tickets.length} ticket${tickets.length === 1 ? "" : "s"} from members · ${unreadTickets} unread.`}
           badge="real"
         />
       </div>
@@ -724,20 +764,38 @@ export default function AdminPage() {
       </section>
 
       <section id="tickets" className={`${cardClass} mt-6 scroll-mt-24`} aria-label="Recent support tickets">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-zinc-900 dark:text-white">
             Support tickets — click one to reply
+            {unreadTickets > 0 && (
+              <span className="ml-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                {unreadTickets} unread
+              </span>
+            )}
+            <span className="ml-2 text-xs font-normal text-zinc-500">
+              {openTickets} open · {ticketCounts?.answered ?? tickets.filter((t) => t.status === "Answered").length} answered · {ticketCounts?.closed ?? tickets.filter((t) => t.status === "Closed").length} closed
+              {ticketsUpdatedAt ? ` · updated ${new Date(ticketsUpdatedAt).toLocaleTimeString()}` : ""}
+            </span>
           </h2>
-          <RealBadge />
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void refreshTickets()} className="rounded-lg border border-zinc-900/10 px-3 py-1.5 text-xs font-medium dark:border-white/10">
+              ↻ Refresh tickets
+            </button>
+            <RealBadge />
+          </div>
         </div>
-        {tickets.length === 0 ? (
+        {ticketsError && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-700 dark:text-red-300">{ticketsError}</p>
+        )}
+        {ticketsLoading ? (
+          <p className="mt-3 text-sm text-zinc-500">Loading member tickets…</p>
+        ) : tickets.length === 0 ? (
           <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-            No tickets saved in this browser yet. When a member writes in from{" "}
+            No member tickets yet. When a member writes in from{" "}
             <Link href="/support" className="font-medium text-red-600 underline underline-offset-4 dark:text-red-400">
               Support
             </Link>
-            , it appears here. (A real support inbox connects later — tickets
-            currently live in this browser only.)
+            , it appears here and you can continue the discussion.
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-zinc-900/[0.06] dark:divide-white/[0.06]">
@@ -747,7 +805,11 @@ export default function AdminPage() {
                 <li key={ticket.id} className="py-3">
                   <button
                     type="button"
-                    onClick={() => { setOpenTicketId(open ? null : ticket.id); setReplyDraft(""); }}
+                    onClick={() => {
+                      setOpenTicketId(open ? null : ticket.id);
+                      setReplyDraft("");
+                      if (!open && ticket.supportUnread) void ticketAction(ticket.id, { action: "read" });
+                    }}
                     aria-expanded={open}
                     className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left"
                   >
@@ -756,6 +818,7 @@ export default function AdminPage() {
                       {ticket.subject}
                     </span>
                     <span className="text-xs text-zinc-500">{ticket.category}</span>
+                    {ticket.supportUnread && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">NEW</span>}
                     <span
                       className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
                         ticket.status === "Open"
@@ -779,18 +842,20 @@ export default function AdminPage() {
                   {open && (
                     <div className="mt-3 space-y-3">
                       <p className="text-xs text-zinc-500">
-                        From <span className="font-medium text-zinc-800 dark:text-zinc-200">{ticket.email}</span>
+From <span className="font-medium text-zinc-800 dark:text-zinc-200">{ticket.memberName ? `${ticket.memberName} · ` : ""}{ticket.email}</span>
                       </p>
-                      <p className="whitespace-pre-line rounded-xl bg-zinc-900/[0.03] p-4 text-sm leading-relaxed text-zinc-700 dark:bg-white/[0.04] dark:text-zinc-300">
-                        {ticket.message}
-                      </p>
-                      {(ticket.replies ?? []).map((reply, i) => (
-                        <div key={i} className="rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4">
-                          <p className="text-xs font-semibold text-red-700 dark:text-red-300">
-                            You (Postbeam Support) · {new Date(reply.at).toLocaleString()}
+                      {(ticket.messages ?? []).map((msg) => (
+                        <div
+                          key={msg.id}
+                          className={msg.sender === "support"
+                            ? "rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4"
+                            : "rounded-xl bg-zinc-900/[0.03] p-4 dark:bg-white/[0.04]"}
+                        >
+                          <p className={`text-xs font-semibold ${msg.sender === "support" ? "text-red-700 dark:text-red-300" : "text-zinc-500"}`}>
+                            {msg.sender === "support" ? "You (Postbeam Support)" : ticket.memberName || ticket.email} · {new Date(msg.createdAt).toLocaleString()}
                           </p>
                           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
-                            {reply.body}
+                            {msg.body}
                           </p>
                         </div>
                       ))}
@@ -809,16 +874,16 @@ export default function AdminPage() {
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          disabled={!replyDraft.trim()}
-                          onClick={() => { replyToTicket(ticket.id, replyDraft); setReplyDraft(""); }}
+                          disabled={ticketBusy === ticket.id || !replyDraft.trim()}
+                          onClick={() => void ticketAction(ticket.id, { action: "reply", body: replyDraft })}
                           className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          Send reply
+                          {ticketBusy === ticket.id ? "Sending…" : "Send reply as Postbeam Support"}
                         </button>
                         {ticket.status !== "Closed" ? (
                           <button
                             type="button"
-                            onClick={() => closeTicket(ticket.id)}
+                            disabled={ticketBusy === ticket.id} onClick={() => void ticketAction(ticket.id, { action: "close" })}
                             className="rounded-xl border border-zinc-900/15 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
                           >
                             Close ticket
@@ -826,7 +891,7 @@ export default function AdminPage() {
                         ) : (
                           <button
                             type="button"
-                            onClick={() => reopenTicket(ticket.id)}
+                            disabled={ticketBusy === ticket.id} onClick={() => void ticketAction(ticket.id, { action: "reopen" })}
                             className="rounded-xl border border-zinc-900/15 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
                           >
                             Reopen ticket

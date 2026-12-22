@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { AccountsIcon, BillingIcon, ProfileIcon } from "@/components/icons";
 import {
-  closeTicket,
-  createTicket,
+  clearLocalTickets,
+  fetchSupportTickets,
   loadTickets,
+  normalizeDbTicket,
+  postSupportTicketAction,
   TICKET_CATEGORIES,
-  TICKETS_CHANGED_EVENT,
   type SupportTicket,
   type TicketCategory,
 } from "@/lib/support";
+import { useSession, GOOGLE_SIGN_IN_URL } from "@/lib/useSession";
 import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
 
@@ -70,7 +72,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "How do I reach a human for help?",
     answer:
-      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also chat with Beam, the assistant at the bottom-right of every page, for instant answers. Honest note: connecting the real support inbox (email/helpdesk) is the next step, so tickets are saved in your browser until the support inbox connects.",
+      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also chat with Beam, the assistant at the bottom-right of every page, for instant answers. Tickets go straight to Postbeam Support and replies appear here under My tickets.",
   },
 ];
 
@@ -113,19 +115,52 @@ export default function SupportPage() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [error, setError] = useState("");
   const [justCreated, setJustCreated] = useState<SupportTicket | null>(null);
+  const [ticketsLoading, setTicketsLoading] = useState(true);
+  const [ticketsError, setTicketsError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [replyBusy, setReplyBusy] = useState<string | null>(null);
+  const migratedRef = useRef(false);
+  const session = useSession();
 
-  useEffect(() => {
-    const refresh = () => setTickets(loadTickets());
-    refresh();
-    window.addEventListener(TICKETS_CHANGED_EVENT, refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener(TICKETS_CHANGED_EVENT, refresh);
-      window.removeEventListener("storage", refresh);
-    };
+  const refreshTickets = useCallback(async () => {
+    try {
+      if (!migratedRef.current) {
+        const local = loadTickets();
+        if (local.length > 0) {
+          const res = await fetch("/api/support/tickets", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ legacyTickets: local }),
+          });
+          if (res.ok) clearLocalTickets();
+        }
+        migratedRef.current = true;
+      }
+      const data = await fetchSupportTickets();
+      setTickets(data.tickets);
+      setTicketsError("");
+    } catch (e) {
+      setTicketsError(e instanceof Error ? e.message : "Could not load tickets.");
+    } finally {
+      setTicketsLoading(false);
+    }
   }, []);
 
-  const emailValue = emailTouched ? email : email || profile.email;
+  useEffect(() => {
+    if (session === null) return;
+    if (!session.signedIn) { setTicketsLoading(false); return; }
+    void refreshTickets();
+    const onFocus = () => { void refreshTickets(); };
+    const timer = window.setInterval(onFocus, 30000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [session, refreshTickets]);
+
+  const emailValue = session?.user?.email || (emailTouched ? email : email || profile.email);
 
   const visibleFaqs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -137,25 +172,47 @@ export default function SupportPage() {
     );
   }, [query]);
 
-  function submitTicket(e: React.FormEvent) {
+  async function submitTicket(e: React.FormEvent) {
     e.preventDefault();
     if (!subject.trim()) return setError("Please add a subject.");
     if (!message.trim()) return setError("Please describe the issue.");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue.trim())) {
-      return setError("Please add a valid email so support can reply.");
-    }
     setError("");
-    const ticket = createTicket({
-      category,
-      subject,
-      message,
-      email: emailValue,
-    });
-    setJustCreated(ticket);
-    toast(`Ticket ${ticket.id} created — saved in this browser`);
-    setSubject("");
-    setMessage("");
-    setExpandedTicket(ticket.id);
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/support/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category, subject, message }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) throw new Error(String(data.error ?? "Could not send ticket."));
+      const ticket = normalizeDbTicket((data.ticket ?? {}) as Record<string, unknown>);
+      setJustCreated(ticket);
+      toast(`Ticket ${ticket.id} sent to Postbeam Support`);
+      setSubject("");
+      setMessage("");
+      setExpandedTicket(ticket.id);
+      await refreshTickets();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send ticket.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function ticketAction(id: string, payload: Record<string, unknown>) {
+    setReplyBusy(id);
+    try {
+      const updated = await postSupportTicketAction(id, payload);
+      setTickets((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      if (payload.action === "reply" || !payload.action) {
+        setReplyDrafts((prev) => ({ ...prev, [id]: "" }));
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Support action failed.");
+    } finally {
+      setReplyBusy(null);
+    }
   }
 
   return (
@@ -240,9 +297,8 @@ export default function SupportPage() {
         </h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
           Tell us what happened and you&apos;ll get a ticket number to track
-          it. Honest note: the support inbox connection (email/helpdesk) is
-          the next step, so tickets are saved in this browser
-          for now.
+          it. Your ticket goes straight to Postbeam Support — replies appear
+          under My tickets below.
         </p>
 
         {justCreated && (
@@ -252,11 +308,16 @@ export default function SupportPage() {
           >
             ✅ Ticket <strong>{justCreated.id}</strong> created — “
             {justCreated.subject}”. It&apos;s listed under My tickets below
-            with status <strong>Open</strong>. (Saved in this
-            browser until the support inbox is connected.)
+            with status <strong>Open</strong>.
           </div>
         )}
 
+        {session && !session.signedIn && (
+          <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+            Sign in with Google first so support can reply to your account.{" "}
+            <a href={GOOGLE_SIGN_IN_URL} className="font-semibold underline underline-offset-4">Sign in</a>
+          </p>
+        )}
         <form onSubmit={submitTicket} className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="ticket-category" className="mb-1.5 block text-sm font-medium text-zinc-800 dark:text-zinc-200">
@@ -324,19 +385,35 @@ export default function SupportPage() {
           <div className="sm:col-span-2">
             <button
               type="submit"
-              className="rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+              disabled={submitting || !session?.signedIn}
+              className="rounded-xl bg-red-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Send to support
+              {submitting ? "Sending…" : "Send to support"}
             </button>
           </div>
         </form>
       </section>
 
       <section aria-label="My tickets" className="mt-8">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
-          My tickets
-        </h2>
-        {tickets.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+            My tickets
+            {tickets.some((t) => t.memberUnread) && (
+              <span className="ml-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                {tickets.filter((t) => t.memberUnread).length} new repl{tickets.filter((t) => t.memberUnread).length === 1 ? "y" : "ies"}
+              </span>
+            )}
+          </h2>
+          <button type="button" onClick={() => void refreshTickets()} className="rounded-lg border border-zinc-900/10 px-3 py-1.5 text-xs font-medium dark:border-white/10">
+            ↻ Refresh
+          </button>
+        </div>
+        {ticketsError && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-700 dark:text-red-300">{ticketsError}</p>
+        )}
+        {ticketsLoading ? (
+          <p className="mt-3 text-sm text-zinc-500">Loading your tickets…</p>
+        ) : tickets.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-zinc-900/15 dark:border-white/15 p-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
             No tickets yet. If you hit an issue, open one above and it will
             appear here with its number and status.
@@ -376,44 +453,72 @@ export default function SupportPage() {
 
                   {expanded && (
                     <div className="mt-3 space-y-3">
-                      <p className="whitespace-pre-line rounded-xl bg-zinc-900/[0.03] dark:bg-white/[0.04] p-4 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-                        {ticket.message}
-                      </p>
-                      {(ticket.replies ?? []).map((reply, i) => (
+                      {(ticket.messages ?? []).map((msg) => (
                         <div
-                          key={i}
-                          className="rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4"
+                          key={msg.id}
+                          className={msg.sender === "support"
+                            ? "rounded-xl border border-red-500/25 bg-red-500/[0.06] p-4"
+                            : "rounded-xl bg-zinc-900/[0.03] dark:bg-white/[0.04] p-4"}
                         >
-                          <p className="text-xs font-semibold text-red-700 dark:text-red-300">
-                            Postbeam Support ·{" "}
-                            {new Date(reply.at).toLocaleString()}
+                          <p className={`text-xs font-semibold ${msg.sender === "support" ? "text-red-700 dark:text-red-300" : "text-zinc-500"}`}>
+                            {msg.sender === "support" ? "Postbeam Support" : "You"} ·{" "}
+                            {new Date(msg.createdAt).toLocaleString()}
                           </p>
                           <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
-                            {reply.body}
+                            {msg.body}
                           </p>
                         </div>
                       ))}
+                      <label className="block">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Reply</span>
+                        <textarea
+                          value={replyDrafts[ticket.id] ?? ""}
+                          onChange={(e) => setReplyDrafts((prev) => ({ ...prev, [ticket.id]: e.target.value }))}
+                          rows={3}
+                          placeholder="Continue the conversation…"
+                          className={`${inputClass} mt-1.5`}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={replyBusy === ticket.id || !(replyDrafts[ticket.id] ?? "").trim()}
+                        onClick={() => void ticketAction(ticket.id, { action: "reply", body: replyDrafts[ticket.id] })}
+                        className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {replyBusy === ticket.id ? "Sending…" : "Send reply"}
+                      </button>
                     </div>
                   )}
 
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedTicket(expanded ? null : ticket.id)
-                      }
+                      onClick={() => {
+                        setExpandedTicket(expanded ? null : ticket.id);
+                        if (!expanded && ticket.memberUnread) void ticketAction(ticket.id, { action: "read" });
+                      }}
                       aria-expanded={expanded}
                       className="rounded-lg border border-zinc-900/10 dark:border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition hover:bg-zinc-900/5 dark:hover:bg-white/5"
                     >
-                      {expanded ? "Hide message" : "View message"}
+                      {expanded ? "Hide conversation" : ticket.memberUnread ? "View conversation • new reply" : "View conversation"}
                     </button>
-                    {ticket.status !== "Closed" && (
+                    {ticket.status !== "Closed" ? (
                       <button
                         type="button"
-                        onClick={() => closeTicket(ticket.id)}
+                        disabled={replyBusy === ticket.id}
+                        onClick={() => void ticketAction(ticket.id, { action: "close" })}
                         className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 transition hover:bg-emerald-400/10"
                       >
                         ✓ Mark resolved / close ticket
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={replyBusy === ticket.id}
+                        onClick={() => void ticketAction(ticket.id, { action: "reopen" })}
+                        className="rounded-lg border border-zinc-900/10 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"
+                      >
+                        Reopen ticket
                       </button>
                     )}
                   </div>
