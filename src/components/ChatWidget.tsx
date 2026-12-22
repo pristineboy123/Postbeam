@@ -38,8 +38,8 @@ export default function ChatWidget() {
   } | null>(null);
 
   const clampPos = (x: number, y: number) => {
-    const w = buttonRef.current?.offsetWidth ?? 84;
-    const h = buttonRef.current?.offsetHeight ?? 84;
+    const w = buttonRef.current?.offsetWidth ?? 42;
+    const h = buttonRef.current?.offsetHeight ?? 42;
     return {
       x: Math.min(Math.max(EDGE, x), Math.max(EDGE, window.innerWidth - w - EDGE)),
       y: Math.min(Math.max(EDGE, y), Math.max(EDGE, window.innerHeight - h - EDGE)),
@@ -94,7 +94,7 @@ export default function ChatWidget() {
     }
     setPos((prev) => {
       if (!prev) return prev;
-      const w = buttonRef.current?.offsetWidth ?? 84;
+      const w = buttonRef.current?.offsetWidth ?? 42;
       const snapped = clampPos(
         prev.x + w / 2 < window.innerWidth / 2
           ? EDGE
@@ -112,7 +112,7 @@ export default function ChatWidget() {
     if (!pos || typeof window === "undefined") return {};
     const width = Math.min(380, window.innerWidth - 16);
     const height = Math.min(560, window.innerHeight - 16);
-    const btnH = buttonRef.current?.offsetHeight ?? 84;
+    const btnH = buttonRef.current?.offsetHeight ?? 42;
     const left = Math.min(Math.max(8, pos.x), window.innerWidth - width - 8);
     const above = pos.y - height - 12;
     const top = above >= 8
@@ -176,18 +176,18 @@ export default function ChatWidget() {
           aria-label="Chat with Beam, the Postbeam assistant (drag to move)"
           title="Chat with Beam — drag to move"
           style={pos ? { left: pos.x, top: pos.y } : undefined}
-          className={`beam-pop fixed z-50 h-[84px] w-[84px] touch-none select-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d2e] focus-visible:ring-offset-2 ${dragging ? "cursor-grabbing" : "cursor-grab"} ${pos ? "" : "bottom-5 right-5"}`}
+          className={`beam-pop fixed z-50 h-[42px] w-[42px] touch-none select-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d2e] focus-visible:ring-offset-2 ${dragging ? "cursor-grabbing" : "cursor-grab"} ${pos ? "" : "bottom-5 right-5"}`}
         >
           <span aria-hidden className="beam-ring absolute inset-[7px] rounded-full border-[3px] border-[#e11d2e]/80" />
           <span aria-hidden className="beam-ring beam-ring-delay absolute inset-[7px] rounded-full border-2 border-[#f04438]/60" />
-          <span aria-hidden className={`beam-float absolute inset-[11px] block overflow-visible rounded-full bg-black shadow-[0_10px_28px_rgba(225,29,46,0.45)] ring-2 ring-[#e11d2e] ${dragging ? "[animation-play-state:paused]" : ""}`}>
+          <span aria-hidden className={`beam-float absolute inset-[6px] block overflow-visible rounded-full bg-black shadow-[0_10px_28px_rgba(225,29,46,0.45)] ring-2 ring-[#e11d2e] ${dragging ? "[animation-play-state:paused]" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/postbeam-logo.jpg" alt="" draggable={false} className="h-full w-full scale-[1.12] rounded-full object-cover" />
           </span>
-          <span aria-hidden className="absolute bottom-0 right-0 flex h-[32px] w-[32px] items-center justify-center gap-[3px] rounded-full bg-white shadow-lg ring-2 ring-[#e11d2e] dark:bg-zinc-900">
-            <span className="beam-bar h-[13px] w-[3.5px] rounded-full bg-[#e11d2e]" />
-            <span className="beam-bar beam-bar-2 h-[17px] w-[3.5px] rounded-full bg-[#e11d2e]" />
-            <span className="beam-bar beam-bar-3 h-[11px] w-[3.5px] rounded-full bg-[#e11d2e]" />
+          <span aria-hidden className="absolute bottom-0 right-0 flex h-[16px] w-[16px] items-center justify-center gap-[1.5px] rounded-full bg-white shadow-lg ring-2 ring-[#e11d2e] dark:bg-zinc-900">
+            <span className="beam-bar h-[7px] w-[2px] rounded-full bg-[#e11d2e]" />
+            <span className="beam-bar beam-bar-2 h-[9px] w-[2px] rounded-full bg-[#e11d2e]" />
+            <span className="beam-bar beam-bar-3 h-[6px] w-[2px] rounded-full bg-[#e11d2e]" />
           </span>
         </button>
       )}
