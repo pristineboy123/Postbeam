@@ -387,7 +387,7 @@ export default function BulkCreatePage() {
                   onClick={() => togglePlatform(platform.id)}
                   aria-pressed={selected}
                   title={comingSoon ? `${platform.name} is coming soon` : undefined}
-                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+                  className={`relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border py-3 pl-4 pr-9 text-left text-sm font-medium transition ${
                     comingSoon
                       ? "border-zinc-900/10 bg-transparent text-zinc-400 opacity-70 grayscale hover:opacity-100 dark:border-white/10 dark:text-zinc-500"
                       : selected
@@ -395,8 +395,8 @@ export default function BulkCreatePage() {
                         : "border-zinc-900/10 bg-transparent text-zinc-600 hover:bg-zinc-900/[0.03] dark:border-white/10 dark:text-zinc-400 dark:hover:bg-white/[0.03]"
                   }`}
                 >
-                  <PlatformIcon id={platform.id} size={28} />
-                  <span>
+                  <span className="shrink-0"><PlatformIcon id={platform.id} size={28} /></span>
+                  <span className="min-w-0 truncate">
                     {platform.name}
                     {comingSoon ? (
                       <span className="block text-[11px] font-semibold text-amber-600 dark:text-amber-400">
@@ -408,7 +408,9 @@ export default function BulkCreatePage() {
                       </span>
                     ) : null}
                   </span>
-                  <span className="ml-auto text-xs">{selected ? "✓" : ""}</span>
+                  {selected ? (
+                    <span aria-hidden="true" className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[11px] font-bold leading-none text-white">✓</span>
+                  ) : null}
                 </button>
               );
             })}
