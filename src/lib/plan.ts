@@ -59,7 +59,7 @@ export const PLANS: PlanInfo[] = [
     name: "Basic",
     pricePerMonth: 8,
     firstMonthPrice: 1,
-    tagline: "YouTube + TikTok, the two Shorts engines",
+    tagline: "YouTube + TikTok",
     platforms: platformsForPlan("basic"),
     features: [
       "YouTube + TikTok posting",
