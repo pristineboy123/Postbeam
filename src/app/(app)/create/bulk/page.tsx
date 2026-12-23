@@ -8,7 +8,12 @@ import PlatformIcon from "@/components/PlatformIcon";
 import { useToasts } from "@/components/Toasts";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { schedulePostOnServer } from "@/lib/schedule";
-import { PLATFORMS, type PlatformId } from "@/lib/types";
+import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
+import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
+import {
+  fetchPlatformConnections,
+  unconnectedSelected,
+} from "@/lib/platformConnections";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
@@ -69,6 +74,16 @@ export default function BulkCreatePage() {
   const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>("days");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [unconnectedPrompt, setUnconnectedPrompt] = useState<PlatformId[] | null>(null);
+
+  function uncheckPlatform(id: PlatformId) {
+    setPlatforms((current) => current.filter((p) => p !== id));
+    setUnconnectedPrompt((current) => {
+      const remaining = (current ?? []).filter((p) => p !== id);
+      return remaining.length > 0 ? remaining : null;
+    });
+    toast(`${platformInfo(id).name} unchecked`, "info");
+  }
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
@@ -171,6 +186,16 @@ export default function BulkCreatePage() {
     }
     if (intervalMs === null) {
       setError("Interval must be a number bigger than 0.");
+      return;
+    }
+
+    setBusy("Checking connections…");
+    const connections = await fetchPlatformConnections();
+    const unconnected = unconnectedSelected(platforms, connections);
+    if (unconnected.length > 0) {
+      setBusy(null);
+      setError(null);
+      setUnconnectedPrompt(unconnected);
       return;
     }
 
@@ -505,6 +530,14 @@ export default function BulkCreatePage() {
           </p>
         </section>
       </div>
+
+      {unconnectedPrompt && (
+        <UnconnectedPlatformModal
+          platforms={unconnectedPrompt}
+          onUncheck={uncheckPlatform}
+          onClose={() => setUnconnectedPrompt(null)}
+        />
+      )}
     </div>
   );
 }

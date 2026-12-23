@@ -27,6 +27,12 @@ import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
 import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
+import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
+import {
+  fetchPlatformConnections,
+  unconnectedSelected,
+} from "@/lib/platformConnections";
+import { platformInfo } from "@/lib/types";
 import { schedulePostOnServer } from "@/lib/schedule";
 import {
   isVideoFile,
@@ -112,6 +118,16 @@ export default function CreatePostPage() {
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState<string | null>(null);
+  const [unconnectedPrompt, setUnconnectedPrompt] = useState<PlatformId[] | null>(null);
+
+  function uncheckPlatform(id: PlatformId) {
+    setPlatforms((current) => current.filter((p) => p !== id));
+    setUnconnectedPrompt((current) => {
+      const remaining = (current ?? []).filter((p) => p !== id);
+      return remaining.length > 0 ? remaining : null;
+    });
+    toast(`${platformInfo(id).name} unchecked`, "info");
+  }
 
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -276,6 +292,17 @@ export default function CreatePostPage() {
       promptIfLocked(lockedSelected, false);
       setError("That platform is not on your plan — upgrade or untick it.");
       return;
+    }
+    if (status !== "draft") {
+      setPublishing("Checking connections…");
+      const connections = await fetchPlatformConnections();
+      setPublishing(null);
+      const unconnected = unconnectedSelected(platforms, connections);
+      if (unconnected.length > 0) {
+        setError(null);
+        setUnconnectedPrompt(unconnected);
+        return;
+      }
     }
     if (status === "scheduled") {
       const limit = PLAN_LIMITS[planId].scheduledPerMonth;
@@ -997,6 +1024,14 @@ export default function CreatePostPage() {
           </p>
         </section>
       </div>
+
+      {unconnectedPrompt && (
+        <UnconnectedPlatformModal
+          platforms={unconnectedPrompt}
+          onUncheck={uncheckPlatform}
+          onClose={() => setUnconnectedPrompt(null)}
+        />
+      )}
     </div>
   );
 }
