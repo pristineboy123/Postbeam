@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlatform } from "@/lib/server/planGate";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
-import { ensureFreshTikTokConnection, getTikTokConfig, initTikTokDirectPost, PlatformApiError, readTikTokConnection, writeTikTokConnection, writeTikTokUploadSession, type TikTokConnection } from "@/lib/server/tiktok";
+import { ensureFreshTikTokConnection, getTikTokConfig, initTikTokDirectPost, isTikTokConnectionCurrent, PlatformApiError, readTikTokConnection, TIKTOK_RECONNECT_MESSAGE, writeTikTokConnection, writeTikTokUploadSession, type TikTokConnection } from "@/lib/server/tiktok";
 import { requireMember } from "@/lib/server/memberSession";
-import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
+import { deletePlatformConnection, loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
@@ -15,6 +15,10 @@ export async function POST(request: NextRequest) {
     const auth = await requireMember(request).catch(() => null);
     if (!connection && auth) connection = await loadPlatformConnection<TikTokConnection>(auth.memberId, "tiktok").catch(() => null);
     if (!connection) return NextResponse.json({ error: "Connect TikTok first." }, { status: 401 });
+    if (!(await isTikTokConnectionCurrent(config, connection))) {
+      if (auth) await deletePlatformConnection(auth.memberId, "tiktok").catch(() => undefined);
+      return NextResponse.json({ error: TIKTOK_RECONNECT_MESSAGE }, { status: 401 });
+    }
     const body = (await request.json().catch(() => ({}))) as { title?: unknown; fileSize?: unknown };
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const fileSize = typeof body.fileSize === "number" ? body.fileSize : 0;

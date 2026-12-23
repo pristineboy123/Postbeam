@@ -62,7 +62,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Are there limits on TikTok, Instagram, X or LinkedIn posting?",
     answer:
-      "Yes, and they come from the platforms, not Postbeam. TikTok requires a developer app audit before posts can go public automatically; unaudited apps can only post privately. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X and LinkedIn are coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; LinkedIn needs developer app approval. Both will be included in the Professional plan at launch.",
+      "Yes, and they come from the platforms, not Postbeam. TikTok has approved Postbeam; if TikTok still treats your connection as a test connection, disconnect and reconnect TikTok in Accounts. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X and LinkedIn are coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; LinkedIn needs developer app approval. Both will be included in the Professional plan at launch.",
   },
   {
     question: "How does the referral reward work?",

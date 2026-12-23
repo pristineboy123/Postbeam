@@ -539,8 +539,8 @@ export default function CreatePostPage() {
             </button>
           )}
           <p className="mt-3 text-xs text-zinc-500">
-            MVP note: the preview plays from your computer and only the file
-            name is saved. Real upload to cloud storage comes in Phase 2.
+            Scheduled posts upload the video to Postbeam storage and publish
+            automatically at your chosen time.
           </p>
         </section>
 
@@ -718,9 +718,7 @@ export default function CreatePostPage() {
             className={`${inputClass} resize-none`}
           />
           <p className="mt-1 text-xs text-zinc-500">
-            Saved with the post. Auto-posting the first comment activates
-            when platform connections go live (Phase 2) — until then it is
-            stored here ready to use.
+            Saved with the post, ready to paste as the first comment.
           </p>
           </>)}
 
@@ -985,8 +983,6 @@ export default function CreatePostPage() {
             </ul>
             <p className="mt-3 text-[11px] leading-relaxed text-zinc-500">
               Based on platform peak times + your Postbeam history.
-              Connecting your channels (Phase 2) will let Beam learn
-              from your real views and engagement per hour.
             </p>
           </div>
           )}

@@ -37,7 +37,30 @@ export interface TikTokConnection {
   refreshToken: string | null;
   accessTokenExpiresAt: number;
   scope: string;
+  /** Hash of the TikTok client key that issued this token. Tokens issued
+   * under Sandbox (or any previous client) must not be reused after the
+   * Production key swap — TikTok still treats them as unaudited. */
+  clientKeyFingerprint?: string;
 }
+
+export async function tiktokClientKeyFingerprint(clientKey: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256", new TextEncoder().encode(`postbeam-tiktok-client:${clientKey}`));
+  return Array.from(new Uint8Array(digest).slice(0, 12))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function isTikTokConnectionCurrent(
+  config: TikTokConfig, connection: TikTokConnection,
+): Promise<boolean> {
+  if (!connection.clientKeyFingerprint) return false;
+  return connection.clientKeyFingerprint ===
+    (await tiktokClientKeyFingerprint(config.clientKey));
+}
+
+export const TIKTOK_RECONNECT_MESSAGE =
+  "Your TikTok connection was made before Postbeam's TikTok approval, so TikTok still treats it as a test connection. Open Accounts, disconnect TikTok, then connect it again — the new connection can post publicly.";
+
 
 export interface PublicTikTokConnection {
   connected: true;
@@ -235,11 +258,11 @@ async function tiktokPost(url: string, accessToken: string, body?: unknown) {
     const code = data.error?.code || "tiktok_publish_error";
     const friendly =
       code === "unaudited_client_can_only_post_to_private_accounts"
-        ? "TikTok blocked this because Postbeam is not audited yet: unaudited apps can only post to a TikTok account set to Private. Set your TikTok account to Private (Settings > Privacy), post again, then you can switch back to Public and change the video to public. This lifts for everyone once TikTok approves Postbeam's audit."
+        ? "TikTok treated this connection as a test (unaudited) connection, even though Postbeam is approved. Open Accounts, disconnect TikTok, then connect it again so TikTok issues a fresh production connection, and post again."
         : code === "privacy_level_option_mismatch"
           ? "TikTok rejected the privacy level for this account. Reconnect TikTok and try again."
           : code === "reached_active_user_cap"
-            ? "TikTok's daily cap for unaudited apps is reached. Try again tomorrow; this lifts after TikTok approves Postbeam's audit."
+            ? "TikTok's daily posting cap for this connection is reached. Reconnect TikTok in Accounts (disconnect, then connect) and try again tomorrow."
             : data.error?.message || "TikTok rejected the post. Please try again.";
     throw new PlatformApiError(friendly, res.status === 401 ? 401 : 502, code);
   }

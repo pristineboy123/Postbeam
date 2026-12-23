@@ -196,12 +196,10 @@ export default function Sidebar() {
       </button>
 
       <div className="mx-5 mb-5 hidden rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-4 md:block">
-        <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">MVP note</p>
+        <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Postbeam</p>
         <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-          Posts are saved in this browser for now. Real publishing to
-          YouTube, TikTok, Instagram and Facebook comes in Phase 2
-          (X and LinkedIn are coming soon),
-          after each platform approves the developer app.
+          Post now or schedule to YouTube, TikTok and Facebook.
+          Instagram publishing and X/LinkedIn are coming soon.
         </p>
       </div>
     </aside>

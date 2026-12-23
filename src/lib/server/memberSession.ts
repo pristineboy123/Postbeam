@@ -3,7 +3,7 @@ import { getGoogleAuthConfig, readSession, type PostbeamSession } from "./auth";
 import { getMemberForSession, upsertMember, type MemberRow } from "./db";
 import { savePlatformConnection } from "./scheduled";
 import { getYouTubeConfig, readConnection } from "./youtube";
-import { getTikTokConfig, readTikTokConnection } from "./tiktok";
+import { getTikTokConfig, isTikTokConnectionCurrent, readTikTokConnection } from "./tiktok";
 import { getMetaConfig, readMetaConnection } from "./meta";
 
 export async function requireMember(
@@ -40,7 +40,8 @@ export async function backfillConnectionsFromCookies(
     const ttConfig = getTikTokConfig(request);
     if (ttConfig.configured) {
       const conn = await readTikTokConnection(request, ttConfig);
-      if (conn && (await savePlatformConnection(memberId, "tiktok", conn, conn.user.displayName))) {
+      if (conn && (await isTikTokConnectionCurrent(ttConfig, conn)) &&
+          (await savePlatformConnection(memberId, "tiktok", conn, conn.user.displayName))) {
         saved.push("tiktok");
       }
     }

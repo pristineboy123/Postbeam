@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   clearCookie, ensureFreshTikTokConnection, fetchTikTokUser, getTikTokConfig,
-  PlatformApiError, publicTikTokConnection, readTikTokConnection,
-  TIKTOK_CONNECTION_COOKIE, writeTikTokConnection,
+  isTikTokConnectionCurrent, PlatformApiError, publicTikTokConnection,
+  readTikTokConnection, TIKTOK_CONNECTION_COOKIE, TIKTOK_RECONNECT_MESSAGE,
+  writeTikTokConnection,
 } from "@/lib/server/tiktok";
 
 import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
+import { deletePlatformConnection } from "@/lib/server/scheduled";
 
 export async function GET(request: NextRequest) {
   const auth = await requireMember(request).catch(() => null);
@@ -18,6 +20,15 @@ export async function GET(request: NextRequest) {
     });
   }
   const stored = await readTikTokConnection(request, config);
+  if (stored && !(await isTikTokConnectionCurrent(config, stored))) {
+    if (auth) await deletePlatformConnection(auth.memberId, "tiktok").catch(() => undefined);
+    const response = NextResponse.json({
+      configured: true, connected: false, reconnectRequired: true,
+      redirectUri: config.redirectUri, message: TIKTOK_RECONNECT_MESSAGE,
+    });
+    clearCookie(response, request, TIKTOK_CONNECTION_COOKIE);
+    return response;
+  }
   if (!stored) {
     return NextResponse.json({ configured: true, connected: false, redirectUri: config.redirectUri });
   }

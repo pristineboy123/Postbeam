@@ -4,7 +4,7 @@ import { requireMember } from "@/lib/server/memberSession";
 import { savePlatformConnection } from "@/lib/server/scheduled";
 import { timingSafeEqual } from "@/lib/server/oauthShared";
 import {
-  clearCookie, exchangeTikTokCode, fetchTikTokUser, getTikTokConfig,
+  clearCookie, exchangeTikTokCode, fetchTikTokUser, getTikTokConfig, tiktokClientKeyFingerprint,
   TIKTOK_STATE_COOKIE, writeTikTokConnection, type TikTokConnection,
 } from "@/lib/server/tiktok";
 
@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
       refreshToken: token.refresh_token ?? null,
       accessTokenExpiresAt: Date.now() + (token.expires_in ?? 86400) * 1000,
       scope: token.scope || "",
+      clientKeyFingerprint: await tiktokClientKeyFingerprint(config.clientKey),
     };
     const auth = await requireMember(request).catch(() => null);
     if (auth) await savePlatformConnection(auth.memberId, "tiktok", connection, user.displayName);

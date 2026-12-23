@@ -391,8 +391,7 @@ export default function BulkCreatePage() {
             className={`${inputClass} resize-none`}
           />
           <p className="mt-1 text-xs text-zinc-500">
-            Saved with each post. Auto-posting the first comment activates
-            when platform connections go live (Phase 2).
+            Saved with each post, ready to paste as the first comment.
           </p>
         </section>
 

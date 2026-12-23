@@ -23,6 +23,8 @@ import {
   fetchTikTokPublishStatus,
   getTikTokConfig,
   initTikTokDirectPost,
+  isTikTokConnectionCurrent,
+  TIKTOK_RECONNECT_MESSAGE,
   type TikTokConnection,
 } from "./tiktok";
 import { getMetaConfig, type MetaConnection } from "./meta";
@@ -131,6 +133,7 @@ async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Prom
   if (!config.configured) throw new Error("TikTok is not configured on Postbeam yet.");
   const stored = await loadPlatformConnection<TikTokConnection>(post.memberId, "tiktok");
   if (!stored) throw new Error("TikTok is not connected for scheduled posting. Open Accounts and reconnect TikTok once.");
+  if (!(await isTikTokConnectionCurrent(config, stored))) throw new Error(TIKTOK_RECONNECT_MESSAGE);
   const { connection, changed } = await ensureFreshTikTokConnection(config, stored);
   if (changed) await savePlatformConnection(post.memberId, "tiktok", connection, connection.user.displayName);
   const size = post.videoSize ?? 0;

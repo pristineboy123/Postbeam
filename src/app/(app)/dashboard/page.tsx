@@ -251,7 +251,7 @@ export default function DashboardPage() {
         <StatCard
           label="Connected accounts"
           value={connected}
-          hint="Connect platforms in Phase 2"
+          hint="YouTube, TikTok, Instagram, Facebook"
         />
       </section>
 
