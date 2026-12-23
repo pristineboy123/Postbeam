@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import PlatformIcon from "@/components/PlatformIcon";
 import { useToasts } from "@/components/Toasts";
-import { addPost, formatBytes, formatDateTime, newPostId } from "@/lib/store";
+import { formatBytes, formatDateTime } from "@/lib/store";
+import { schedulePostOnServer } from "@/lib/schedule";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
@@ -23,6 +24,7 @@ import {
 
 interface BulkItem {
   key: string;
+  file: File;
   videoName: string;
   videoSize: number;
   title: string;
@@ -66,6 +68,7 @@ export default function BulkCreatePage() {
   const [intervalValue, setIntervalValue] = useState("1");
   const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>("days");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only clock
@@ -101,6 +104,7 @@ export default function BulkCreatePage() {
     if (videos.length === 0) return;
     const added: BulkItem[] = videos.map((file, i) => ({
       key: `${Date.now()}_${i}_${file.name}`,
+      file,
       videoName: file.name,
       videoSize: file.size,
       title: titleFromFileName(file.name),
@@ -144,7 +148,7 @@ export default function BulkCreatePage() {
       ? new Date(startDate.getTime() + index * intervalMs)
       : null;
 
-  function createAll() {
+  async function createAll() {
     if (items.length === 0) {
       setError("Add at least one video first.");
       return;
@@ -170,28 +174,31 @@ export default function BulkCreatePage() {
       return;
     }
 
-    items.forEach((item, index) => {
-      const at = timeFor(index) as Date;
-      addPost({
-        id: newPostId(),
-        title: item.title.trim(),
-        caption: caption.trim(),
-        firstComment: firstComment.trim() || undefined,
-        platforms,
-        status: "scheduled",
-        scheduledAt: at.toISOString(),
-        createdAt: new Date().toISOString(),
-        videoName: item.videoName,
-        videoSize: item.videoSize,
-      });
-    });
-
-    toast(
-      items.length === 1
-        ? "1 post scheduled"
-        : `${items.length} posts scheduled`,
-    );
-    router.push("/calendar");
+    setBusy("Scheduling…");
+    let done = 0;
+    try {
+      for (const [index, item] of items.entries()) {
+        const at = timeFor(index) as Date;
+        await schedulePostOnServer({
+          file: item.file,
+          title: item.title.trim(),
+          caption: caption.trim(),
+          firstComment: firstComment.trim() || undefined,
+          platforms,
+          scheduledAt: at,
+          onProgress: (msg) => setBusy(`${index + 1}/${items.length}: ${msg}`),
+        });
+        done += 1;
+      }
+      toast(done === 1 ? "1 post scheduled" : `${done} posts scheduled`);
+      router.push("/calendar");
+    } catch (e) {
+      setError(
+        `${done > 0 ? `${done} scheduled. ` : ""}${e instanceof Error ? e.message : "Could not schedule the rest."}`,
+      );
+    } finally {
+      setBusy(null);
+    }
   }
 
   if (!planHasFeature(planId, "bulkUpload")) {
@@ -327,8 +334,8 @@ export default function BulkCreatePage() {
             </ul>
           )}
           <p className="mt-3 text-xs text-zinc-500">
-            MVP note: only file names are saved in this browser. Real
-            upload to cloud storage comes in Phase 2.
+            Videos upload to Postbeam storage when you create the batch,
+            so each post publishes automatically at its time.
           </p>
         </section>
 
@@ -479,20 +486,20 @@ export default function BulkCreatePage() {
           <div className="mt-5">
             <button
               type="button"
-              onClick={createAll}
+              onClick={() => void createAll()}
+              disabled={busy !== null}
               className="rounded-xl bg-violet-600 px-6 py-3 text-sm font-medium text-white transition hover:bg-violet-500"
             >
-              {items.length > 0
+              {busy ?? (items.length > 0
                 ? `Create all ${items.length} scheduled ${items.length === 1 ? "post" : "posts"}`
-                : "Create all"}
+                : "Create all")}
             </button>
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-            Honest note: in this MVP these posts are saved in this app
-            only — nothing is sent to the platforms yet. Real publishing
-            needs each platform&apos;s developer approval (Phase 2, see
-            the Accounts page).
+            Each video uploads to Postbeam storage and publishes
+            automatically to your connected YouTube, TikTok and Facebook
+            Page at its scheduled time — even while you are offline.
           </p>
         </section>
       </div>

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectGateRedirect } from "@/lib/server/planGate";
+import { requireMember } from "@/lib/server/memberSession";
+import { savePlatformConnection } from "@/lib/server/scheduled";
 import { timingSafeEqual } from "@/lib/server/oauthShared";
 import {
   clearCookie, exchangeTikTokCode, fetchTikTokUser, getTikTokConfig,
@@ -43,6 +45,8 @@ export async function GET(request: NextRequest) {
       accessTokenExpiresAt: Date.now() + (token.expires_in ?? 86400) * 1000,
       scope: token.scope || "",
     };
+    const auth = await requireMember(request).catch(() => null);
+    if (auth) await savePlatformConnection(auth.memberId, "tiktok", connection, user.displayName);
     const response = accountsRedirect(config.siteUrl, "connected");
     await writeTikTokConnection(response, request, connection, config);
     clearCookie(response, request, TIKTOK_STATE_COOKIE);

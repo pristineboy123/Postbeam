@@ -251,7 +251,7 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
     comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean;
   };
   const options = creator.privacy_level_options ?? ["SELF_ONLY"];
-  const privacy = options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
+  const privacy = options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
   const chunkBytes = Math.min(TIKTOK_CHUNK_BYTES, fileSize);
   const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {

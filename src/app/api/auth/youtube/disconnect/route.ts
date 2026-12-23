@@ -8,6 +8,8 @@ import {
   YouTubeApiError,
   YOUTUBE_CONNECTION_COOKIE,
 } from "@/lib/server/youtube";
+import { requireMember } from "@/lib/server/memberSession";
+import { deletePlatformConnection } from "@/lib/server/scheduled";
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,6 +19,8 @@ export async function POST(request: NextRequest) {
       ? await readConnection(request, config)
       : null;
     if (connection) await revokeConnection(connection);
+    const auth = await requireMember(request).catch(() => null);
+    if (auth) await deletePlatformConnection(auth.memberId, "youtube");
 
     const response = NextResponse.json({ connected: false });
     clearCookie(response, request, YOUTUBE_CONNECTION_COOKIE);

@@ -40,6 +40,11 @@ export function addPost(post: ScheduledPost): ScheduledPost[] {
 export function deletePost(id: string): ScheduledPost[] {
   const posts = loadPosts().filter((p) => p.id !== id);
   savePosts(posts);
+  if (id.startsWith("srv_")) {
+    void fetch(`/api/posts/${encodeURIComponent(id)}`, { method: "DELETE" })
+      .then(() => window.dispatchEvent(new Event("pristine-posts-changed")))
+      .catch(() => undefined);
+  }
   return posts;
 }
 
@@ -51,6 +56,20 @@ export function updatePost(
     p.id === id ? { ...p, ...changes } : p,
   );
   savePosts(posts);
+  if (id.startsWith("srv_")) {
+    void fetch(`/api/posts/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: changes.title,
+        caption: changes.caption,
+        scheduledAt: changes.scheduledAt ?? undefined,
+        platforms: changes.platforms,
+      }),
+    })
+      .then(() => window.dispatchEvent(new Event("pristine-posts-changed")))
+      .catch(() => undefined);
+  }
   return posts;
 }
 

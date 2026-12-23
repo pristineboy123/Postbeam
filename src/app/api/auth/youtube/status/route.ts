@@ -11,7 +11,11 @@ import {
   YOUTUBE_CONNECTION_COOKIE,
 } from "@/lib/server/youtube";
 
+import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
+
 export async function GET(request: NextRequest) {
+  const auth = await requireMember(request).catch(() => null);
+  if (auth) await backfillConnectionsFromCookies(request, auth.memberId).catch(() => []);
   const config = getYouTubeConfig(request);
   if (!config.configured) {
     return NextResponse.json({

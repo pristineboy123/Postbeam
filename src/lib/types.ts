@@ -7,7 +7,7 @@ export type PlatformId =
   | "x"
   | "linkedin";
 
-export type PostStatus = "draft" | "scheduled" | "posted";
+export type PostStatus = "draft" | "scheduled" | "posted" | "publishing" | "failed";
 
 export interface PostMetrics {
   views: number;
@@ -31,6 +31,9 @@ export interface ScheduledPost {
   videoName: string | null;
   videoSize: number | null;
   metrics?: Partial<Record<PlatformId, PostMetrics>>;
+  server?: boolean;
+  publishError?: string;
+  publishResults?: Record<string, { ok: boolean; url?: string; error?: string; at: string }>;
 }
 
 export interface PlatformInfo {

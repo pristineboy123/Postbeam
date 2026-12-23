@@ -16,6 +16,9 @@ import {
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
 } from "@/lib/useVideoDrop";
+import { requireMember } from "@/lib/server/memberSession";
+import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
+import type { YouTubeConnection } from "@/lib/server/youtube";
 
 export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; 
 
@@ -34,7 +37,11 @@ export async function POST(request: NextRequest) {
     const gate = await requirePlatform(request, "youtube");
     if (gate) return gate;
     const config = requireYouTubeConfig(request);
-    const stored = await readConnection(request, config);
+    let stored = await readConnection(request, config);
+    if (!stored) {
+      const auth = await requireMember(request).catch(() => null);
+      if (auth) stored = await loadPlatformConnection<YouTubeConnection>(auth.memberId, "youtube").catch(() => null);
+    }
     if (!stored) {
       throw new YouTubeApiError(
         "Connect YouTube first, then try the upload again.",
@@ -159,6 +166,8 @@ export async function POST(request: NextRequest) {
     if (changed) {
       await writeConnection(response, request, connection, config);
     }
+    const auth2 = await requireMember(request).catch(() => null);
+    if (auth2) await savePlatformConnection(auth2.memberId, "youtube", connection, connection.channel.title);
     return response;
   } catch (error) {
     const status = error instanceof YouTubeApiError ? error.status : 502;

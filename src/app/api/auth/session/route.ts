@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(
     {
       ...publicSession(session, config),
+      memberId: member?.id ?? session?.sub ?? null,
       isAdmin: await isAdminSession(session, config.ownerEmail).catch(() => false),
       role: member?.role ?? "member",
       plan: member?.plan ?? null,

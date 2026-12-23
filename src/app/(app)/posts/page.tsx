@@ -14,6 +14,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "scheduled", label: "Scheduled" },
   { id: "posted", label: "Posted" },
   { id: "draft", label: "Drafts" },
+  { id: "failed", label: "Failed" },
 ];
 
 const EMPTY_STATES: Record<
@@ -36,6 +37,18 @@ const EMPTY_STATES: Record<
     icon: "🚀",
     title: "Nothing posted yet",
     body: "Posts you publish will land here. Create one and beam it everywhere.",
+    ctaLabel: "+ Create a post",
+  },
+  failed: {
+    icon: "⚠️",
+    title: "Nothing failed",
+    body: "Posts that could not publish will appear here with the reason.",
+    ctaLabel: "+ Create a post",
+  },
+  publishing: {
+    icon: "🚀",
+    title: "Nothing publishing",
+    body: "Posts going out right now will appear here.",
     ctaLabel: "+ Create a post",
   },
   draft: {

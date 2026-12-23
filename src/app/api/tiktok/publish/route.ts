@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlatform } from "@/lib/server/planGate";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
-import { ensureFreshTikTokConnection, getTikTokConfig, initTikTokDirectPost, PlatformApiError, readTikTokConnection, writeTikTokConnection, writeTikTokUploadSession } from "@/lib/server/tiktok";
+import { ensureFreshTikTokConnection, getTikTokConfig, initTikTokDirectPost, PlatformApiError, readTikTokConnection, writeTikTokConnection, writeTikTokUploadSession, type TikTokConnection } from "@/lib/server/tiktok";
+import { requireMember } from "@/lib/server/memberSession";
+import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
 export async function POST(request: NextRequest) {
   try {
     assertSameOrigin(request);
@@ -9,7 +11,9 @@ export async function POST(request: NextRequest) {
     if (gate) return gate;
     const config = getTikTokConfig(request);
     if (!config.configured) return NextResponse.json({ error: "TikTok is not configured yet." }, { status: 503 });
-    const connection = await readTikTokConnection(request, config);
+    let connection = await readTikTokConnection(request, config);
+    const auth = await requireMember(request).catch(() => null);
+    if (!connection && auth) connection = await loadPlatformConnection<TikTokConnection>(auth.memberId, "tiktok").catch(() => null);
     if (!connection) return NextResponse.json({ error: "Connect TikTok first." }, { status: 401 });
     const body = (await request.json().catch(() => ({}))) as { title?: unknown; fileSize?: unknown };
     const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -19,7 +23,8 @@ export async function POST(request: NextRequest) {
     const session = await initTikTokDirectPost(fresh.connection.accessToken, title, fileSize);
     const res = NextResponse.json({ started: true, chunkBytes: session.chunkBytes, publishId: session.publishId, uploadUrl: session.uploadUrl });
     await writeTikTokUploadSession(res, request, session, config);
-    if (fresh.changed) await writeTikTokConnection(res, request, fresh.connection, config);
+    await writeTikTokConnection(res, request, fresh.connection, config);
+    if (auth) await savePlatformConnection(auth.memberId, "tiktok", fresh.connection, fresh.connection.user.displayName);
     return res;
   } catch (e) {
     const err = e instanceof PlatformApiError ? e : new PlatformApiError("TikTok post could not start.", 502, "tiktok_publish_error");

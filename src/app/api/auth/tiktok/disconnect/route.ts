@@ -4,6 +4,8 @@ import {
   clearCookie, getTikTokConfig, PlatformApiError, readTikTokConnection,
   revokeTikTokConnection, TIKTOK_CONNECTION_COOKIE,
 } from "@/lib/server/tiktok";
+import { requireMember } from "@/lib/server/memberSession";
+import { deletePlatformConnection } from "@/lib/server/scheduled";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,6 +13,8 @@ export async function POST(request: NextRequest) {
     const config = getTikTokConfig(request);
     const connection = config.configured ? await readTikTokConnection(request, config) : null;
     if (connection) await revokeTikTokConnection(config, connection);
+    const auth = await requireMember(request).catch(() => null);
+    if (auth) await deletePlatformConnection(auth.memberId, "tiktok");
     const response = NextResponse.json({ connected: false });
     clearCookie(response, request, TIKTOK_CONNECTION_COOKIE);
     return response;

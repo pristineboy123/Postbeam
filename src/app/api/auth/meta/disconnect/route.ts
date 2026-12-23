@@ -4,6 +4,8 @@ import {
   clearCookie, getMetaConfig, META_CONNECTION_COOKIE, PlatformApiError,
   readMetaConnection, revokeMetaConnection, writeMetaConnection,
 } from "@/lib/server/meta";
+import { requireMember } from "@/lib/server/memberSession";
+import { deletePlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,15 +17,20 @@ export async function POST(request: NextRequest) {
       const platforms = { facebook: connection.platforms?.facebook ?? true, instagram: connection.platforms?.instagram ?? true };
       platforms[platform] = false;
       const response = NextResponse.json({ connected: platforms.facebook || platforms.instagram, platforms });
+      const auth = await requireMember(request).catch(() => null);
       if (platforms.facebook || platforms.instagram) {
         await writeMetaConnection(response, request, { ...connection, platforms }, config);
+        if (auth) await savePlatformConnection(auth.memberId, "meta", { ...connection, platforms }, connection.pages[0]?.name ?? connection.user.name);
       } else {
         await revokeMetaConnection(connection);
         clearCookie(response, request, META_CONNECTION_COOKIE);
+        if (auth) await deletePlatformConnection(auth.memberId, "meta");
       }
       return response;
     }
     if (connection) await revokeMetaConnection(connection);
+    const auth = await requireMember(request).catch(() => null);
+    if (auth) await deletePlatformConnection(auth.memberId, "meta");
     const response = NextResponse.json({ connected: false });
     clearCookie(response, request, META_CONNECTION_COOKIE);
     return response;

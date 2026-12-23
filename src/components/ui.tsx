@@ -42,11 +42,15 @@ export function StatusBadge({ status }: { status: PostStatus }) {
     scheduled: "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20",
     posted: "bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 border-emerald-400/20",
     draft: "bg-zinc-400/10 text-zinc-700 dark:text-zinc-300 border-zinc-400/20",
+    publishing: "bg-sky-400/10 text-sky-700 dark:text-sky-300 border-sky-400/20",
+    failed: "bg-red-400/10 text-red-700 dark:text-red-300 border-red-400/20",
   };
   const labels: Record<PostStatus, string> = {
     scheduled: "Scheduled",
     posted: "Posted",
     draft: "Draft",
+    publishing: "Publishing…",
+    failed: "Failed",
   };
   return (
     <span
@@ -106,6 +110,21 @@ export function PostCard({
           title={post.firstComment}
         >
           💬 First comment: {post.firstComment}
+        </p>
+      )}
+
+      {post.publishError && (
+        <p className="mt-3 break-words text-xs text-red-600 dark:text-red-300">{post.publishError}</p>
+      )}
+      {post.publishResults && Object.values(post.publishResults).some((r) => r.ok && r.url) && (
+        <p className="mt-2 flex flex-wrap gap-3 text-xs">
+          {Object.entries(post.publishResults)
+            .filter(([, r]) => r.ok && r.url && r.url.startsWith("http"))
+            .map(([platform, r]) => (
+              <a key={platform} href={r.url} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">
+                {platform} ↗
+              </a>
+            ))}
         </p>
       )}
 

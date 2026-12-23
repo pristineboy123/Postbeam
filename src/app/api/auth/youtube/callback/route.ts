@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectGateRedirect } from "@/lib/server/planGate";
+import { requireMember } from "@/lib/server/memberSession";
+import { savePlatformConnection } from "@/lib/server/scheduled";
 import {
   clearCookie,
   exchangeAuthorizationCode,
@@ -73,6 +75,8 @@ export async function GET(request: NextRequest) {
       scope: token.scope || "",
     };
 
+    const auth = await requireMember(request).catch(() => null);
+    if (auth) await savePlatformConnection(auth.memberId, "youtube", connection, channel.title);
     const response = accountsRedirect(config.siteUrl, "connected");
     await writeConnection(response, request, connection, config);
     clearCookie(response, request, YOUTUBE_STATE_COOKIE);

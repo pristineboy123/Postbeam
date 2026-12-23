@@ -1,0 +1,277 @@
+import type { NextRequest } from "next/server";
+import { del, get } from "@vercel/blob";
+import type { PlatformId } from "../types";
+import { planHasPlatform, type PlanId } from "../features";
+import { getMemberById } from "./db";
+import {
+  claimDuePosts,
+  finishScheduledPost,
+  loadPlatformConnection,
+  recordSchedulerRun,
+  savePlatformConnection,
+  type ScheduledPostRow,
+} from "./scheduled";
+import {
+  ensureFreshConnection,
+  getYouTubeConfig,
+  startResumableUpload,
+  uploadChunk,
+  type YouTubeConnection,
+} from "./youtube";
+import {
+  ensureFreshTikTokConnection,
+  fetchTikTokPublishStatus,
+  getTikTokConfig,
+  initTikTokDirectPost,
+  type TikTokConnection,
+} from "./tiktok";
+import { getMetaConfig, type MetaConnection } from "./meta";
+
+const GRAPH = "https://graph.facebook.com/v21.0";
+const MAX_ATTEMPTS = 3;
+
+/** Read a private blob as exact-size chunks without loading the whole video into memory. */
+async function* blobChunks(pathname: string, chunkBytes: number): AsyncGenerator<Uint8Array> {
+  const result = await get(pathname, { access: "private" });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    throw new Error("The scheduled video file could not be found in storage. Please schedule it again.");
+  }
+  const reader = result.stream.getReader();
+  let buffer = new Uint8Array(0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value?.byteLength) continue;
+    const merged = new Uint8Array(buffer.byteLength + value.byteLength);
+    merged.set(buffer, 0);
+    merged.set(value, buffer.byteLength);
+    buffer = merged;
+    while (buffer.byteLength >= chunkBytes) {
+      yield buffer.slice(0, chunkBytes);
+      buffer = buffer.slice(chunkBytes);
+    }
+  }
+  if (buffer.byteLength > 0) yield buffer;
+}
+
+async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Promise<string> {
+  const config = getYouTubeConfig(request);
+  if (!config.configured) throw new Error("YouTube is not configured on Postbeam yet.");
+  const stored = await loadPlatformConnection<YouTubeConnection>(post.memberId, "youtube");
+  if (!stored) throw new Error("YouTube is not connected for scheduled posting. Open Accounts and reconnect YouTube once.");
+  const { connection, changed } = await ensureFreshConnection(config, stored);
+  if (changed) await savePlatformConnection(post.memberId, "youtube", connection, connection.channel.title);
+  const size = post.videoSize ?? 0;
+  const sessionUrl = await startResumableUpload(connection.accessToken, {
+    fileSize: size,
+    fileType: post.videoType || "video/*",
+    title: post.title.slice(0, 100),
+    description: post.caption,
+    tags: [],
+    privacyStatus: "public",
+  });
+  const session = {
+    sessionUrl,
+    totalBytes: size,
+    fileType: post.videoType || "video/*",
+    privacyStatus: "public" as const,
+    startedAt: new Date().toISOString(),
+  };
+  let offset = 0;
+  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
+    const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
+    const res = await uploadChunk(connection.accessToken, session, buf, offset);
+    if (res.complete) return res.video.url;
+    offset = Math.max(offset + chunk.byteLength, res.receivedBytes);
+  }
+  throw new Error("YouTube upload finished without a video link.");
+}
+
+async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Promise<string> {
+  const config = getTikTokConfig(request);
+  if (!config.configured) throw new Error("TikTok is not configured on Postbeam yet.");
+  const stored = await loadPlatformConnection<TikTokConnection>(post.memberId, "tiktok");
+  if (!stored) throw new Error("TikTok is not connected for scheduled posting. Open Accounts and reconnect TikTok once.");
+  const { connection, changed } = await ensureFreshTikTokConnection(config, stored);
+  if (changed) await savePlatformConnection(post.memberId, "tiktok", connection, connection.user.displayName);
+  const size = post.videoSize ?? 0;
+  const title = post.caption ? `${post.title} ${post.caption}` : post.title;
+  const init = await initTikTokDirectPost(connection.accessToken, title, size);
+  // TikTok chunk rule: every chunk except the last is exactly chunkBytes.
+  let offset = 0;
+  let pending: Uint8Array | null = null;
+  const send = async (chunk: Uint8Array) => {
+    const res = await fetch(init.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": post.videoType || "video/mp4",
+        "Content-Range": `bytes ${offset}-${offset + chunk.byteLength - 1}/${size}`,
+      },
+      body: chunk as BodyInit,
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`TikTok chunk upload failed (${res.status}).`);
+    offset += chunk.byteLength;
+  };
+  for await (const chunk of blobChunks(post.videoPathname as string, init.chunkBytes)) {
+    if (pending) await send(pending);
+    pending = chunk;
+  }
+  if (pending) await send(pending);
+  for (let i = 0; i < 30; i += 1) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const status = await fetchTikTokPublishStatus(connection.accessToken, init.publishId);
+    if (status.status === "PUBLISH_COMPLETE") {
+      const id = status.publicaly_available_post_id?.[0];
+      return id ? `https://www.tiktok.com/video/${id}` : "TikTok post published";
+    }
+    if (status.status === "FAILED") {
+      throw new Error(`TikTok processing failed${status.fail_reason ? `: ${status.fail_reason}` : ""}.`);
+    }
+  }
+  throw new Error("TikTok is still processing — check your TikTok profile shortly.");
+}
+
+async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Promise<string> {
+  const config = getMetaConfig(request);
+  if (!config.configured) throw new Error("Facebook is not configured on Postbeam yet.");
+  const conn = await loadPlatformConnection<MetaConnection>(post.memberId, "meta");
+  const page = conn?.pages[0];
+  if (!conn || !page) throw new Error("Facebook is not connected for scheduled posting. Open Accounts and reconnect Facebook once.");
+  const size = post.videoSize ?? 0;
+  const startRes = await fetch(`${GRAPH}/${page.id}/videos`, {
+    method: "POST",
+    body: new URLSearchParams({
+      upload_phase: "start",
+      file_size: String(size),
+      access_token: page.accessToken,
+    }),
+    cache: "no-store",
+  });
+  const start = (await startRes.json().catch(() => ({}))) as {
+    upload_session_id?: string; video_id?: string; error?: { message?: string };
+  };
+  if (!startRes.ok || !start.upload_session_id) {
+    throw new Error(start.error?.message ?? "Facebook upload could not start.");
+  }
+  let offset = 0;
+  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
+    const form = new FormData();
+    form.set("upload_phase", "transfer");
+    form.set("upload_session_id", start.upload_session_id);
+    form.set("start_offset", String(offset));
+    form.set("access_token", page.accessToken);
+    form.set("video_file_chunk", new Blob([chunk as BlobPart]), "chunk.mp4");
+    const res = await fetch(`${GRAPH}/${page.id}/videos`, { method: "POST", body: form, cache: "no-store" });
+    const data = (await res.json().catch(() => ({}))) as { start_offset?: string; error?: { message?: string } };
+    if (!res.ok) throw new Error(data.error?.message ?? "Facebook chunk upload failed.");
+    offset = Math.max(offset + chunk.byteLength, Number(data.start_offset ?? 0));
+  }
+  const finRes = await fetch(`${GRAPH}/${page.id}/videos`, {
+    method: "POST",
+    body: new URLSearchParams({
+      upload_phase: "finish",
+      upload_session_id: start.upload_session_id,
+      access_token: page.accessToken,
+      title: post.title,
+      description: post.caption,
+      published: "true",
+    }),
+    cache: "no-store",
+  });
+  const fin = (await finRes.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } };
+  if (!finRes.ok || !fin.success) throw new Error(fin.error?.message ?? "Facebook publish failed.");
+  return start.video_id ? `https://www.facebook.com/watch/?v=${start.video_id}` : page.name;
+}
+
+const PUBLISHERS: Partial<Record<PlatformId, (r: NextRequest, p: ScheduledPostRow) => Promise<string>>> = {
+  youtube: publishYouTube,
+  tiktok: publishTikTok,
+  facebook: publishFacebook,
+};
+
+export interface SchedulerSummary {
+  claimed: number;
+  posted: number;
+  failed: number;
+  dryRun: number;
+}
+
+export async function processDueScheduledPosts(
+  request: NextRequest,
+  limit = 3,
+): Promise<SchedulerSummary> {
+  const due = await claimDuePosts(limit);
+  const summary: SchedulerSummary = { claimed: due.length, posted: 0, failed: 0, dryRun: 0 };
+  for (const post of due) {
+    const attempts = post.attempts + 1;
+    if (post.dryRun) {
+      summary.dryRun += 1;
+      await finishScheduledPost(post.id, {
+        status: "posted",
+        results: { dry_run: { ok: true, at: new Date().toISOString() } },
+        error: null,
+        attempts,
+        nextAttemptAt: null,
+      });
+      continue;
+    }
+    const member = await getMemberById(post.memberId).catch(() => null);
+    const plan = (member?.plan ?? "free") as PlanId;
+    const results: ScheduledPostRow["results"] = { ...post.results };
+    const errors: string[] = [];
+    let anyOk = Object.values(results).some((r) => r.ok);
+    for (const platform of post.platforms) {
+      if (results[platform]?.ok) continue; // already posted there on an earlier attempt
+      const publisher = PUBLISHERS[platform];
+      try {
+        if (!publisher) {
+          throw new Error(
+            platform === "instagram"
+              ? "Instagram scheduled posting needs Meta App Review approval first."
+              : `${platform} scheduled posting is not available yet.`,
+          );
+        }
+        if (member?.blocked) throw new Error("This Postbeam account is suspended.");
+        if (!planHasPlatform(plan, platform)) {
+          throw new Error(`${platform} is not included in the current plan.`);
+        }
+        if (!post.videoPathname) throw new Error("The scheduled video file is missing. Please schedule it again.");
+        const url = await publisher(request, post);
+        results[platform] = { ok: true, url, at: new Date().toISOString() };
+        anyOk = true;
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "Publishing failed.";
+        results[platform] = { ok: false, error: message, at: new Date().toISOString() };
+        errors.push(`${platform}: ${message}`);
+      }
+    }
+    const allOk = post.platforms.every((p) => results[p]?.ok);
+    if (allOk || (anyOk && attempts >= MAX_ATTEMPTS)) {
+      summary.posted += 1;
+      await finishScheduledPost(post.id, {
+        status: "posted",
+        results,
+        error: errors.length ? errors.join(" ") : null,
+        attempts,
+        nextAttemptAt: null,
+        clearVideo: true,
+      });
+      if (post.videoPathname) await del(post.videoPathname).catch(() => undefined);
+    } else {
+      summary.failed += 1;
+      const retryAt = attempts < MAX_ATTEMPTS
+        ? new Date(Date.now() + attempts * 5 * 60 * 1000).toISOString()
+        : null;
+      await finishScheduledPost(post.id, {
+        status: "failed",
+        results,
+        error: errors.join(" ") || "Publishing failed.",
+        attempts,
+        nextAttemptAt: retryAt,
+      });
+    }
+  }
+  await recordSchedulerRun(JSON.stringify(summary));
+  return summary;
+}

@@ -27,6 +27,7 @@ import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
 import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
+import { schedulePostOnServer } from "@/lib/schedule";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -300,7 +301,7 @@ export default function CreatePostPage() {
           catch (e) { failures.push(`YouTube: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("tiktok")) {
-          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing); results.push("TikTok ✓ (private until audit)"); }
+          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing); results.push("TikTok ✓"); }
           catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("facebook")) {
@@ -314,6 +315,37 @@ export default function CreatePostPage() {
       toast(results.join(" · "));
     }
 
+    if (status === "scheduled") {
+      if (!videoFile) {
+        setError("Pick a video file first — scheduled posts upload the video to Postbeam so it can post at your chosen time, even while you are offline.");
+        return;
+      }
+      const when = new Date(scheduleValue);
+      if (when.getTime() < Date.now() - 60_000) {
+        setError("That time is already past — pick a future time, or use Post now.");
+        return;
+      }
+      setPublishing("Scheduling…");
+      try {
+        const { note } = await schedulePostOnServer({
+          file: videoFile,
+          title: title.trim(),
+          caption: caption.trim(),
+          firstComment: planHasFeature(planId, "firstComment") ? firstComment.trim() || undefined : undefined,
+          platforms,
+          scheduledAt: when,
+          onProgress: setPublishing,
+        });
+        toast(note ? `Post scheduled — ${note}` : "Post scheduled — it will publish automatically at your chosen time");
+        router.push("/calendar");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not schedule that post.");
+      } finally {
+        setPublishing(null);
+      }
+      return;
+    }
+
     addPost({
       id: newPostId(),
       title: title.trim(),
@@ -322,24 +354,14 @@ export default function CreatePostPage() {
       platforms,
       status,
       scheduledAt:
-        status === "draft"
-          ? null
-          : status === "posted"
-            ? new Date().toISOString()
-            : new Date(scheduleValue).toISOString(),
+        status === "draft" ? null : new Date().toISOString(),
       createdAt: new Date().toISOString(),
       videoName: videoFile?.name ?? null,
       videoSize: videoFile?.size ?? null,
     });
 
-    toast(
-      status === "draft"
-        ? "Draft saved"
-        : status === "scheduled"
-          ? "Post scheduled"
-          : "Posted for real — see results above",
-    );
-    router.push(status === "scheduled" ? "/calendar" : "/dashboard");
+    toast(status === "draft" ? "Draft saved" : "Posted for real — see results above");
+    router.push("/dashboard");
   }
 
   const [now, setNow] = useState<Date | null>(null);
@@ -965,11 +987,11 @@ export default function CreatePostPage() {
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-            “Post now” really uploads to connected YouTube + TikTok
-            (TikTok stays private until its audit approves; YouTube may
-            stay private until Google verification). Facebook/Instagram
-            publishing opens after Meta App Review. Scheduled posts are
-            saved here until cloud storage + scheduler land.
+            “Post now” really uploads to your connected YouTube, TikTok
+            and Facebook Page. Scheduled posts upload the video to
+            Postbeam storage and publish automatically at your chosen
+            time — even while you are offline. Instagram opens after
+            Meta App Review.
           </p>
         </section>
       </div>

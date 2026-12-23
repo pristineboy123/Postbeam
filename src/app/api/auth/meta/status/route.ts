@@ -4,7 +4,11 @@ import {
   PlatformApiError, publicMetaConnection, readMetaConnection, writeMetaConnection,
 } from "@/lib/server/meta";
 
+import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
+
 export async function GET(request: NextRequest) {
+  const auth = await requireMember(request).catch(() => null);
+  if (auth) await backfillConnectionsFromCookies(request, auth.memberId).catch(() => []);
   const config = getMetaConfig(request);
   if (!config.configured) {
     return NextResponse.json({
