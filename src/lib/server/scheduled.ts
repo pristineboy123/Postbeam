@@ -356,3 +356,31 @@ export async function createDryRunPost(): Promise<string | null> {
     VALUES (${id}, 'system-selftest', 'Scheduler self-test', '[]'::jsonb, 'scheduled', now() - interval '1 minute', true)`;
   return id;
 }
+
+/** Cooldown gate for the public due-only ping: true at most once per `seconds`. */
+export async function tryAcquireSchedulerSlot(seconds = 45): Promise<boolean> {
+  const sql = getScheduledSql();
+  if (!sql) return false;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    INSERT INTO scheduler_state (id, last_run_at, last_result)
+    VALUES (1, now(), 'ping')
+    ON CONFLICT (id) DO UPDATE SET last_run_at = now()
+    WHERE scheduler_state.last_run_at IS NULL
+       OR scheduler_state.last_run_at < now() - make_interval(secs => ${seconds})
+    RETURNING id`) as unknown[];
+  return rows.length > 0;
+}
+
+export async function hasDuePosts(): Promise<boolean> {
+  const sql = getScheduledSql();
+  if (!sql) return false;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    SELECT 1 AS x FROM scheduled_posts
+    WHERE scheduled_at <= now()
+      AND (status = 'scheduled'
+        OR (status = 'failed' AND attempts < 3 AND (next_attempt_at IS NULL OR next_attempt_at <= now())))
+    LIMIT 1`) as unknown[];
+  return rows.length > 0;
+}
