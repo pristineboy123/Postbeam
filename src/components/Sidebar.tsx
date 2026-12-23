@@ -22,6 +22,7 @@ import {
   DashboardIcon,
   PostsIcon,
   ProfileIcon,
+  ReferralIcon,
   SupportIcon,
   type IconProps,
 } from "@/components/icons";
@@ -35,6 +36,7 @@ const LINKS: { href: string; label: string; Icon: ComponentType<IconProps> }[] =
   { href: "/analytics", label: "Analytics", Icon: AnalyticsIcon },
   { href: "/accounts", label: "Accounts", Icon: AccountsIcon },
   { href: "/billing", label: "Billing & plans", Icon: BillingIcon },
+  { href: "/referrals", label: "Referrals", Icon: ReferralIcon },
   { href: "/profile", label: "Profile", Icon: ProfileIcon },
   { href: "/support", label: "Support", Icon: SupportIcon },
 ];

@@ -234,9 +234,8 @@ export default function TermsPage() {
               another.
               Referral rewards cannot be exchanged
               for cash, and may be withdrawn for abuse (for example, inviting
-              yourself). Because billing is not connected yet, referral rewards
-              will be applied as a free month/coupon when payments launch, and
-              the offer may change before then.
+              yourself). Rewards apply automatically to the inviter&apos;s
+              account for 30 days.
             </p>
           ),
         },

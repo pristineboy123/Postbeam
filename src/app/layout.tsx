@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import ChatWidget from "@/components/ChatWidget";
+import ReferralCapture from "@/components/ReferralCapture";
 import CookieConsent from "@/components/CookieConsent";
 import PwaPrompt from "@/components/PwaPrompt";
 import { ToastProvider } from "@/components/Toasts";
@@ -102,6 +103,7 @@ export default function RootLayout({
         <ToastProvider>
           <UpgradeProvider>{children}</UpgradeProvider>
         </ToastProvider>
+        <ReferralCapture />
         <ChatWidget />
         <PwaPrompt />
         <CookieConsent />

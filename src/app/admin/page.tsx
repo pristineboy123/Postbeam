@@ -32,6 +32,9 @@ interface AdminMember {
   blocked: boolean;
   blockReason: string | null;
   credits: number;
+  paidPlan?: string;
+  rewardPlan?: string | null;
+  rewardUntil?: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -51,6 +54,29 @@ interface MembersResponse {
     counts: Array<{ reason: string; count: number }>;
     recent: Array<{ email: string; reason: string; detail: string; createdAt: string }>;
   };
+}
+
+interface AdminReferralFriend {
+  inviteeEmail: string;
+  inviteeName: string;
+  friendPlan: string | null;
+  currentPlan: string;
+  rewardPlan: string | null;
+  status: string;
+  createdAt: string;
+}
+
+interface AdminReferralInviter {
+  inviterId: string;
+  inviterName: string;
+  inviterEmail: string;
+  invitedCount: number;
+  friends: AdminReferralFriend[];
+  earnedCount: number;
+  rewardPlan: string | null;
+  rewardUntil: string | null;
+  currentPlan: string;
+  paidPlan: string;
 }
 
 const CANCEL_REASONS: string[] = [
@@ -167,6 +193,33 @@ export default function AdminPage() {
   const [membersData, setMembersData] = useState<MembersResponse | null>(null);
   const [membersRefreshing, setMembersRefreshing] = useState(false);
   const [membersUpdatedAt, setMembersUpdatedAt] = useState<string | null>(null);
+  const [referralInviters, setReferralInviters] = useState<AdminReferralInviter[]>([]);
+  const [referralsError, setReferralsError] = useState("");
+  const [referralsLoading, setReferralsLoading] = useState(true);
+  const [referralsUpdatedAt, setReferralsUpdatedAt] = useState<string | null>(null);
+
+  const refreshReferrals = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/referrals", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Could not load referrals.");
+      setReferralInviters(Array.isArray(data.inviters) ? data.inviters : []);
+      setReferralsError("");
+      setReferralsUpdatedAt(data.checkedAt ?? new Date().toISOString());
+    } catch (e) {
+      setReferralsError(e instanceof Error ? e.message : "Could not load referrals.");
+    } finally {
+      setReferralsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    void refreshReferrals();
+    const onFocus = () => { void refreshReferrals(); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [isAdmin, refreshReferrals]);
 
   const refreshMembers = useCallback(async () => {
     setMembersRefreshing(true);
@@ -421,8 +474,8 @@ export default function AdminPage() {
         />
         <OverviewCard
           label="Referral rewards earned"
-          value="0"
-          hint="Tracking activates with real accounts + payments (Creator friend → free Basic month, Professional friend → free Creator month, once per friend)."
+          value={String(referralInviters.reduce((sum, i) => sum + i.earnedCount, 0))}
+          hint="Creator friend → free Basic month, Professional friend → free Creator month. Highest friend plan wins, once per friend."
           badge="real"
         />
         <OverviewCard
@@ -693,6 +746,8 @@ export default function AdminPage() {
             <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
               {[
                 ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
+                ["Paid plan", PLANS.find((pl) => pl.id === (selectedMember.paidPlan ?? selectedMember.plan))?.name ?? selectedMember.plan],
+                ["Referral reward", selectedMember.rewardPlan && selectedMember.rewardUntil && new Date(selectedMember.rewardUntil).getTime() > Date.now() ? `Free ${PLANS.find((pl) => pl.id === selectedMember.rewardPlan)?.name ?? selectedMember.rewardPlan} until ${new Date(selectedMember.rewardUntil).toLocaleDateString()}` : "None"],
                 ["Role", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.role],
                 ["Status", selectedMember.blocked ? `Blocked${selectedMember.blockReason ? ` — ${selectedMember.blockReason}` : ""}` : selectedMember.status],
                 ["Joined", selectedMember.createdAt ? new Date(selectedMember.createdAt).toLocaleDateString() : "—"],
@@ -911,6 +966,85 @@ From <span className="font-medium text-zinc-800 dark:text-zinc-200">{ticket.memb
                 </li>
               );
             })}
+          </ul>
+        )}
+      </section>
+
+      <section id="referrals" className={`${cardClass} mt-6 scroll-mt-24`} aria-label="Referrals">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-semibold text-zinc-900 dark:text-white">
+              Referrals — who invited whom
+            </h2>
+            <p className="mt-1 text-sm text-zinc-500">
+              {referralInviters.reduce((sum, i) => sum + i.invitedCount, 0)} invited ·{" "}
+              {referralInviters.reduce((sum, i) => sum + i.earnedCount, 0)} rewards earned
+              {referralsUpdatedAt ? ` · updated ${new Date(referralsUpdatedAt).toLocaleTimeString()}` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refreshReferrals()}
+            className="rounded-xl border border-zinc-900/15 px-3.5 py-1.5 text-sm font-medium dark:border-white/15"
+          >
+            ↻ Refresh referrals
+          </button>
+        </div>
+        {referralsError && (
+          <p role="alert" className="mt-3 rounded-xl border border-red-400/30 bg-red-400/10 p-4 text-sm text-red-700 dark:text-red-300">{referralsError}</p>
+        )}
+        {referralsLoading ? (
+          <p className="mt-3 text-sm text-zinc-500">Loading referrals…</p>
+        ) : referralInviters.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">
+            No referrals yet. When a member shares their link from Referrals
+            and a friend signs up through it, it shows here.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-4">
+            {referralInviters.map((inviter) => (
+              <li key={inviter.inviterId} className="rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium text-zinc-900 dark:text-white">
+                      {inviter.inviterName || inviter.inviterEmail}
+                    </span>
+                    <span className="block break-all text-xs text-zinc-500">{inviter.inviterEmail}</span>
+                  </span>
+                  <span className="text-right text-xs text-zinc-500">
+                    <span className="block text-sm font-semibold text-zinc-900 dark:text-white">
+                      {inviter.invitedCount} invited · {inviter.earnedCount} earned
+                    </span>
+                    {inviter.rewardPlan
+                      ? `Free ${planInfo(inviter.rewardPlan as PlanId).name} until ${inviter.rewardUntil ? new Date(inviter.rewardUntil).toLocaleDateString() : ""}`
+                      : `On ${planInfo(inviter.currentPlan as PlanId).name} (paid ${planInfo(inviter.paidPlan as PlanId).name})`}
+                  </span>
+                </div>
+                <ul className="mt-3 divide-y divide-zinc-900/5 dark:divide-white/5">
+                  {inviter.friends.map((friend, idx) => (
+                    <li key={`${friend.inviteeEmail}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm text-zinc-800 dark:text-zinc-200">
+                          {friend.inviteeName || friend.inviteeEmail}
+                        </span>
+                        <span className="block break-all text-xs text-zinc-500">
+                          {friend.inviteeEmail} · {new Date(friend.createdAt).toLocaleDateString()}
+                        </span>
+                      </span>
+                      <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                        friend.status === "applied"
+                          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-zinc-400/25 bg-zinc-400/10 text-zinc-600 dark:text-zinc-400"
+                      }`}>
+                        {friend.status === "applied"
+                          ? `${planInfo((friend.friendPlan ?? "free") as PlanId).name} friend → free ${planInfo((friend.rewardPlan ?? "free") as PlanId).name}`
+                          : `On ${planInfo(friend.currentPlan as PlanId).name} — no reward yet`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
       </section>

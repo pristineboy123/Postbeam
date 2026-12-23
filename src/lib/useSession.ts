@@ -11,6 +11,10 @@ export interface SessionState {
   isAdmin?: boolean;
   role?: string;
   plan?: string | null;
+  paidPlan?: string | null;
+  rewardPlan?: string | null;
+  rewardUntil?: string | null;
+  referralCode?: string | null;
   billingPeriod?: string | null;
   paymentsCount?: number;
   subscriptionStatus?: string | null;

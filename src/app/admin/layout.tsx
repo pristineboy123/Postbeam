@@ -6,6 +6,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import {
   DashboardIcon,
   ProfileIcon,
+  ReferralIcon,
   SupportIcon,
   type IconProps,
 } from "@/components/icons";
@@ -15,6 +16,7 @@ const NAV: { href: string; label: string; Icon: ComponentType<IconProps> }[] = [
   { href: "#overview", label: "Overview", Icon: DashboardIcon },
   { href: "#members", label: "Members", Icon: ProfileIcon },
   { href: "#tickets", label: "Support tickets", Icon: SupportIcon },
+  { href: "#referrals", label: "Referrals", Icon: ReferralIcon },
 ];
 
 function Brand({ compact = false }: { compact?: boolean }) {

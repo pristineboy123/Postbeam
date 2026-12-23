@@ -1,6 +1,7 @@
 
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { OWNER_EMAIL } from "../owner";
+import { normalizePlan, PLAN_RANK, type PlanId } from "../features";
 import type { PostbeamSession } from "./auth";
 
 export interface MemberRow {
@@ -14,6 +15,10 @@ export interface MemberRow {
   blocked: boolean;
   blockReason: string | null;
   credits: number;
+  paidPlan: string;
+  referralCode: string | null;
+  rewardPlan: string | null;
+  rewardUntil: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -68,6 +73,23 @@ async function ensureMembersTable(
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS block_reason TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS credits NUMERIC NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS connections_reset_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS referral_code TEXT`;
+      await sql`CREATE UNIQUE INDEX IF NOT EXISTS members_referral_code_idx ON members (referral_code) WHERE referral_code IS NOT NULL`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS reward_plan TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS reward_until TIMESTAMPTZ`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS referrals (
+          id TEXT PRIMARY KEY,
+          inviter_id TEXT NOT NULL,
+          invitee_id TEXT NOT NULL UNIQUE,
+          invitee_email TEXT NOT NULL,
+          friend_plan TEXT,
+          reward_plan TEXT,
+          status TEXT NOT NULL DEFAULT 'pending',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          earned_at TIMESTAMPTZ
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS referrals_inviter_idx ON referrals (inviter_id, created_at DESC)`;
       await sql`
         CREATE TABLE IF NOT EXISTS notices (
           id TEXT PRIMARY KEY,
@@ -225,12 +247,28 @@ export async function upsertMember(
   return (await upsertMemberDetailed(session)).ok;
 }
 
+export function effectivePlanOf(row: {
+  plan?: unknown; reward_plan?: unknown; reward_until?: unknown;
+  rewardPlan?: unknown; rewardUntil?: unknown;
+}): PlanId {
+  const paid = normalizePlan(row.plan);
+  const rewardRaw = row.reward_plan ?? row.rewardPlan;
+  const untilRaw = row.reward_until ?? row.rewardUntil;
+  const until = untilRaw instanceof Date ? untilRaw.getTime()
+    : untilRaw ? new Date(String(untilRaw)).getTime() : 0;
+  if (rewardRaw && until > Date.now()) {
+    const reward = normalizePlan(rewardRaw);
+    return PLAN_RANK[reward] > PLAN_RANK[paid] ? reward : paid;
+  }
+  return paid;
+}
+
 export async function listMembers(): Promise<MemberRow[]> {
   const sql = getSql();
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, connections_reset_at, created_at, last_seen_at
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
   return rows.map((row) => ({
@@ -238,7 +276,11 @@ export async function listMembers(): Promise<MemberRow[]> {
     email: String(row.email),
     name: String(row.name ?? ""),
     avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    plan: String(row.plan ?? "free"),
+    plan: effectivePlanOf(row),
+    paidPlan: String(row.plan ?? "free"),
+    referralCode: row.referral_code ? String(row.referral_code) : null,
+    rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
+    rewardUntil: row.reward_until instanceof Date ? row.reward_until.toISOString() : row.reward_until ? String(row.reward_until) : null,
     status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
     role: row.role === "admin" ? "admin" : "member",
     blocked: Boolean(row.blocked),
@@ -277,7 +319,11 @@ function mapMember(row: Record<string, unknown>): MemberRow {
   return {
     id: String(row.id), email: String(row.email), name: String(row.name ?? ""),
     avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    plan: String(row.plan ?? "free"),
+    plan: effectivePlanOf(row),
+    paidPlan: String(row.plan ?? "free"),
+    referralCode: row.referral_code ? String(row.referral_code) : null,
+    rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
+    rewardUntil: row.reward_until instanceof Date ? row.reward_until.toISOString() : row.reward_until ? String(row.reward_until) : null,
     status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
     role: row.role === "admin" ? "admin" : "member",
     blocked: Boolean(row.blocked),
@@ -291,14 +337,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -335,7 +381,8 @@ export async function applyMemberAction(
       case "set-plan": {
         const plan = String(value.plan ?? "");
         if (!["free", "basic", "creator", "professional"].includes(plan)) return { ok: false, error: "Unknown plan." };
-        await sql`UPDATE members SET plan = ${plan} WHERE id = ${memberId}`; break;
+        await sql`UPDATE members SET plan = ${plan} WHERE id = ${memberId}`;
+        await evaluateReferralsForInvitee(memberId).catch(() => null); break;
       }
       case "block":
         await sql`UPDATE members SET blocked = true, block_reason = ${String(value.reason ?? "") || null}, status = 'Blocked' WHERE id = ${memberId}`; break;
@@ -848,6 +895,7 @@ export async function updateBillingState(
       intro_used = intro_used OR ${update.introUsed ?? false},
       retention_state = COALESCE(${update.retentionState ?? null}, retention_state)
     WHERE id = ${memberId}`;
+  if (update.plan) await evaluateReferralsForInvitee(memberId).catch(() => null);
 }
 
 export async function recordCancelReasonDb(
@@ -1050,4 +1098,337 @@ export async function getBillingSummary(): Promise<BillingSummary> {
     summary.paymentsCount += Number(row.paid_count ?? 0);
   }
   return summary;
+}
+
+// ---------------------------------------------------------------------------
+// Referrals. Friend Creator -> inviter 1 free Basic month; friend
+// Professional -> inviter 1 free Creator month; friend Basic -> nothing.
+// Once per friend, one reward month at a time, no stacking/banking; when
+// several friends qualify the HIGHEST friend plan sets the reward, and a
+// higher reward earned during an active reward month upgrades + extends it.
+// members.plan stays the paid/base plan; the reward lives in
+// reward_plan/reward_until and effectivePlanOf() takes the higher of the
+// two while the reward is live, so expiry downgrades automatically.
+// ---------------------------------------------------------------------------
+
+export const REFERRAL_COOKIE = "postbeam_ref";
+
+const REWARD_FOR_FRIEND: Partial<Record<PlanId, PlanId>> = {
+  creator: "basic",
+  professional: "creator",
+};
+
+export interface ReferralRow {
+  id: string;
+  inviterId: string;
+  inviteeId: string;
+  inviteeEmail: string;
+  inviteeName: string;
+  friendPlan: string | null;
+  rewardPlan: string | null;
+  status: "pending" | "earned" | "applied";
+  createdAt: string;
+  earnedAt: string | null;
+}
+
+function mapReferral(row: Record<string, unknown>): ReferralRow {
+  const status = String(row.status ?? "pending");
+  return {
+    id: String(row.id),
+    inviterId: String(row.inviter_id),
+    inviteeId: String(row.invitee_id),
+    inviteeEmail: String(row.invitee_email ?? ""),
+    inviteeName: String(row.invitee_name ?? ""),
+    friendPlan: row.friend_plan ? String(row.friend_plan) : null,
+    rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
+    status: status === "earned" || status === "applied" ? status : "pending",
+    createdAt: isoValue(row.created_at),
+    earnedAt: isoValue(row.earned_at) || null,
+  };
+}
+
+const REFERRAL_SELECT = `
+  SELECT r.id, r.inviter_id, r.invitee_id, r.invitee_email,
+    COALESCE(m.name, '') AS invitee_name, r.friend_plan, r.reward_plan,
+    r.status, r.created_at, r.earned_at
+  FROM referrals r LEFT JOIN members m ON m.id = r.invitee_id`;
+
+export async function ensureReferralCode(memberId: string): Promise<string | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  const rows = (await sql`SELECT referral_code FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+  if (!rows[0]) return null;
+  if (rows[0].referral_code) return String(rows[0].referral_code);
+  const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  for (let attempt = 0; attempt < 20; attempt++) {
+    let code = "";
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    for (const b of bytes) code += alphabet[b % alphabet.length];
+    try {
+      const updated = (await sql`
+        UPDATE members SET referral_code = ${code}
+        WHERE id = ${memberId} AND referral_code IS NULL
+        RETURNING referral_code`) as Array<Record<string, unknown>>;
+      if (updated[0]) return String(updated[0].referral_code);
+      const again = (await sql`SELECT referral_code FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+      if (again[0]?.referral_code) return String(again[0].referral_code);
+    } catch { /* code collision — retry */ }
+  }
+  return null;
+}
+
+async function findInviterByCode(code: string): Promise<{ id: string; email: string } | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  const clean = code.trim().replace(/^@+/, "").slice(0, 64);
+  if (!clean) return null;
+  // Real codes, plus legacy ?ref=<username> links (email prefix) so links
+  // shared before codes existed still attribute.
+  const rows = (await sql`
+    SELECT id, email FROM members
+    WHERE referral_code = ${clean.toUpperCase()}
+       OR lower(split_part(email, '@', 1)) = ${clean.toLowerCase()}
+    ORDER BY CASE WHEN referral_code = ${clean.toUpperCase()} THEN 0 ELSE 1 END
+    LIMIT 1`) as Array<Record<string, unknown>>;
+  return rows[0] ? { id: String(rows[0].id), email: String(rows[0].email) } : null;
+}
+
+/**
+ * Attribute a member to an inviter from a referral code. New members only
+ * at Google sign-in; `allowRecent` additionally permits backfill for
+ * accounts created in the last 30 days (links shared before tracking
+ * existed), which is how an already-paid referred friend gets counted.
+ * Never self-referral, never overwrites an existing attribution.
+ */
+export async function attributeReferral(
+  session: PostbeamSession,
+  code: string | null | undefined,
+  opts: { isNewMember: boolean; allowRecent?: boolean },
+): Promise<boolean> {
+  const sql = getSql();
+  if (!sql || !code) return false;
+  try {
+    await ensureMembersTable(sql);
+    const invitee = await getMemberForSession(session);
+    if (!invitee) return false;
+    if (!opts.isNewMember) {
+      if (!opts.allowRecent) return false;
+      const ageMs = Date.now() - new Date(invitee.createdAt).getTime();
+      if (!Number.isFinite(ageMs) || ageMs > 30 * 24 * 60 * 60 * 1000) return false;
+    }
+    const inviter = await findInviterByCode(code);
+    if (!inviter || inviter.id === invitee.id) return false;
+    if (inviter.email.toLowerCase() === invitee.email.toLowerCase()) return false;
+    const inserted = (await sql`
+      INSERT INTO referrals (id, inviter_id, invitee_id, invitee_email)
+      VALUES (${crypto.randomUUID()}, ${inviter.id}, ${invitee.id}, ${invitee.email.toLowerCase()})
+      ON CONFLICT (invitee_id) DO NOTHING
+      RETURNING id`) as unknown[];
+    if (inserted.length > 0) {
+      // Friend may already be on a qualifying plan (testing/backfill case).
+      await evaluateReferralsForInviter(inviter.id).catch(() => null);
+      return true;
+    }
+    return false;
+  } catch (error) {
+    console.error("[postbeam] attributeReferral failed:", sanitizeDbError(error));
+    return false;
+  }
+}
+
+/**
+ * Apply any qualifying, not-yet-applied rewards for one inviter.
+ * Highest friend plan wins; one reward month at a time.
+ */
+export async function evaluateReferralsForInviter(inviterId: string): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  const inviterRows = (await sql`
+    SELECT id, email, plan, blocked, reward_plan, reward_until
+    FROM members WHERE id = ${inviterId} LIMIT 1`) as Array<Record<string, unknown>>;
+  const inviter = inviterRows[0];
+  if (!inviter) return;
+  if (String(inviter.email).toLowerCase() === OWNER_EMAIL.toLowerCase()) return;
+
+  // Clear an expired reward so the next reward starts clean.
+  const untilRaw = inviter.reward_until;
+  const untilMs = untilRaw instanceof Date ? untilRaw.getTime()
+    : untilRaw ? new Date(String(untilRaw)).getTime() : 0;
+  const rewardActive = Boolean(inviter.reward_plan) && untilMs > Date.now();
+  if (inviter.reward_plan && !rewardActive) {
+    await sql`UPDATE members SET reward_plan = NULL, reward_until = NULL WHERE id = ${inviterId}`;
+  }
+
+  const pending = (await sql`
+    SELECT r.id, m.plan AS invitee_plan
+    FROM referrals r JOIN members m ON m.id = r.invitee_id
+    WHERE r.inviter_id = ${inviterId} AND r.status <> 'applied'`) as Array<Record<string, unknown>>;
+  const qualifying = pending
+    .map((r) => {
+      const friendPlan = normalizePlan(r.invitee_plan);
+      return { id: String(r.id), friendPlan, rewardPlan: REWARD_FOR_FRIEND[friendPlan] ?? null };
+    })
+    .filter((r): r is { id: string; friendPlan: PlanId; rewardPlan: PlanId } => r.rewardPlan !== null);
+  if (qualifying.length === 0) return;
+
+  if (inviter.blocked) {
+    for (const q of qualifying) {
+      await sql`UPDATE referrals SET status = 'earned', friend_plan = ${q.friendPlan},
+        reward_plan = ${q.rewardPlan}, earned_at = COALESCE(earned_at, now())
+        WHERE id = ${q.id}`;
+    }
+    return;
+  }
+
+  const best = qualifying.reduce((a, b) =>
+    PLAN_RANK[b.rewardPlan] > PLAN_RANK[a.rewardPlan] ? b : a);
+  const activeReward = rewardActive ? normalizePlan(inviter.reward_plan) : null;
+
+  if (!activeReward) {
+    await sql`UPDATE members SET reward_plan = ${best.rewardPlan},
+      reward_until = now() + interval '30 days' WHERE id = ${inviterId}`;
+  } else if (PLAN_RANK[best.rewardPlan] > PLAN_RANK[activeReward]) {
+    // Higher friend plan during an active reward: upgrade + extend a month.
+    await sql`UPDATE members SET reward_plan = ${best.rewardPlan},
+      reward_until = GREATEST(reward_until, now()) + interval '30 days'
+      WHERE id = ${inviterId}`;
+  }
+  // Same/lower reward during an active month: consumed, no banking/stacking.
+  for (const q of qualifying) {
+    await sql`UPDATE referrals SET status = 'applied', friend_plan = ${q.friendPlan},
+      reward_plan = ${q.rewardPlan}, earned_at = COALESCE(earned_at, now())
+      WHERE id = ${q.id}`;
+  }
+}
+
+/** A member's plan changed — reward whoever invited them, if qualifying. */
+export async function evaluateReferralsForInvitee(inviteeId: string): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT inviter_id FROM referrals WHERE invitee_id = ${inviteeId} LIMIT 1`) as Array<Record<string, unknown>>;
+  if (rows[0]) await evaluateReferralsForInviter(String(rows[0].inviter_id));
+}
+
+/** Backfill evaluation on a member's own visits (inviter + invitee sides). */
+export async function evaluateReferralsForMember(memberId: string): Promise<void> {
+  await evaluateReferralsForInviter(memberId).catch(() => null);
+  await evaluateReferralsForInvitee(memberId).catch(() => null);
+}
+
+export interface ReferralSummary {
+  code: string | null;
+  invited: ReferralRow[];
+  invitedCount: number;
+  earnedCount: number;
+  rewardPlan: string | null;
+  rewardUntil: string | null;
+  effectivePlan: PlanId;
+  paidPlan: PlanId;
+}
+
+export async function getReferralSummary(memberId: string): Promise<ReferralSummary | null> {
+  const sql = getSql();
+  if (!sql) return null;
+  await ensureMembersTable(sql);
+  await evaluateReferralsForMember(memberId);
+  const code = await ensureReferralCode(memberId);
+  const member = await getMemberById(memberId);
+  if (!member) return null;
+  const rows = (await sql.query(
+    `${REFERRAL_SELECT} WHERE r.inviter_id = $1 ORDER BY r.created_at DESC LIMIT 200`,
+    [memberId],
+  )) as Array<Record<string, unknown>>;
+  const invited = rows.map(mapReferral);
+  const rewardLive = member.rewardUntil
+    ? new Date(member.rewardUntil).getTime() > Date.now() : false;
+  return {
+    code,
+    invited,
+    invitedCount: invited.length,
+    earnedCount: invited.filter((r) => r.status === "applied").length,
+    rewardPlan: rewardLive ? member.rewardPlan : null,
+    rewardUntil: rewardLive ? member.rewardUntil : null,
+    effectivePlan: normalizePlan(member.plan),
+    paidPlan: normalizePlan(member.paidPlan),
+  };
+}
+
+export interface AdminReferralInviter {
+  inviterId: string;
+  inviterName: string;
+  inviterEmail: string;
+  invitedCount: number;
+  friends: Array<{
+    inviteeEmail: string;
+    inviteeName: string;
+    friendPlan: string | null;
+    currentPlan: string;
+    rewardPlan: string | null;
+    status: string;
+    createdAt: string;
+  }>;
+  earnedCount: number;
+  rewardPlan: string | null;
+  rewardUntil: string | null;
+  currentPlan: string;
+  paidPlan: string;
+}
+
+export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
+  const sql = getSql();
+  if (!sql) return [];
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    SELECT r.inviter_id, r.invitee_email, r.friend_plan, r.reward_plan,
+      r.status, r.created_at,
+      inv.name AS inviter_name, inv.email AS inviter_email,
+      inv.plan AS inviter_paid_plan, inv.reward_plan AS inviter_reward_plan,
+      inv.reward_until AS inviter_reward_until,
+      COALESCE(m.name, '') AS invitee_name, COALESCE(m.plan, 'free') AS invitee_current_plan
+    FROM referrals r
+    JOIN members inv ON inv.id = r.inviter_id
+    LEFT JOIN members m ON m.id = r.invitee_id
+    ORDER BY r.created_at DESC LIMIT 1000`) as Array<Record<string, unknown>>;
+  const byInviter = new Map<string, AdminReferralInviter>();
+  for (const row of rows) {
+    const inviterId = String(row.inviter_id);
+    let entry = byInviter.get(inviterId);
+    if (!entry) {
+      const rewardUntil = isoValue(row.inviter_reward_until) || null;
+      const rewardLive = rewardUntil ? new Date(rewardUntil).getTime() > Date.now() : false;
+      entry = {
+        inviterId,
+        inviterName: String(row.inviter_name ?? ""),
+        inviterEmail: String(row.inviter_email ?? ""),
+        invitedCount: 0,
+        friends: [],
+        earnedCount: 0,
+        rewardPlan: rewardLive && row.inviter_reward_plan ? String(row.inviter_reward_plan) : null,
+        rewardUntil: rewardLive ? rewardUntil : null,
+        currentPlan: effectivePlanOf({
+          plan: row.inviter_paid_plan,
+          reward_plan: row.inviter_reward_plan,
+          reward_until: row.inviter_reward_until,
+        }),
+        paidPlan: String(row.inviter_paid_plan ?? "free"),
+      };
+      byInviter.set(inviterId, entry);
+    }
+    entry.invitedCount += 1;
+    if (row.status === "applied") entry.earnedCount += 1;
+    entry.friends.push({
+      inviteeEmail: String(row.invitee_email ?? ""),
+      inviteeName: String(row.invitee_name ?? ""),
+      friendPlan: row.friend_plan ? String(row.friend_plan) : null,
+      currentPlan: String(row.invitee_current_plan ?? "free"),
+      rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
+      status: String(row.status ?? "pending"),
+      createdAt: isoValue(row.created_at),
+    });
+  }
+  return [...byInviter.values()].sort((a, b) => b.invitedCount - a.invitedCount);
 }

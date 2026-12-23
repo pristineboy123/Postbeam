@@ -7,7 +7,7 @@ import {
   GOOGLE_VERIFIER_COOKIE,
 } from "@/lib/server/auth";
 import { clearCookie, timingSafeEqual } from "@/lib/server/youtube";
-import { getMemberForSession, upsertMember } from "@/lib/server/db";
+import { attributeReferral, getMemberForSession, REFERRAL_COOKIE, upsertMember } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -38,7 +38,15 @@ export async function GET(request: NextRequest) {
 
   try {
     const session = await exchangeGoogleCode(config, code, verifier);
+    const existing = await getMemberForSession(session).catch(() => null);
     await upsertMember(session).catch(() => false);
+    const refCode = request.cookies.get(REFERRAL_COOKIE)?.value;
+    if (refCode) {
+      await attributeReferral(session, refCode, {
+        isNewMember: !existing,
+        allowRecent: true,
+      }).catch(() => false);
+    }
     const member = await getMemberForSession(session).catch(() => null);
     if (member?.blocked) return finish("/?blocked=1");
     const response = finish("/dashboard?welcome=google");

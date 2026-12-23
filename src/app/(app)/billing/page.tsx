@@ -71,6 +71,13 @@ export default function BillingPage() {
       environment: string; paidAt: string;
     }>;
   } | null>(null);
+  const [referral, setReferral] = useState<{ link: string | null; invitedCount: number; earnedCount: number } | null>(null);
+  useEffect(() => {
+    fetch("/api/referrals", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data) setReferral(data); })
+      .catch(() => undefined);
+  }, []);
   useEffect(() => {
     fetch("/api/billing/status", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -146,7 +153,7 @@ export default function BillingPage() {
     }
   }
 
-  const referralLink = `https://www.postbeamhq.com/?ref=${encodeURIComponent(profile.username || "you")}`;
+  const referralLink = referral?.link ?? "Sign in to get your referral link";
 
   async function copyReferralLink() {
     try {
@@ -457,7 +464,7 @@ export default function BillingPage() {
             </p>
           </div>
           <span className="rounded-full border border-zinc-400/25 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">
-            Referrals: 0
+            Referrals: {referral?.invitedCount ?? 0} invited · {referral?.earnedCount ?? 0} earned
           </span>
         </div>
         <div className="mt-4 overflow-hidden rounded-xl border border-zinc-900/10 dark:border-white/10">
@@ -516,12 +523,7 @@ export default function BillingPage() {
           you earn one reward month — extra invites during an
           active reward month don&apos;t bank or stack extra months.
           After it ends, a new friend&apos;s first subscription can
-          earn you another. Already on a higher plan? That one
-          reward month extends your current plan by a month instead
-          of downgrading you. Honest
-          note: referral tracking and rewards activate when real
-          accounts + payments connect (the reward will apply as a free
-          month/coupon) — the count above stays 0 until then.
+          earn you another. Many friends? The highest friend plan sets your reward. See who you invited and what you earned on the Referrals page.
         </p>
       </section>
 
