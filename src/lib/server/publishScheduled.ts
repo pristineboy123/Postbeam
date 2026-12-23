@@ -26,6 +26,7 @@ import {
   type TikTokConnection,
 } from "./tiktok";
 import { getMetaConfig, type MetaConnection } from "./meta";
+import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const MAX_ATTEMPTS = 3;
@@ -52,6 +53,44 @@ async function* blobChunks(pathname: string, chunkBytes: number): AsyncGenerator
     }
   }
   if (buffer.byteLength > 0) yield buffer;
+}
+
+/** Read a private blob sliced into exactly the given chunk sizes, in order. */
+async function* blobChunksBySizes(
+  pathname: string,
+  sizes: number[],
+): AsyncGenerator<Uint8Array> {
+  const result = await get(pathname, { access: "private" });
+  if (!result || result.statusCode !== 200 || !result.stream) {
+    throw new Error("The scheduled video file could not be found in storage. Please schedule it again.");
+  }
+  const reader = result.stream.getReader();
+  let buffer = new Uint8Array(0);
+  let index = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value?.byteLength) continue;
+    const merged = new Uint8Array(buffer.byteLength + value.byteLength);
+    merged.set(buffer, 0);
+    merged.set(value, buffer.byteLength);
+    buffer = merged;
+    while (index < sizes.length && buffer.byteLength >= sizes[index]) {
+      yield buffer.slice(0, sizes[index]);
+      buffer = buffer.slice(sizes[index]);
+      index += 1;
+    }
+  }
+  if (buffer.byteLength > 0) {
+    if (index >= sizes.length) {
+      throw new Error("The stored video is larger than its recorded size. Please schedule it again.");
+    }
+    yield buffer;
+    index += 1;
+  }
+  if (index < sizes.length) {
+    throw new Error("The stored video is smaller than its recorded size. Please schedule it again.");
+  }
 }
 
 async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Promise<string> {
@@ -97,27 +136,59 @@ async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Prom
   const size = post.videoSize ?? 0;
   const title = post.caption ? `${post.title} ${post.caption}` : post.title;
   const init = await initTikTokDirectPost(connection.accessToken, title, size);
-  // TikTok chunk rule: every chunk except the last is exactly chunkBytes.
-  let offset = 0;
-  let pending: Uint8Array | null = null;
-  const send = async (chunk: Uint8Array) => {
-    const res = await fetch(init.uploadUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": post.videoType || "video/mp4",
-        "Content-Range": `bytes ${offset}-${offset + chunk.byteLength - 1}/${size}`,
-      },
-      body: chunk as BodyInit,
-      cache: "no-store",
-    });
-    if (!res.ok) throw new Error(`TikTok chunk upload failed (${res.status}).`);
-    offset += chunk.byteLength;
-  };
-  for await (const chunk of blobChunks(post.videoPathname as string, init.chunkBytes)) {
-    if (pending) await send(pending);
-    pending = chunk;
+  // TikTok chunk rule: total_chunk_count = floor(size / chunk_size) and the
+  // remainder merges into the final chunk. Sending an extra small remainder
+  // chunk is rejected with 416 Range Not Satisfiable.
+  const ranges = planTikTokChunkRanges(size, init.chunkBytes);
+  if (ranges.length !== init.totalChunks) {
+    throw new Error("TikTok upload plan mismatch. Please schedule the post again.");
   }
-  if (pending) await send(pending);
+  let index = 0;
+  for await (const chunk of blobChunksBySizes(
+    post.videoPathname as string,
+    ranges.map((r) => r.size),
+  )) {
+    const range = ranges[index];
+    index += 1;
+    if (chunk.byteLength !== range.size) {
+      throw new Error("The stored video size does not match the scheduled post. Please schedule it again.");
+    }
+    let lastError: Error | null = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        const res = await fetch(init.uploadUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Type": post.videoType || "video/mp4",
+            "Content-Length": String(chunk.byteLength),
+            "Content-Range": range.contentRange,
+          },
+          body: chunk as BodyInit,
+          cache: "no-store",
+        });
+        if (res.ok) {
+          lastError = null;
+          break;
+        }
+        const detail = (await res.text().catch(() => "")).slice(0, 200);
+        lastError = new Error(
+          `TikTok chunk upload failed (${res.status})${detail ? `: ${detail}` : ""}.`,
+        );
+        // Only transient failures are worth retrying; a 4xx range/auth
+        // rejection will fail identically on every retry.
+        if (res.status < 500 && res.status !== 429) break;
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error("TikTok chunk upload failed.");
+      }
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, attempt * 2000));
+      }
+    }
+    if (lastError) throw lastError;
+  }
+  if (index !== ranges.length) {
+    throw new Error("TikTok upload ended early. Please schedule the post again.");
+  }
   for (let i = 0; i < 30; i += 1) {
     await new Promise((r) => setTimeout(r, 3000));
     const status = await fetchTikTokPublishStatus(connection.accessToken, init.publishId);

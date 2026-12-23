@@ -4,6 +4,7 @@ import {
   cleanEnv, clearCookie, cookieOptions, PlatformApiError,
   sealPayload, siteUrlFor, unsealPayload,
 } from "./oauthShared";
+import { chooseTikTokChunkBytes, planTikTokChunks } from "../tiktokChunks";
 
 export { clearCookie, cookieOptions, PlatformApiError };
 export const TIKTOK_STATE_COOKIE = "postbeam_tiktok_oauth_state";
@@ -252,8 +253,8 @@ export async function initTikTokDirectPost(accessToken: string, title: string, f
   };
   const options = creator.privacy_level_options ?? ["SELF_ONLY"];
   const privacy = options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
-  const chunkBytes = Math.min(TIKTOK_CHUNK_BYTES, fileSize);
-  const totalChunks = fileSize <= chunkBytes ? 1 : Math.floor(fileSize / chunkBytes);
+  const chunkBytes = chooseTikTokChunkBytes(fileSize, TIKTOK_CHUNK_BYTES);
+  const totalChunks = planTikTokChunks(fileSize, chunkBytes).length;
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
     post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: creator.duet_disabled ?? false, disable_comment: creator.comment_disabled ?? false, disable_stitch: creator.stitch_disabled ?? false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },
     source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },
