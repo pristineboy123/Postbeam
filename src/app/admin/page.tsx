@@ -685,7 +685,7 @@ export default function AdminPage() {
                   <tr
                     key={member.id}
                     className={`cursor-pointer transition hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04] ${isOwnerRow ? "bg-emerald-400/[0.06]" : ""}`}
-                    onClick={() => setSelectedId(member.id)}
+                    onClick={() => setSelectedId((cur) => (cur === member.id ? null : member.id))}
                   >
                     <td className="py-3 pr-4">
                       <span className="flex items-center gap-3">
