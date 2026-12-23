@@ -680,11 +680,11 @@ export default function AdminPage() {
         {selectedMember && (
           <div className="mt-4 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <Avatar src={selectedMember.avatarUrl} name={selectedMember.name || selectedMember.email} size={44} />
-                <div>
-                  <p className="font-semibold text-zinc-900 dark:text-white">{selectedMember.name || selectedMember.email}</p>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">@{usernameOf(selectedMember.email)} · {selectedMember.email}</p>
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-zinc-900 dark:text-white">{selectedMember.name || selectedMember.email}</p>
+                  <p className="break-all text-sm text-zinc-600 dark:text-zinc-400">@{usernameOf(selectedMember.email)} · {selectedMember.email}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setSelectedId(null)}
