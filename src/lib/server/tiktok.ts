@@ -59,7 +59,7 @@ export async function isTikTokConnectionCurrent(
 }
 
 export const TIKTOK_RECONNECT_MESSAGE =
-  "Your TikTok connection was made before Postbeam's TikTok approval, so TikTok still treats it as a test connection. Open Accounts, disconnect TikTok, then connect it again — the new connection can post publicly.";
+  "Your TikTok connection was made with an older Postbeam TikTok setup. Open Accounts, disconnect TikTok, then connect it again so TikTok issues a fresh connection. Note: public TikTok posting also requires TikTok's separate Content Posting API audit — until that passes, TikTok only allows private (Only me) posts to private accounts.";
 
 
 export interface PublicTikTokConnection {
@@ -258,7 +258,7 @@ async function tiktokPost(url: string, accessToken: string, body?: unknown) {
     const code = data.error?.code || "tiktok_publish_error";
     const friendly =
       code === "unaudited_client_can_only_post_to_private_accounts"
-        ? "TikTok treated this connection as a test (unaudited) connection, even though Postbeam is approved. Open Accounts, disconnect TikTok, then connect it again so TikTok issues a fresh production connection, and post again."
+        ? "TikTok has approved the Postbeam app, but public posting needs TikTok's separate Content Posting API audit, which has not passed yet. Until it does, TikTok only allows private (Only me) posts, and the TikTok account itself must be set to Private while posting. Workaround: set your TikTok account to Private (Settings > Privacy), post again, then switch back to Public and change the video to public in TikTok. Reconnecting will not lift this — only the audit does."
         : code === "privacy_level_option_mismatch"
           ? "TikTok rejected the privacy level for this account. Reconnect TikTok and try again."
           : code === "reached_active_user_cap"
