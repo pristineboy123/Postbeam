@@ -59,6 +59,7 @@ interface MembersResponse {
 interface AdminReferralFriend {
   inviteeEmail: string;
   inviteeName: string;
+  inviteeAvatarUrl: string | null;
   friendPlan: string | null;
   currentPlan: string;
   rewardPlan: string | null;
@@ -70,6 +71,7 @@ interface AdminReferralInviter {
   inviterId: string;
   inviterName: string;
   inviterEmail: string;
+  inviterAvatarUrl: string | null;
   invitedCount: number;
   friends: AdminReferralFriend[];
   earnedCount: number;
@@ -197,6 +199,7 @@ export default function AdminPage() {
   const [referralsError, setReferralsError] = useState("");
   const [referralsLoading, setReferralsLoading] = useState(true);
   const [referralsUpdatedAt, setReferralsUpdatedAt] = useState<string | null>(null);
+  const [openReferralId, setOpenReferralId] = useState<string | null>(null);
 
   const refreshReferrals = useCallback(async () => {
     try {
@@ -1001,50 +1004,83 @@ From <span className="font-medium text-zinc-800 dark:text-zinc-200">{ticket.memb
             and a friend signs up through it, it shows here.
           </p>
         ) : (
-          <ul className="mt-4 space-y-4">
-            {referralInviters.map((inviter) => (
-              <li key={inviter.inviterId} className="rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-zinc-900 dark:text-white">
-                      {inviter.inviterName || inviter.inviterEmail}
-                    </span>
+          <ul className="mt-2 divide-y divide-zinc-900/5 dark:divide-white/5">
+            {referralInviters.map((inviter) => {
+              const open = openReferralId === inviter.inviterId;
+              const inviterLabel = inviter.inviterName || inviter.inviterEmail;
+              return (
+              <li key={inviter.inviterId}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpenReferralId((cur) => (cur === inviter.inviterId ? null : inviter.inviterId))}
+                  className="flex w-full items-center gap-3 py-3 text-left transition hover:bg-zinc-900/[0.04] dark:hover:bg-white/[0.04]"
+                >
+                  <Avatar src={inviter.inviterAvatarUrl} name={inviterLabel} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-zinc-900 dark:text-white">{inviterLabel}</span>
                     <span className="block break-all text-xs text-zinc-500">{inviter.inviterEmail}</span>
                   </span>
-                  <span className="text-right text-xs text-zinc-500">
-                    <span className="block text-sm font-semibold text-zinc-900 dark:text-white">
-                      {inviter.invitedCount} invited · {inviter.earnedCount} earned
-                    </span>
-                    {inviter.rewardPlan
-                      ? `Free ${planInfo(inviter.rewardPlan as PlanId).name} until ${inviter.rewardUntil ? new Date(inviter.rewardUntil).toLocaleDateString() : ""}`
-                      : `On ${planInfo(inviter.currentPlan as PlanId).name} (paid ${planInfo(inviter.paidPlan as PlanId).name})`}
+                  <span className="shrink-0 text-sm text-zinc-600 dark:text-zinc-400">
+                    {inviter.invitedCount} invited
                   </span>
-                </div>
-                <ul className="mt-3 divide-y divide-zinc-900/5 dark:divide-white/5">
-                  {inviter.friends.map((friend, idx) => (
-                    <li key={`${friend.inviteeEmail}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm text-zinc-800 dark:text-zinc-200">
-                          {friend.inviteeName || friend.inviteeEmail}
-                        </span>
-                        <span className="block break-all text-xs text-zinc-500">
-                          {friend.inviteeEmail} · {new Date(friend.createdAt).toLocaleDateString()}
-                        </span>
-                      </span>
-                      <span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                        friend.status === "applied"
-                          ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
-                          : "border-zinc-400/25 bg-zinc-400/10 text-zinc-600 dark:text-zinc-400"
-                      }`}>
-                        {friend.status === "applied"
-                          ? `${planInfo((friend.friendPlan ?? "free") as PlanId).name} friend → free ${planInfo((friend.rewardPlan ?? "free") as PlanId).name}`
-                          : `On ${planInfo(friend.currentPlan as PlanId).name} — no reward yet`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                    inviter.rewardPlan
+                      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+                      : "border-zinc-400/25 bg-zinc-400/10 text-zinc-600 dark:text-zinc-400"
+                  }`}>
+                    {inviter.rewardPlan
+                      ? `Free ${planInfo(inviter.rewardPlan as PlanId).name}`
+                      : planInfo(inviter.currentPlan as PlanId).name}
+                  </span>
+                  <span aria-hidden className={`shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+                </button>
+                {open && (
+                  <div className="mb-4 rounded-2xl border border-red-500/25 bg-red-500/[0.05] p-4">
+                    <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                      {inviterLabel} invited {inviter.invitedCount}{" "}
+                      {inviter.invitedCount === 1 ? "person" : "people"} ·{" "}
+                      {inviter.earnedCount} {inviter.earnedCount === 1 ? "reward" : "rewards"} earned
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-white">
+                      {inviter.rewardPlan
+                        ? `Current free plan: ${planInfo(inviter.rewardPlan as PlanId).name}${inviter.rewardUntil ? ` until ${new Date(inviter.rewardUntil).toLocaleDateString()}` : ""}`
+                        : `No free plan right now — on ${planInfo(inviter.currentPlan as PlanId).name} (paid ${planInfo(inviter.paidPlan as PlanId).name})`}
+                    </p>
+                    <ul className="mt-3 divide-y divide-zinc-900/5 dark:divide-white/5">
+                      {inviter.friends.map((friend, idx) => {
+                        const friendLabel = friend.inviteeName || friend.inviteeEmail;
+                        return (
+                        <li key={`${friend.inviteeEmail}-${idx}`} className="flex items-center gap-3 py-2.5">
+                          <Avatar src={friend.inviteeAvatarUrl} name={friendLabel} size={28} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block break-words text-sm text-zinc-800 dark:text-zinc-200">
+                              {friend.status === "applied"
+                                ? `${inviterLabel} invited ${friendLabel} on ${planInfo((friend.friendPlan ?? "free") as PlanId).name} → earned ${planInfo((friend.rewardPlan ?? "free") as PlanId).name} free month`
+                                : friend.status === "earned"
+                                  ? `${inviterLabel} invited ${friendLabel} on ${planInfo((friend.friendPlan ?? friend.currentPlan) as PlanId).name} → earned ${planInfo((friend.rewardPlan ?? "free") as PlanId).name} free month (applying)`
+                                  : `${inviterLabel} invited ${friendLabel} — on ${planInfo(friend.currentPlan as PlanId).name}, no reward yet`}
+                            </span>
+                            <span className="block break-all text-xs text-zinc-500">
+                              {friend.inviteeEmail} · joined {new Date(friend.createdAt).toLocaleDateString()}
+                            </span>
+                          </span>
+                          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                            friend.status === "applied" || friend.status === "earned"
+                              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-700 dark:text-emerald-300"
+                              : "border-zinc-400/25 bg-zinc-400/10 text-zinc-600 dark:text-zinc-400"
+                          }`}>
+                            {friend.status === "applied" ? "Reward applied" : friend.status === "earned" ? "Reward earned" : "Pending"}
+                          </span>
+                        </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </section>

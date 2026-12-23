@@ -1361,10 +1361,12 @@ export interface AdminReferralInviter {
   inviterId: string;
   inviterName: string;
   inviterEmail: string;
+  inviterAvatarUrl: string | null;
   invitedCount: number;
   friends: Array<{
     inviteeEmail: string;
     inviteeName: string;
+    inviteeAvatarUrl: string | null;
     friendPlan: string | null;
     currentPlan: string;
     rewardPlan: string | null;
@@ -1385,10 +1387,10 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
   const rows = (await sql`
     SELECT r.inviter_id, r.invitee_email, r.friend_plan, r.reward_plan,
       r.status, r.created_at,
-      inv.name AS inviter_name, inv.email AS inviter_email,
+      inv.name AS inviter_name, inv.email AS inviter_email, inv.avatar_url AS inviter_avatar_url,
       inv.plan AS inviter_paid_plan, inv.reward_plan AS inviter_reward_plan,
       inv.reward_until AS inviter_reward_until,
-      COALESCE(m.name, '') AS invitee_name, COALESCE(m.plan, 'free') AS invitee_current_plan
+      COALESCE(m.name, '') AS invitee_name, m.avatar_url AS invitee_avatar_url, COALESCE(m.plan, 'free') AS invitee_current_plan
     FROM referrals r
     JOIN members inv ON inv.id = r.inviter_id
     LEFT JOIN members m ON m.id = r.invitee_id
@@ -1404,6 +1406,7 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
         inviterId,
         inviterName: String(row.inviter_name ?? ""),
         inviterEmail: String(row.inviter_email ?? ""),
+        inviterAvatarUrl: row.inviter_avatar_url ? String(row.inviter_avatar_url) : null,
         invitedCount: 0,
         friends: [],
         earnedCount: 0,
@@ -1423,6 +1426,7 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
     entry.friends.push({
       inviteeEmail: String(row.invitee_email ?? ""),
       inviteeName: String(row.invitee_name ?? ""),
+      inviteeAvatarUrl: row.invitee_avatar_url ? String(row.invitee_avatar_url) : null,
       friendPlan: row.friend_plan ? String(row.friend_plan) : null,
       currentPlan: String(row.invitee_current_plan ?? "free"),
       rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
