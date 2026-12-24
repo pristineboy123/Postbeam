@@ -154,17 +154,32 @@ export default function TermsPage() {
         {
           heading: "Platform rules and connections",
           body: (
-            <p>
-              Postbeam connects to YouTube, TikTok, Instagram and Facebook
-              through their official APIs and your approved permissions. Your
-              use of those platforms is governed by their own terms, and they
-              can change their APIs, limits or rules at any time — which may
-              affect what Postbeam can publish or read. Some accounts cannot
-              schedule through a platform&apos;s API at all; where that
-              happens we will tell you rather than silently failing. You can
-              disconnect a platform at any time, which stops future publishing
-              to it.
-            </p>
+            <>
+              <p>
+                Postbeam connects to YouTube, TikTok, Instagram and Facebook
+                through their official APIs and your approved permissions. Your
+                use of those platforms is governed by their own terms, and they
+                can change their APIs, limits or rules at any time — which may
+                affect what Postbeam can publish or read. Some accounts cannot
+                schedule through a platform&apos;s API at all; where that
+                happens we will tell you rather than silently failing. You can
+                disconnect a platform at any time, which stops future publishing
+                to it.
+              </p>
+              <p>
+                By using Postbeam to connect to or publish on YouTube, you
+                agree to be bound by the{" "}
+                <a
+                  className="underline"
+                  href="https://www.youtube.com/t/terms"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  YouTube Terms of Service
+                </a>
+                .
+              </p>
+            </>
           ),
         },
         {

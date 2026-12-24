@@ -218,11 +218,18 @@ export default function PrivacyPage() {
                 the app, and disconnect platform accounts at any time.
               </p>
               <p>
+                When you disconnect a connected account, we delete its stored
+                access tokens and any stored data received through that
+                platform&apos;s API — including stored YouTube API data and
+                authorized tokens — within 7 days of disconnection.
+              </p>
+              <p>
                 To delete your Postbeam account and its data, contact us
                 through <Link href="/support">Support</Link> and we will
-                delete it — including stored content and connected-account
-                tokens — within 30 days, except records we must keep by law
-                (for example, tax invoices once billing launches). Deleting
+                delete it — including stored content, stored YouTube API
+                data and connected-account tokens — within 7 days of your
+                request, except records we must keep by law (for example,
+                tax invoices once billing launches). Deleting
                 your Postbeam account does not delete posts already published
                 on YouTube, TikTok, Instagram or Facebook; those live on the
                 platforms and are yours to remove there.
