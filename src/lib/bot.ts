@@ -53,6 +53,24 @@ const RULES: BotRule[] = [
     action: { label: "Billing & plans", href: "/billing" },
   },
   {
+    keywords: ["disconnect", "authorization token", "token deleted", "7 days", "seven days", "delete my data", "remove access"],
+    reply:
+      "When you connect a platform, it gives Postbeam an authorization token — a digital key (not your password) that lets Postbeam publish and read analytics for you. If you disconnect YouTube in Postbeam, that token and the stored connection are deleted immediately, so Postbeam can no longer publish to that channel. YouTube's rules allow a maximum of 7 days for deleting stored YouTube data and tokens after disconnection or a deletion request — our Privacy Policy states that deadline, and disconnecting in the app is faster. Videos already published on YouTube stay on your channel, and your Postbeam drafts stay in your account.",
+    action: { label: "Accounts page", href: "/accounts" },
+  },
+  {
+    keywords: ["reconnect", "connect again", "every day", "every time i post", "connect youtube again"],
+    reply:
+      "No — you connect YouTube once and it stays connected. Post today, come back tomorrow or next week, and post again without reconnecting. Google's access key expires about every hour behind the scenes, but Postbeam renews it automatically. You would only reconnect if you disconnect YouTube, remove Postbeam's access in your Google settings, or Google cancels the key for security reasons.",
+    action: { label: "Accounts page", href: "/accounts" },
+  },
+  {
+    keywords: ["inactive", "away", "two weeks", "2 weeks", "still post", "keep posting", "not open", "offline", "holiday", "vacation"],
+    reply:
+      "Yes — scheduled videos keep posting while you're away. Your connection stays saved, scheduled videos are stored on Postbeam's server (not your phone or browser), and Postbeam publishes each one at its scheduled time even if you don't open the app for two weeks. The exceptions: disconnecting the platform, removing Postbeam's access in the platform's settings, the platform cancelling the connection for security reasons, or hitting the platform's daily upload limit.",
+    action: { label: "See your Calendar", href: "/calendar" },
+  },
+  {
     keywords: ["youtube"],
     reply:
       "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Beam can read your channel statistics and you can upload a video. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",

@@ -22,7 +22,27 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "How does scheduling work in Postbeam?",
     answer:
-      "Go to Create post, upload your video, write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar, and everything is listed on the Posts page. YouTube, TikTok and Facebook publish from Create post once connected; Instagram publishing and automatic scheduled publishing switch on as Meta review and cloud storage land, so scheduled posts are saved in Postbeam until then.",
+      "Go to Create post, upload your video, write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar, and everything is listed on the Posts page. Scheduled posts are stored on Postbeam's server and publish automatically at the set time — you do not need to keep Postbeam open. Platform limits still apply: Instagram publishing waits on Meta App Review, and TikTok direct posts stay private until TikTok's Content Posting audit passes.",
+  },
+  {
+    question: "Do I need to reconnect YouTube every day or every time I post?",
+    answer:
+      "No. You connect YouTube once on the Accounts page and it stays connected — post today, come back tomorrow or next week, and post again without reconnecting. Behind the scenes Google's access key expires about every hour, but Postbeam renews it automatically; you never see that. You would only need to reconnect if you disconnect YouTube yourself, remove Postbeam's access in your Google settings, or Google cancels the key for security reasons (for example after a password change).",
+  },
+  {
+    question: "If I'm away or inactive for two weeks, will my scheduled videos still post?",
+    answer:
+      "Yes — that is the point of scheduling. Your connection stays saved while you are inactive, your scheduled videos are stored on Postbeam's server (not your phone or browser), and Postbeam publishes each one at its scheduled time even if you never open the app. The exceptions: if you disconnect the platform or remove Postbeam's access in the platform's settings, if the platform cancels the connection for security reasons, or if your channel hits the platform's daily upload limit.",
+  },
+  {
+    question: "What happens when I disconnect YouTube?",
+    answer:
+      "Postbeam immediately deletes the authorization token (the digital key Google gave Postbeam when you connected — it is not your password) and the stored connection, so Postbeam can no longer publish to or read analytics from that channel. Videos already published on YouTube stay on your channel, and your drafts and scheduled posts stay in your Postbeam account — they just cannot publish to YouTube until you reconnect.",
+  },
+  {
+    question: "What is an authorization token, and why is it deleted within 7 days?",
+    answer:
+      "When you connect a platform, it gives Postbeam an authorization token — a digital key that lets Postbeam publish and read analytics for you without ever seeing your password. If you disconnect the platform or ask us to delete your data, YouTube's rules require stored YouTube data and tokens to be deleted within 7 days at the latest. Postbeam deletes the token and stored connection immediately when you disconnect in the app; the 7 days in our Privacy Policy is the maximum deadline, not a waiting period.",
   },
   {
     question: "Which platforms does each plan include, and what do they cost?",
