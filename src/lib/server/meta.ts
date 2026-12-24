@@ -32,7 +32,7 @@ export const META_PLATFORM_SCOPES: Record<MetaPlatform, string[]> = {
 };
 
 export interface MetaConfig {
-  appId: string; appSecret: string; siteUrl: string;
+  appId: string; appSecret: string; configId: string; siteUrl: string;
   redirectUri: string; configured: boolean; missing: string[];
 }
 
@@ -64,23 +64,31 @@ export interface PublicMetaConnection {
 export function getMetaConfig(request: NextRequest): MetaConfig {
   const appId = cleanEnv(process.env.META_APP_ID);
   const appSecret = cleanEnv(process.env.META_APP_SECRET);
+  // Facebook Login for Business configuration "Postbeam Web" (config_id
+  // is not a secret). Env override wins; default is the known config.
+  const configId =
+    cleanEnv(process.env.META_FACEBOOK_CONFIG_ID) || "1040576768452800";
   const siteUrl = siteUrlFor(request);
   const missing: string[] = [];
   if (!appId) missing.push("META_APP_ID");
   if (!appSecret) missing.push("META_APP_SECRET");
   return {
-    appId, appSecret, siteUrl,
+    appId, appSecret, configId, siteUrl,
     redirectUri: `${siteUrl}/api/auth/meta/callback`,
     configured: missing.length === 0, missing,
   };
 }
 
 export function buildMetaAuthorizationUrl(config: MetaConfig, state: string, platform: MetaPlatform = "facebook"): string {
+  // Facebook Login for Business: config_id fixes permissions/assets
+  // (pages_show_list, pages_manage_posts, pages_read_engagement);
+  // sending scope alongside config_id breaks the dialog.
   const params = new URLSearchParams({
     client_id: config.appId,
+    config_id: config.configId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: META_PLATFORM_SCOPES[platform].join(","),
+    prompt: "login",
     state,
   });
   return `${DIALOG}?${params.toString()}`;
@@ -159,13 +167,31 @@ export async function fetchMetaProfile(accessToken: string): Promise<{
     "/me/accounts?fields=id,name,access_token,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
     accessToken,
   );
+  let pageRows = accounts.data ?? [];
+  if (!pageRows.length) {
+    // Business Integration System User token (config_id flow): Pages
+    // are assigned assets, not /me/accounts. Fetch page tokens per Page.
+    const assigned = await graphGet<typeof accounts>(
+      "/me/assigned_pages?fields=id,name,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
+      accessToken,
+    ).catch(() => ({ data: [] }));
+    pageRows = assigned.data ?? [];
+    for (const row of pageRows) {
+      if (!row.access_token) {
+        const tok = await graphGet<{ access_token?: string }>(
+          `/${row.id}?fields=access_token`, accessToken,
+        ).catch(() => ({} as { access_token?: string }));
+        row.access_token = tok.access_token;
+      }
+    }
+  }
   return {
     user: {
       id: me.id,
       name: me.name?.trim() || "Facebook account",
       pictureUrl: me.picture?.data?.url ?? null,
     },
-    pages: (accounts.data ?? []).map((p) => ({
+    pages: pageRows.map((p) => ({
       id: p.id,
       name: p.name?.trim() || "Facebook Page",
       pictureUrl: p.picture?.data?.url ?? null,
