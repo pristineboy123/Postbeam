@@ -18,9 +18,14 @@ export async function POST(request: NextRequest) {
         if (!pathname.startsWith(`scheduled/${auth.memberId}/`)) {
           throw new Error("That upload path does not belong to your account.");
         }
+        const isThumbnail = pathname.includes("/thumb-");
         return {
-          allowedContentTypes: ["video/*"],
-          maximumSizeInBytes: 2 * 1024 * 1024 * 1024,
+          allowedContentTypes: isThumbnail
+            ? ["image/jpeg", "image/png", "image/webp"]
+            : ["video/*"],
+          maximumSizeInBytes: isThumbnail
+            ? 2 * 1024 * 1024
+            : 2 * 1024 * 1024 * 1024,
           addRandomSuffix: true,
           tokenPayload: auth.memberId,
         };

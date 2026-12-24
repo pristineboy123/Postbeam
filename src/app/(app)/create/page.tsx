@@ -28,6 +28,7 @@ import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
 import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
+import ThumbnailPicker from "@/components/ThumbnailPicker";
 import {
   fetchPlatformConnections,
   unconnectedSelected,
@@ -80,6 +81,7 @@ export default function CreatePostPage() {
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
+  const [thumbnail, setThumbnail] = useState<File | null>(null);
 
   const [templates, setTemplates] = useState<CaptionTemplate[]>([]);
   const [templateName, setTemplateName] = useState("");
@@ -324,7 +326,7 @@ export default function CreatePostPage() {
       setPublishing("Posting…");
       try {
         if (platforms.includes("youtube")) {
-          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`YouTube ✓ ${url}`); }
+          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`YouTube ✓ ${url}`); }
           catch (e) { failures.push(`YouTube: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("tiktok")) {
@@ -332,7 +334,7 @@ export default function CreatePostPage() {
           catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("facebook")) {
-          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`Facebook ✓ ${page}`); }
+          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); }
           catch (e) { failures.push(`Facebook: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("instagram")) failures.push("Instagram: needs cloud video hosting + Meta App Review — not posted there yet.");
@@ -361,6 +363,7 @@ export default function CreatePostPage() {
           firstComment: planHasFeature(planId, "firstComment") ? firstComment.trim() || undefined : undefined,
           platforms,
           scheduledAt: when,
+          thumbnail,
           onProgress: setPublishing,
         });
         toast(note ? `Post scheduled — ${note}` : "Post scheduled — it will publish automatically at your chosen time");
@@ -702,6 +705,12 @@ export default function CreatePostPage() {
           <p className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-600">
             {caption.length} characters
           </p>
+
+          <ThumbnailPicker
+            value={thumbnail}
+            onChange={setThumbnail}
+            onError={(message) => toast(message, "error")}
+          />
 
           {!planHasFeature(planId, "firstComment") ? (
             <div className="mt-4"><LockedFeature feature="firstComment" /></div>

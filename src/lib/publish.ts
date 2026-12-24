@@ -17,7 +17,7 @@ async function fetchRetry(url: string, init: RequestInit, tries = 3): Promise<Re
   throw lastError instanceof Error ? lastError : new Error("Network error — check your connection and try again.");
 }
 
-export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
   onProgress("YouTube: starting upload…");
   const initRes = await fetch("/api/youtube/upload", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -30,9 +30,23 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   while (offset < file.size) {
     const chunk = file.slice(offset, offset + chunkBytes);
     const res = await fetchRetry(`/api/youtube/upload/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: chunk });
-    const data = (await res.json().catch(() => ({}))) as { complete?: boolean; receivedBytes?: number; video?: { url: string }; error?: string };
+    const data = (await res.json().catch(() => ({}))) as { complete?: boolean; receivedBytes?: number; video?: { id?: string; url: string }; error?: string };
     if (!res.ok) throw new Error(data.error ?? "YouTube chunk upload failed.");
-    if (data.complete && data.video?.url) { onProgress("YouTube: posted ✓"); return data.video.url; }
+    if (data.complete && data.video?.url) {
+      let note = "";
+      if (thumbnail && data.video.id) {
+        onProgress("YouTube: setting thumbnail…");
+        try {
+          const thumbRes = await fetch(`/api/youtube/thumbnail?videoId=${encodeURIComponent(data.video.id)}`, {
+            method: "POST", headers: { "Content-Type": thumbnail.type || "image/jpeg" }, body: thumbnail,
+          });
+          const thumbData = (await thumbRes.json().catch(() => ({}))) as { set?: boolean; error?: string };
+          note = thumbRes.ok && thumbData.set ? " · thumbnail set ✓" : ` · thumbnail not set (${thumbData.error ?? "YouTube refused it"})`;
+        } catch { note = " · thumbnail not set (network error)"; }
+      }
+      onProgress("YouTube: posted ✓");
+      return `${data.video.url}${note}`;
+    }
     offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
     onProgress(`YouTube: uploading ${Math.round((offset / file.size) * 100)}%`);
   }
@@ -68,7 +82,7 @@ export async function publishToTikTok(file: File, title: string, onProgress: Pub
   throw new Error("TikTok is still processing after 2 minutes — check TikTok Inbox/private tab, it may appear shortly.");
 }
 
-export async function publishToFacebook(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+export async function publishToFacebook(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
   onProgress("Facebook: starting upload…");
   const initRes = await fetch("/api/meta/publish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileSize: file.size }) });
   const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; pageName?: string; error?: string };
@@ -83,9 +97,15 @@ export async function publishToFacebook(file: File, title: string, caption: stri
     offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
     onProgress(`Facebook: uploading ${Math.round((offset / file.size) * 100)}%`);
   }
-  const finRes = await fetch("/api/meta/publish/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, description: caption }) });
-  const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; pageName?: string; error?: string };
+  const finishForm = new FormData();
+  finishForm.set("title", title);
+  finishForm.set("description", caption);
+  if (thumbnail) finishForm.set("thumbnail", thumbnail);
+  const finRes = await fetch("/api/meta/publish/finish", { method: "POST", body: finishForm });
+  const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; pageName?: string; thumbnailSet?: boolean; thumbnailError?: string; error?: string };
   if (!finRes.ok || !fin.published) throw new Error(fin.error ?? "Facebook publish failed.");
   onProgress("Facebook: posted ✓");
-  return fin.pageName ?? init.pageName ?? "Facebook Page";
+  const base = fin.pageName ?? init.pageName ?? "Facebook Page";
+  if (!thumbnail) return base;
+  return fin.thumbnailSet ? `${base} · thumbnail set ✓` : `${base} · thumbnail not set (${fin.thumbnailError ?? "Facebook refused it"})`;
 }

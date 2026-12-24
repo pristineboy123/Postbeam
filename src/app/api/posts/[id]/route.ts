@@ -36,5 +36,6 @@ export async function DELETE(
   const { id } = await params;
   const row = await deleteScheduledPost(auth.memberId, id).catch(() => null);
   if (row?.videoPathname) await del(row.videoPathname).catch(() => undefined);
+  if (row?.thumbnailPathname) await del(row.thumbnailPathname).catch(() => undefined);
   return NextResponse.json({ deleted: Boolean(row) });
 }

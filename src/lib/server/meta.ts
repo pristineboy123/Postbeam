@@ -219,3 +219,31 @@ export async function revokeMetaConnection(c: MetaConnection): Promise<void> {
     { method: "DELETE", cache: "no-store" },
   ).catch(() => undefined);
 }
+
+/** Set a custom thumbnail on a Facebook Page video (/{video-id}/thumbnails). */
+export async function setFacebookVideoThumbnail(
+  pageAccessToken: string,
+  videoId: string,
+  image: ArrayBuffer | Uint8Array,
+  contentType = "image/jpeg",
+): Promise<void> {
+  const form = new FormData();
+  form.set("access_token", pageAccessToken);
+  form.set("is_preferred", "true");
+  form.set("source", new Blob([image as BlobPart], { type: contentType }), "thumbnail.jpg");
+  const res = await fetch(`${GRAPH}/${videoId}/thumbnails`, {
+    method: "POST",
+    body: form,
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    success?: boolean; id?: string; error?: { message?: string };
+  };
+  if (!res.ok || (!data.success && !data.id)) {
+    throw new PlatformApiError(
+      data.error?.message ?? "Facebook would not accept that thumbnail.",
+      502,
+      "facebook_thumbnail_error",
+    );
+  }
+}

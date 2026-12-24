@@ -45,6 +45,8 @@ export async function POST(request: NextRequest) {
     title?: string; caption?: string; firstComment?: string;
     platforms?: PlatformId[]; scheduledAt?: string;
     videoPathname?: string; videoName?: string; videoSize?: number; videoType?: string;
+    thumbnailPathname?: string | null; thumbnailName?: string | null;
+    thumbnailSize?: number | null; thumbnailType?: string | null;
   };
   const title = body.title?.trim() ?? "";
   const platforms = (body.platforms ?? []).filter((p) =>
@@ -65,6 +67,18 @@ export async function POST(request: NextRequest) {
   if (!body.videoPathname || !body.videoSize) {
     return NextResponse.json(
       { error: "Pick a video file first — scheduled posts upload the video to Postbeam storage so it can post while you are offline." },
+      { status: 400 },
+    );
+  }
+  if (
+    body.thumbnailPathname &&
+    (!body.thumbnailPathname.startsWith(`scheduled/${auth.memberId}/thumb-`) ||
+      !body.thumbnailSize ||
+      body.thumbnailSize > 2 * 1024 * 1024 ||
+      !/^image\/(jpeg|png|webp)$/.test(body.thumbnailType ?? ""))
+  ) {
+    return NextResponse.json(
+      { error: "That thumbnail must be a JPG, PNG or WebP under 2MB." },
       { status: 400 },
     );
   }
@@ -128,6 +142,10 @@ export async function POST(request: NextRequest) {
       videoName: body.videoName ?? "video.mp4",
       videoSize: body.videoSize,
       videoType: body.videoType || "video/mp4",
+      thumbnailPathname: body.thumbnailPathname ?? null,
+      thumbnailName: body.thumbnailName ?? null,
+      thumbnailSize: body.thumbnailSize ?? null,
+      thumbnailType: body.thumbnailType ?? null,
     });
     return NextResponse.json({
       post: toClientPost(row),

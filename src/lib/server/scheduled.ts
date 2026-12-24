@@ -17,6 +17,10 @@ export interface ScheduledPostRow {
   videoName: string | null;
   videoSize: number | null;
   videoType: string | null;
+  thumbnailPathname: string | null;
+  thumbnailName: string | null;
+  thumbnailSize: number | null;
+  thumbnailType: string | null;
   attempts: number;
   results: Record<string, { ok: boolean; url?: string; error?: string; at: string }>;
   error: string | null;
@@ -77,6 +81,10 @@ export async function ensureScheduledTables(
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           published_at TIMESTAMPTZ
         )`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_pathname TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_name TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_size BIGINT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_type TEXT`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts (status, scheduled_at)`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_member_idx ON scheduled_posts (member_id, scheduled_at DESC)`;
       await sql`
@@ -166,6 +174,10 @@ function mapRow(row: Record<string, unknown>): ScheduledPostRow {
     videoName: row.video_name ? String(row.video_name) : null,
     videoSize: row.video_size != null ? Number(row.video_size) : null,
     videoType: row.video_type ? String(row.video_type) : null,
+    thumbnailPathname: row.thumbnail_pathname ? String(row.thumbnail_pathname) : null,
+    thumbnailName: row.thumbnail_name ? String(row.thumbnail_name) : null,
+    thumbnailSize: row.thumbnail_size != null ? Number(row.thumbnail_size) : null,
+    thumbnailType: row.thumbnail_type ? String(row.thumbnail_type) : null,
     attempts: Number(row.attempts ?? 0),
     results: (row.results && typeof row.results === "object" ? row.results : {}) as ScheduledPostRow["results"],
     error: row.error ? String(row.error) : null,
@@ -209,6 +221,10 @@ export async function createScheduledPost(input: {
   videoName: string;
   videoSize: number;
   videoType: string;
+  thumbnailPathname?: string | null;
+  thumbnailName?: string | null;
+  thumbnailSize?: number | null;
+  thumbnailType?: string | null;
 }): Promise<ScheduledPostRow> {
   const sql = getScheduledSql();
   if (!sql) throw new Error("Database is not configured.");
@@ -216,10 +232,13 @@ export async function createScheduledPost(input: {
   const rows = (await sql`
     INSERT INTO scheduled_posts
       (id, member_id, title, caption, first_comment, platforms, status, scheduled_at,
-       video_pathname, video_name, video_size, video_type)
+       video_pathname, video_name, video_size, video_type,
+       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type)
     VALUES (${input.id}, ${input.memberId}, ${input.title}, ${input.caption},
       ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, 'scheduled',
-      ${input.scheduledAt}, ${input.videoPathname}, ${input.videoName}, ${input.videoSize}, ${input.videoType})
+      ${input.scheduledAt}, ${input.videoPathname}, ${input.videoName}, ${input.videoSize}, ${input.videoType},
+      ${input.thumbnailPathname ?? null}, ${input.thumbnailName ?? null},
+      ${input.thumbnailSize ?? null}, ${input.thumbnailType ?? null})
     RETURNING *`) as Array<Record<string, unknown>>;
   return mapRow(rows[0]);
 }
@@ -329,6 +348,7 @@ export async function finishScheduledPost(
       next_attempt_at = ${outcome.nextAttemptAt},
       locked_at = NULL,
       video_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE video_pathname END,
+      thumbnail_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE thumbnail_pathname END,
       published_at = CASE WHEN ${outcome.status} = 'posted' THEN now() ELSE published_at END,
       updated_at = now()
     WHERE id = ${id}`;

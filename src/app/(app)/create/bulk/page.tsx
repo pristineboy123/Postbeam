@@ -8,6 +8,7 @@ import PlatformIcon from "@/components/PlatformIcon";
 import { useToasts } from "@/components/Toasts";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { schedulePostOnServer } from "@/lib/schedule";
+import ThumbnailPicker from "@/components/ThumbnailPicker";
 import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import {
@@ -64,6 +65,7 @@ export default function BulkCreatePage() {
   const [items, setItems] = useState<BulkItem[]>([]);
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
+  const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
     "tiktok",
@@ -211,6 +213,7 @@ export default function BulkCreatePage() {
           firstComment: firstComment.trim() || undefined,
           platforms,
           scheduledAt: at,
+          thumbnail,
           onProgress: (msg) => setBusy(`${index + 1}/${items.length}: ${msg}`),
         });
         done += 1;
@@ -378,6 +381,12 @@ export default function BulkCreatePage() {
             placeholder="New video every day 😳 #shorts #fyp"
             rows={3}
             className={`${inputClass} resize-none`}
+          />
+          <ThumbnailPicker
+            value={thumbnail}
+            onChange={setThumbnail}
+            onError={(message) => toast(message, "error")}
+            label="Thumbnail (optional, shared by every post in this batch)"
           />
           <label className="mb-1 mt-4 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="bulk-first-comment">
             First comment (optional, shared)

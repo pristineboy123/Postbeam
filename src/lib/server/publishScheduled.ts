@@ -14,6 +14,7 @@ import {
 import {
   ensureFreshConnection,
   getYouTubeConfig,
+  setYouTubeThumbnail,
   startResumableUpload,
   uploadChunk,
   type YouTubeConnection,
@@ -27,7 +28,7 @@ import {
   TIKTOK_RECONNECT_MESSAGE,
   type TikTokConnection,
 } from "./tiktok";
-import { getMetaConfig, type MetaConnection } from "./meta";
+import { getMetaConfig, setFacebookVideoThumbnail, type MetaConnection } from "./meta";
 import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -95,6 +96,18 @@ async function* blobChunksBySizes(
   }
 }
 
+/** Load the optional custom thumbnail from private storage, if the post has one. */
+async function loadThumbnail(
+  post: ScheduledPostRow,
+): Promise<{ bytes: Uint8Array; type: string } | null> {
+  if (!post.thumbnailPathname) return null;
+  const result = await get(post.thumbnailPathname, { access: "private" });
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  const bytes = new Uint8Array(await new Response(result.stream).arrayBuffer());
+  if (bytes.byteLength === 0 || bytes.byteLength > 2 * 1024 * 1024) return null;
+  return { bytes, type: post.thumbnailType || "image/jpeg" };
+}
+
 async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Promise<string> {
   const config = getYouTubeConfig(request);
   if (!config.configured) throw new Error("YouTube is not configured on Postbeam yet.");
@@ -122,7 +135,18 @@ async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Pro
   for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
     const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
     const res = await uploadChunk(connection.accessToken, session, buf, offset);
-    if (res.complete) return res.video.url;
+    if (res.complete) {
+      const thumbnail = await loadThumbnail(post).catch(() => null);
+      if (thumbnail) {
+        try {
+          await setYouTubeThumbnail(connection.accessToken, res.video.id, thumbnail.bytes, thumbnail.type);
+          return `${res.video.url} · thumbnail set ✓`;
+        } catch (e) {
+          return `${res.video.url} · thumbnail not set (${e instanceof Error ? e.message : "YouTube refused it"})`;
+        }
+      }
+      return res.video.url;
+    }
     offset = Math.max(offset + chunk.byteLength, res.receivedBytes);
   }
   throw new Error("YouTube upload finished without a video link.");
@@ -255,7 +279,17 @@ async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Pr
   });
   const fin = (await finRes.json().catch(() => ({}))) as { success?: boolean; error?: { message?: string } };
   if (!finRes.ok || !fin.success) throw new Error(fin.error?.message ?? "Facebook publish failed.");
-  return start.video_id ? `https://www.facebook.com/watch/?v=${start.video_id}` : page.name;
+  const url = start.video_id ? `https://www.facebook.com/watch/?v=${start.video_id}` : page.name;
+  const thumbnail = await loadThumbnail(post).catch(() => null);
+  if (thumbnail && start.video_id) {
+    try {
+      await setFacebookVideoThumbnail(page.accessToken, start.video_id, thumbnail.bytes, thumbnail.type);
+      return `${url} · thumbnail set ✓`;
+    } catch (e) {
+      return `${url} · thumbnail not set (${e instanceof Error ? e.message : "Facebook refused it"})`;
+    }
+  }
+  return url;
 }
 
 const PUBLISHERS: Partial<Record<PlatformId, (r: NextRequest, p: ScheduledPostRow) => Promise<string>>> = {
@@ -332,6 +366,7 @@ export async function processDueScheduledPosts(
         clearVideo: true,
       });
       if (post.videoPathname) await del(post.videoPathname).catch(() => undefined);
+      if (post.thumbnailPathname) await del(post.thumbnailPathname).catch(() => undefined);
     } else {
       summary.failed += 1;
       const retryAt = attempts < MAX_ATTEMPTS

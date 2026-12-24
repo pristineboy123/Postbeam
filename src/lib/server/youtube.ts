@@ -721,6 +721,37 @@ export async function uploadStatus(
   return readChunkResponse(response, session);
 }
 
+/** Set a custom thumbnail on an uploaded video (thumbnails.set). */
+export async function setYouTubeThumbnail(
+  accessToken: string,
+  videoId: string,
+  image: ArrayBuffer | Uint8Array,
+  contentType = "image/jpeg",
+): Promise<void> {
+  const res = await fetch(
+    `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": contentType,
+        "Content-Length": String(image.byteLength),
+      },
+      body: image as BodyInit,
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    throw new YouTubeApiError(
+      detail.error?.message ||
+        "YouTube would not accept that thumbnail (the channel may need verification for custom thumbnails).",
+      res.status === 401 ? 401 : 502,
+      "youtube_thumbnail_error",
+    );
+  }
+}
+
 export async function revokeConnection(
   connection: YouTubeConnection,
 ): Promise<void> {

@@ -26,6 +26,7 @@ export async function schedulePostOnServer(input: {
   firstComment?: string;
   platforms: PlatformId[];
   scheduledAt: Date;
+  thumbnail?: File | null;
   onProgress?: (msg: string) => void;
 }): Promise<{ post: ScheduledPost; note?: string }> {
   const id = await memberId();
@@ -40,6 +41,19 @@ export async function schedulePostOnServer(input: {
       input.onProgress?.(`Uploading video… ${Math.round(percentage)}%`);
     },
   });
+  let thumbnailBlob: { pathname: string } | null = null;
+  if (input.thumbnail) {
+    input.onProgress?.("Uploading thumbnail…");
+    thumbnailBlob = await upload(
+      `scheduled/${id}/thumb-${Date.now()}-thumbnail.jpg`,
+      input.thumbnail,
+      {
+        access: "private",
+        handleUploadUrl: "/api/posts/upload",
+        contentType: input.thumbnail.type || "image/jpeg",
+      },
+    );
+  }
   input.onProgress?.("Saving scheduled post…");
   const res = await fetch("/api/posts", {
     method: "POST",
@@ -54,6 +68,10 @@ export async function schedulePostOnServer(input: {
       videoName: input.file.name,
       videoSize: input.file.size,
       videoType: input.file.type || "video/mp4",
+      thumbnailPathname: thumbnailBlob?.pathname ?? null,
+      thumbnailName: input.thumbnail?.name ?? null,
+      thumbnailSize: input.thumbnail?.size ?? null,
+      thumbnailType: input.thumbnail?.type || null,
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {
