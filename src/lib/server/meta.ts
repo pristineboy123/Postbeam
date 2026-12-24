@@ -58,6 +58,8 @@ export interface PublicMetaConnection {
   user: MetaConnection["user"];
   pages: Array<Omit<MetaPage, "accessToken">>;
   instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
+  hasPage: boolean;
+  needsPage: boolean;
   platforms: { facebook: boolean; instagram: boolean };
 }
 
@@ -239,6 +241,8 @@ export function publicMetaConnection(c: MetaConnection): PublicMetaConnection {
     user: c.user,
     pages,
     instagram: pages.find((p) => p.instagram)?.instagram ?? null,
+    hasPage: pages.length > 0,
+    needsPage: pages.length === 0,
     platforms: c.platforms ?? { facebook: true, instagram: true },
   };
 }

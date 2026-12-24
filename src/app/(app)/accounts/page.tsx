@@ -60,6 +60,8 @@ interface MetaStatus {
   instagram?: { id: string; username: string | null; pictureUrl: string | null } | null;
   reconnectRequired?: boolean;
   message?: string;
+  hasPage?: boolean;
+  needsPage?: boolean;
   platforms?: { facebook: boolean; instagram: boolean };
 }
 
@@ -221,8 +223,8 @@ export default function AccountsPage() {
       const page = data.pages?.[0];
       setConnections(
         saveConnection("facebook", {
-          connected: data.connected === true && Boolean(page),
-          handle: page?.name ?? null,
+          connected: data.connected === true && data.platforms?.facebook !== false,
+          handle: page?.name ?? data.user?.name ?? null,
           connectedAt: data.connectedAt ?? null,
         }),
       );
@@ -240,8 +242,8 @@ export default function AccountsPage() {
       setIgStatus(data);
       setConnections(
         saveConnection("instagram", {
-          connected: data.connected === true && Boolean(data.instagram),
-          handle: data.instagram?.username ? `@${data.instagram.username}` : null,
+          connected: data.connected === true,
+          handle: data.instagram?.username ? `@${data.instagram.username}` : data.user?.name ?? null,
           connectedAt: data.connectedAt ?? null,
         }),
       );
@@ -626,17 +628,17 @@ export default function AccountsPage() {
           const connected = isYouTube
             ? ytConnected
             : platform.id === "facebook"
-              ? metaConnected && metaStatus?.platforms?.facebook === true && Boolean(metaStatus?.pages?.length)
+              ? metaConnected && metaStatus?.platforms?.facebook !== false
               : platform.id === "instagram"
-                ? igStatus?.connected === true && Boolean(igStatus?.instagram)
+                ? igStatus?.connected === true
                 : isTikTok
                   ? tiktokConnected
                   : connections[platform.id].connected;
           const connectedLabel =
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
-              : platform.id === "facebook" && metaStatus?.pages?.[0]
-                ? metaStatus.pages[0].name
+              : platform.id === "facebook" && (metaStatus?.pages?.[0] || metaStatus?.user)
+                ? metaStatus.pages?.[0]?.name ?? `${metaStatus.user?.name} · No Page yet`
                 : platform.id === "instagram" && igStatus?.instagram?.username
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
@@ -1362,7 +1364,7 @@ function MetaCardBody({
       );
     }
     const ig = igStatus.instagram ?? null;
-    const igConnected = igStatus.connected && Boolean(ig);
+    const igConnected = igStatus.connected;
     return (
       <div className="mt-4">
         {igStatus.reconnectRequired && (
@@ -1385,7 +1387,7 @@ function MetaCardBody({
               )}
               <div className="min-w-0">
                 <p className="truncate font-semibold text-zinc-900 dark:text-white">
-                  {ig?.username ? `@${ig.username}` : "Instagram account"}
+                  {ig?.username ? `@${ig.username}` : igStatus.user?.name ?? "Instagram account"}
                 </p>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Connected with Meta Unified Login — no Facebook Page needed.
@@ -1441,7 +1443,7 @@ function MetaCardBody({
     );
   }
   const page = status.pages?.[0] ?? null;
-  const thisConnected = status.connected && status.platforms?.facebook !== false && Boolean(page);
+  const thisConnected = status.connected && status.platforms?.facebook !== false;
   return (
     <div className="mt-4">
       {status.reconnectRequired && (
@@ -1463,10 +1465,15 @@ function MetaCardBody({
               </div>
             )}
             <div className="min-w-0">
-              <p className="truncate font-semibold text-zinc-900 dark:text-white">{page?.name ?? "No Facebook Page found"}</p>
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Signed in as {status.user.name}</p>
+              <p className="truncate font-semibold text-zinc-900 dark:text-white">{page?.name ?? status.user.name}</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">{page ? `Signed in as ${status.user.name}` : "Facebook account connected"}</p>
             </div>
           </div>
+          {!page && (
+            <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
+              ⚠️ No Facebook Page found — create a Page on Facebook (or get added as admin of one), then tap <strong>Reconnect Facebook</strong> and select it. Postbeam posts to Pages, not personal profiles.
+            </div>
+          )}
           <ConnectedActions
             startHref="/api/auth/meta/start?platform=facebook"
             reconnectLabel="Reconnect Facebook"
