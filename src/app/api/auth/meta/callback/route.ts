@@ -5,7 +5,7 @@ import { requireMember } from "@/lib/server/memberSession";
 import { savePlatformConnection } from "@/lib/server/scheduled";
 import {
   clearCookie, exchangeMetaCode, fetchMetaProfile, getMetaConfig,
-  META_PLATFORM_SCOPES, META_STATE_COOKIE, readMetaConnection, writeMetaConnection, type MetaPlatform,
+  META_PLATFORM_SCOPES, META_STATE_COOKIE, readMetaConnection, resolveSelectedPageId, selectedMetaPage, writeMetaConnection, type MetaPlatform,
   type MetaConnection,
 } from "@/lib/server/meta";
 import {
@@ -96,9 +96,12 @@ export async function GET(request: NextRequest) {
         facebook: platform === "facebook" || existing?.platforms?.facebook === true,
         instagram: platform === "instagram" || existing?.platforms?.instagram === true,
       },
+      selectedPageId: existing?.selectedPageId && profile.pages.some((pg) => pg.id === existing.selectedPageId)
+        ? existing.selectedPageId
+        : profile.pages.length === 1 ? profile.pages[0].id : null,
     };
     const auth = await requireMember(request).catch(() => null);
-    if (auth) await savePlatformConnection(auth.memberId, "meta", connection, profile.pages[0]?.name ?? profile.user.name);
+    if (auth) await savePlatformConnection(auth.memberId, "meta", connection, selectedMetaPage(connection)?.name ?? profile.user.name);
     const response = accountsRedirect(config.siteUrl, "connected");
     await writeMetaConnection(response, request, connection, config);
     clearCookie(response, request, META_STATE_COOKIE);

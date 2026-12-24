@@ -23,6 +23,7 @@ interface StatusResponse {
   platforms?: { facebook?: boolean; instagram?: boolean };
   pages?: Array<unknown>;
   instagram?: unknown;
+  needsPageSelection?: boolean;
 }
 
 async function fetchStatus(url: string): Promise<StatusResponse | null> {
@@ -58,7 +59,8 @@ export async function fetchPlatformConnections(): Promise<ConnectionMap> {
       metaConnected &&
       meta.platforms?.facebook !== false &&
       Array.isArray(meta.pages) &&
-      meta.pages.length > 0;
+      meta.pages.length > 0 &&
+      meta.needsPageSelection !== true;
   }
   if (instagram) {
     map.instagram =

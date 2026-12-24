@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   clearCookie, fetchMetaProfile, getMetaConfig, META_CONNECTION_COOKIE,
-  PlatformApiError, publicMetaConnection, readMetaConnection, writeMetaConnection,
+  PlatformApiError, publicMetaConnection, readMetaConnection, resolveSelectedPageId, selectedMetaPage, writeMetaConnection,
 } from "@/lib/server/meta";
 
 import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
@@ -22,7 +22,12 @@ export async function GET(request: NextRequest) {
   }
   try {
     const profile = await fetchMetaProfile(stored.userAccessToken);
-    const connection = { ...stored, user: profile.user, pages: profile.pages };
+    const merged = { ...stored, user: profile.user, pages: profile.pages };
+    const connection = { ...merged, selectedPageId: resolveSelectedPageId(merged) };
+    if (auth) {
+      const { savePlatformConnection } = await import("@/lib/server/scheduled");
+      await savePlatformConnection(auth.memberId, "meta", connection, selectedMetaPage(connection)?.name ?? connection.user.name).catch(() => false);
+    }
     const response = NextResponse.json({
       configured: true, redirectUri: config.redirectUri, ...publicMetaConnection(connection),
     });

@@ -17,6 +17,7 @@ import {
   fetchPlatformConnections,
   unconnectedSelected,
 } from "@/lib/platformConnections";
+import { useFacebookPageLabel } from "@/lib/useFacebookPage";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
@@ -67,6 +68,7 @@ export default function BulkCreatePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [items, setItems] = useState<BulkItem[]>([]);
+  const facebookPageLabel = useFacebookPageLabel();
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
@@ -448,6 +450,10 @@ export default function BulkCreatePage() {
                     ) : locked ? (
                       <span className="block text-[11px] font-normal text-red-600 dark:text-red-400">
                         🔒 {planNeededFor(platform.id).name} plan
+                      </span>
+                    ) : platform.id === "facebook" && facebookPageLabel ? (
+                      <span className="block truncate text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
+                        {facebookPageLabel}
                       </span>
                     ) : null}
                   </span>

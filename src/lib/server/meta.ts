@@ -50,6 +50,7 @@ export interface MetaConnection {
   accessTokenExpiresAt: number;
   scope: string;
   platforms?: { facebook: boolean; instagram: boolean };
+  selectedPageId?: string | null;
 }
 
 export interface PublicMetaConnection {
@@ -60,6 +61,9 @@ export interface PublicMetaConnection {
   instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
   hasPage: boolean;
   needsPage: boolean;
+  selectedPageId: string | null;
+  selectedPage: Omit<MetaPage, "accessToken"> | null;
+  needsPageSelection: boolean;
   platforms: { facebook: boolean; instagram: boolean };
 }
 
@@ -169,22 +173,26 @@ export async function fetchMetaProfile(accessToken: string): Promise<{
     "/me/accounts?fields=id,name,access_token,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
     accessToken,
   );
-  let pageRows = accounts.data ?? [];
-  if (!pageRows.length) {
-    // Business Integration System User token (config_id flow): Pages
-    // are assigned assets, not /me/accounts. Fetch page tokens per Page.
-    const assigned = await graphGet<typeof accounts>(
-      "/me/assigned_pages?fields=id,name,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
-      accessToken,
-    ).catch(() => ({ data: [] }));
-    pageRows = assigned.data ?? [];
-    for (const row of pageRows) {
-      if (!row.access_token) {
-        const tok = await graphGet<{ access_token?: string }>(
-          `/${row.id}?fields=access_token`, accessToken,
-        ).catch(() => ({} as { access_token?: string }));
-        row.access_token = tok.access_token;
-      }
+  // Merge both sources: /me/accounts (user token) and assigned_pages
+  // (Business Integration System User token from config_id flow).
+  const assigned = await graphGet<typeof accounts>(
+    "/me/assigned_pages?fields=id,name,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
+    accessToken,
+  ).catch(() => ({ data: [] }));
+  const byId = new Map<string, NonNullable<typeof accounts.data>[number]>();
+  for (const row of [...(accounts.data ?? []), ...(assigned.data ?? [])]) {
+    const prev = byId.get(row.id);
+    byId.set(row.id, { ...prev, ...row, access_token: row.access_token ?? prev?.access_token,
+      picture: row.picture ?? prev?.picture,
+      instagram_business_account: row.instagram_business_account ?? prev?.instagram_business_account });
+  }
+  const pageRows = [...byId.values()];
+  for (const row of pageRows) {
+    if (!row.access_token) {
+      const tok = await graphGet<{ access_token?: string }>(
+        `/${row.id}?fields=access_token`, accessToken,
+      ).catch(() => ({} as { access_token?: string }));
+      row.access_token = tok.access_token;
     }
   }
   return {
@@ -230,6 +238,16 @@ export async function writeMetaConnection(
   );
 }
 
+/** Resolve posting Page: explicit selection, else sole Page, else null (user must choose). */
+export function selectedMetaPage(c: MetaConnection | null | undefined): MetaPage | null {
+  if (!c?.pages?.length) return null;
+  if (c.selectedPageId) return c.pages.find((p) => p.id === c.selectedPageId) ?? null;
+  return c.pages.length === 1 ? c.pages[0] : null;
+}
+export function resolveSelectedPageId(c: MetaConnection): string | null {
+  return selectedMetaPage(c)?.id ?? null;
+}
+
 export function publicMetaConnection(c: MetaConnection): PublicMetaConnection {
   const pages = c.pages.map((page) => ({
     id: page.id, name: page.name, pictureUrl: page.pictureUrl,
@@ -243,6 +261,9 @@ export function publicMetaConnection(c: MetaConnection): PublicMetaConnection {
     instagram: pages.find((p) => p.instagram)?.instagram ?? null,
     hasPage: pages.length > 0,
     needsPage: pages.length === 0,
+    selectedPageId: resolveSelectedPageId(c),
+    selectedPage: pages.find((p) => p.id === resolveSelectedPageId(c)) ?? null,
+    needsPageSelection: pages.length > 1 && !selectedMetaPage(c),
     platforms: c.platforms ?? { facebook: true, instagram: true },
   };
 }

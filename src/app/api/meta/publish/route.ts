@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlatform } from "@/lib/server/planGate";
-import { getMetaConfig, readMetaConnection, writeMetaConnection, type MetaConnection } from "@/lib/server/meta";
+import { getMetaConfig, readMetaConnection, writeMetaConnection, type MetaConnection, selectedMetaPage } from "@/lib/server/meta";
 import { requireMember } from "@/lib/server/memberSession";
 import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
 import { assertSameOrigin, sealPayload, cookieOptions } from "@/lib/server/oauthShared";
@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
   let conn = config.configured ? await readMetaConnection(request, config) : null;
   const auth = await requireMember(request).catch(() => null);
   if (!conn && auth) conn = await loadPlatformConnection<MetaConnection>(auth.memberId, "meta").catch(() => null);
-  const page = conn?.pages[0];
-  if (!conn || !page) return NextResponse.json({ error: "Connect Facebook in Accounts first." }, { status: 401 });
+  const page = selectedMetaPage(conn);
+  if (!conn || !page) return NextResponse.json({ error: conn && conn.pages.length > 1 ? "Choose which Facebook Page to post to in Accounts first." : "Connect Facebook in Accounts first." }, { status: 401 });
   const { fileSize } = (await request.json().catch(() => ({}))) as { fileSize?: number };
   if (!fileSize) return NextResponse.json({ error: "Missing file size." }, { status: 400 });
   const body = new URLSearchParams({ upload_phase: "start", file_size: String(fileSize), access_token: page.accessToken });

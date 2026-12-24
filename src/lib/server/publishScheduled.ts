@@ -28,7 +28,7 @@ import {
   TIKTOK_RECONNECT_MESSAGE,
   type TikTokConnection,
 } from "./tiktok";
-import { getMetaConfig, setFacebookVideoThumbnail, type MetaConnection } from "./meta";
+import { getMetaConfig, selectedMetaPage, setFacebookVideoThumbnail, type MetaConnection } from "./meta";
 import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -234,8 +234,8 @@ async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Pr
   const config = getMetaConfig(request);
   if (!config.configured) throw new Error("Facebook is not configured on Postbeam yet.");
   const conn = await loadPlatformConnection<MetaConnection>(post.memberId, "meta");
-  const page = conn?.pages[0];
-  if (!conn || !page) throw new Error("Facebook is not connected for scheduled posting. Open Accounts and reconnect Facebook once.");
+  const page = selectedMetaPage(conn);
+  if (!conn || !page) throw new Error(conn && conn.pages.length > 1 ? "Choose which Facebook Page to post to in Accounts, then retry." : "Facebook is not connected for scheduled posting. Open Accounts and reconnect Facebook once.");
   const size = post.videoSize ?? 0;
   const startRes = await fetch(`${GRAPH}/${page.id}/videos`, {
     method: "POST",

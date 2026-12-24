@@ -62,6 +62,9 @@ interface MetaStatus {
   message?: string;
   hasPage?: boolean;
   needsPage?: boolean;
+  selectedPageId?: string | null;
+  selectedPage?: { id: string; name: string; pictureUrl: string | null } | null;
+  needsPageSelection?: boolean;
   platforms?: { facebook: boolean; instagram: boolean };
 }
 
@@ -220,7 +223,7 @@ export default function AccountsPage() {
       const res = await fetch("/api/auth/meta/status", { cache: "no-store" });
       const data = (await res.json()) as MetaStatus;
       setMetaStatus(data);
-      const page = data.pages?.[0];
+      const page = data.selectedPage ?? data.pages?.find((pg) => pg.id === data.selectedPageId) ?? null;
       setConnections(
         saveConnection("facebook", {
           connected: data.connected === true && data.platforms?.facebook !== false,
@@ -637,8 +640,8 @@ export default function AccountsPage() {
           const connectedLabel =
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
-              : platform.id === "facebook" && (metaStatus?.pages?.[0] || metaStatus?.user)
-                ? metaStatus.pages?.[0]?.name ?? `${metaStatus.user?.name} · No Page yet`
+              : platform.id === "facebook" && (metaStatus?.selectedPage || metaStatus?.user)
+                ? metaStatus.selectedPage?.name ?? (metaStatus.needsPageSelection ? "Choose a Page" : `${metaStatus.user?.name} · No Page yet`)
                 : platform.id === "instagram" && igStatus?.instagram?.username
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
@@ -741,6 +744,7 @@ export default function AccountsPage() {
                   checking={platform.id === "instagram" ? igChecking : metaChecking}
                   disconnecting={platform.id === "instagram" ? igDisconnecting : metaDisconnecting}
                   onDisconnect={() => void handleMetaDisconnect(platform.id as "facebook" | "instagram")}
+                  onPageSelected={() => void refreshMetaStatus()}
                 />
               ) : isTikTok ? (
                 <TikTokCardBody
@@ -1338,7 +1342,7 @@ function ConnectedActions({
 }
 
 function MetaCardBody({
-  platformId, status, igStatus, checking, disconnecting, onDisconnect,
+  platformId, status, igStatus, checking, disconnecting, onDisconnect, onPageSelected,
 }: {
   platformId: "facebook" | "instagram";
   status: MetaStatus | null;
@@ -1346,7 +1350,24 @@ function MetaCardBody({
   checking: boolean;
   disconnecting: boolean;
   onDisconnect: () => void;
+  onPageSelected: () => void;
 }) {
+  const [selectingPage, setSelectingPage] = useState<string | null>(null);
+  const [pageSelectError, setPageSelectError] = useState<string | null>(null);
+  const choosePage = async (pageId: string) => {
+    setSelectingPage(pageId); setPageSelectError(null);
+    try {
+      const res = await fetch("/api/auth/meta/select-page", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pageId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Could not save that Page.");
+      onPageSelected();
+    } catch (e) {
+      setPageSelectError(e instanceof Error ? e.message : "Could not save that Page.");
+    } finally { setSelectingPage(null); }
+  };
   if (platformId === "instagram") {
     if (checking || !igStatus) {
       return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your Instagram connection…</p>;
@@ -1442,7 +1463,7 @@ function MetaCardBody({
       />
     );
   }
-  const page = status.pages?.[0] ?? null;
+  const page = status.selectedPage ?? status.pages?.find((pg) => pg.id === status.selectedPageId) ?? null;
   const thisConnected = status.connected && status.platforms?.facebook !== false;
   return (
     <div className="mt-4">
@@ -1472,6 +1493,37 @@ function MetaCardBody({
           {!page && (
             <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
               ⚠️ No Facebook Page found — create a Page on Facebook (or get added as admin of one), then tap <strong>Reconnect Facebook</strong> and select it. Postbeam posts to Pages, not personal profiles.
+            </div>
+          )}
+          {(status.pages?.length ?? 0) > 0 && (
+            <div className="mt-3 rounded-xl border border-zinc-900/10 dark:border-white/10 p-4">
+              <p className="text-sm font-semibold text-zinc-900 dark:text-white">Posting Page</p>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {status.needsPageSelection
+                  ? "You admin more than one Page — choose which Page Postbeam posts to."
+                  : "Postbeam posts to this Page. You can change it anytime."}
+              </p>
+              <div className="mt-3 space-y-2" role="radiogroup" aria-label="Choose Facebook posting Page">
+                {status.pages!.map((pg) => {
+                  const active = pg.id === status.selectedPageId;
+                  return (
+                    <label key={pg.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${active ? "border-red-600/50 bg-red-600/[0.06]" : "border-zinc-900/10 dark:border-white/10"}`}>
+                      <input type="radio" name="facebook-posting-page" checked={active} disabled={selectingPage !== null}
+                        onChange={() => void choosePage(pg.id)} className="accent-red-600" />
+                      {pg.pictureUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- avatar from Meta
+                        <img src={pg.pictureUrl} alt="" width={36} height={36} referrerPolicy="no-referrer" className="h-9 w-9 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-red-600/15 text-sm font-bold text-red-600 dark:text-red-400">{pg.name.charAt(0).toUpperCase()}</span>
+                      )}
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-900 dark:text-white">{pg.name}</span>
+                      {active && <span className="text-xs font-semibold text-red-600 dark:text-red-400">Posting here</span>}
+                      {selectingPage === pg.id && <span className="text-xs text-zinc-500">Saving…</span>}
+                    </label>
+                  );
+                })}
+              </div>
+              {pageSelectError && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{pageSelectError}</p>}
             </div>
           )}
           <ConnectedActions

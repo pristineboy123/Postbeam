@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlatform } from "@/lib/server/planGate";
-import { getMetaConfig, readMetaConnection } from "@/lib/server/meta";
+import { getMetaConfig, readMetaConnection, selectedMetaPage } from "@/lib/server/meta";
 import { assertSameOrigin, unsealPayload } from "@/lib/server/oauthShared";
 import { META_PUBLISH_COOKIE } from "../route";
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -10,9 +10,9 @@ export async function PUT(request: NextRequest) {
   if (gate) return gate;
   const config = getMetaConfig(request);
   const conn = config.configured ? await readMetaConnection(request, config) : null;
-  const page = conn?.pages[0];
   const sealed = request.cookies.get(META_PUBLISH_COOKIE)?.value;
   const session = sealed ? await unsealPayload<{ sessionId: string; videoId: string; pageId: string }>("postbeam-meta-publish-v1", config.appSecret, sealed) : null;
+  const page = conn?.pages.find((pg) => pg.id === session?.pageId) ?? selectedMetaPage(conn);
   if (!page || !session) return NextResponse.json({ error: "Facebook upload session expired. Try again." }, { status: 401 });
   const offset = Number(request.nextUrl.searchParams.get("offset") ?? 0);
   const chunk = await request.arrayBuffer();
