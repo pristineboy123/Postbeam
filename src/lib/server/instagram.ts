@@ -8,18 +8,22 @@ export { clearCookie, cookieOptions, PlatformApiError };
 export const INSTAGRAM_STATE_COOKIE = "postbeam_instagram_oauth_state";
 export const INSTAGRAM_CONNECTION_COOKIE = "postbeam_instagram_connection";
 const SEAL_LABEL = "postbeam-instagram-cookie-v1";
-const AUTHORIZE_URL = "https://www.instagram.com/oauth/authorize";
-const TOKEN_URL = "https://api.instagram.com/oauth/access_token";
-const GRAPH = "https://graph.instagram.com";
+const DIALOG = "https://www.facebook.com/v21.0/dialog/oauth";
+const GRAPH = "https://graph.facebook.com/v21.0";
 
-/** Instagram API with Instagram Login scopes (not Facebook Login scopes). */
+/**
+ * Meta Unified Login (2026): Instagram Login is not available for newer
+ * apps. Instagram connects through a Facebook Login for Business
+ * configuration (config_id) whose template requests these permissions;
+ * the configuration, not a scope parameter, fixes what is asked.
+ */
 export const INSTAGRAM_SCOPES = [
-  "instagram_business_basic",
-  "instagram_business_content_publish",
+  "instagram_basic",
+  "instagram_content_publish",
 ];
 
 export interface InstagramConfig {
-  appId: string; appSecret: string; siteUrl: string;
+  appId: string; appSecret: string; configId: string; siteUrl: string;
   redirectUri: string; configured: boolean; missing: string[];
 }
 
@@ -34,9 +38,13 @@ export interface InstagramUser {
 export interface InstagramConnection {
   user: InstagramUser;
   connectedAt: string;
+  /** Business Integration System User access token (SUAT). */
   accessToken: string;
+  /** 0 = never expires (Unified Login configuration set to Never). */
   accessTokenExpiresAt: number;
   scope: string;
+  clientBusinessId?: string | null;
+  tokenType?: "system_user";
 }
 
 export interface PublicInstagramConnection {
@@ -47,18 +55,22 @@ export interface PublicInstagramConnection {
 }
 
 export function getInstagramConfig(request: NextRequest): InstagramConfig {
-  // Instagram Login uses its OWN app id/secret from Meta App Dashboard >
-  // Instagram > API setup with Instagram login > Business login settings.
-  // These are different from the Facebook (META_APP_*) credentials.
-  const appId = cleanEnv(process.env.INSTAGRAM_APP_ID);
-  const appSecret = cleanEnv(process.env.INSTAGRAM_APP_SECRET);
+  // Unified Login reuses the Meta app id/secret. The only extra value is
+  // the Facebook Login for Business configuration ID created under
+  // Instagram > API setup with Unified login. config_id is not a secret.
+  const appId = cleanEnv(process.env.META_APP_ID);
+  const appSecret = cleanEnv(process.env.META_APP_SECRET);
+  const configId =
+    cleanEnv(process.env.META_INSTAGRAM_CONFIG_ID) ||
+    cleanEnv(process.env.META_LOGIN_CONFIG_ID);
   const siteUrl = siteUrlFor(request);
   const missing: string[] = [];
-  if (!appId) missing.push("INSTAGRAM_APP_ID");
-  if (!appSecret) missing.push("INSTAGRAM_APP_SECRET");
+  if (!appId) missing.push("META_APP_ID");
+  if (!appSecret) missing.push("META_APP_SECRET");
+  if (!configId) missing.push("META_INSTAGRAM_CONFIG_ID");
   return {
-    appId, appSecret, siteUrl,
-    redirectUri: `${siteUrl}/api/auth/instagram/callback`,
+    appId, appSecret, configId, siteUrl,
+    redirectUri: `${siteUrl}/api/auth/meta/callback`,
     configured: missing.length === 0, missing,
   };
 }
@@ -66,25 +78,30 @@ export function getInstagramConfig(request: NextRequest): InstagramConfig {
 export function buildInstagramAuthorizationUrl(config: InstagramConfig, state: string): string {
   const params = new URLSearchParams({
     client_id: config.appId,
+    config_id: config.configId,
     redirect_uri: config.redirectUri,
     response_type: "code",
-    scope: INSTAGRAM_SCOPES.join(","),
+    prompt: "login",
     state,
   });
-  return `${AUTHORIZE_URL}?${params.toString()}`;
+  return `${DIALOG}?${params.toString()}`;
 }
 
-interface IgError { error?: { message?: string; code?: number }; error_message?: string }
+interface GraphError { error?: { message?: string; code?: number } }
 
-async function igFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, cache: "no-store" });
-  const data = (await res.json().catch(() => ({}))) as T & IgError;
-  if (!res.ok || data.error || data.error_message) {
+async function graphGet<T>(path: string, accessToken: string): Promise<T> {
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(
+    `${GRAPH}${path}${sep}access_token=${encodeURIComponent(accessToken)}`,
+    { cache: "no-store" },
+  );
+  const data = (await res.json().catch(() => ({}))) as T & GraphError;
+  if (!res.ok || data.error) {
     const expired = res.status === 401 || data.error?.code === 190;
     throw new PlatformApiError(
       expired
-        ? "Your Instagram connection has expired. Please reconnect it."
-        : "Instagram could not complete the connection. Check the Instagram app ID, secret and redirect URI, then try again.",
+        ? "Your Instagram connection has expired or was revoked. Please reconnect it."
+        : "Meta could not complete the Instagram connection. Check the Unified Login configuration and redirect URI, then try again.",
       expired ? 401 : 502,
       "instagram_api_error",
     );
@@ -92,79 +109,78 @@ async function igFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-/** Exchange code -> short-lived (1h) -> long-lived (60d) Instagram token. */
+/**
+ * Exchange the Unified Login code for a Business Integration System User
+ * access token. Per Meta docs this uses the Meta app id/secret (not any
+ * Instagram app credentials) and the token does not expire when the
+ * configuration expiration is Never.
+ */
 export async function exchangeInstagramCode(
   config: InstagramConfig, code: string,
-): Promise<{ accessToken: string; expiresAt: number; userId: string | null; scope: string }> {
-  const short = await igFetch<{
-    access_token: string; user_id?: number | string; permissions?: string[];
-    data?: Array<{ access_token: string; user_id?: number | string; permissions?: string[] }>;
-  }>(TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: config.appId,
-      client_secret: config.appSecret,
-      grant_type: "authorization_code",
-      redirect_uri: config.redirectUri,
-      code: code.replace(/#_$/, ""),
-    }),
+): Promise<{ accessToken: string; expiresAt: number; scope: string }> {
+  const params = new URLSearchParams({
+    client_id: config.appId,
+    client_secret: config.appSecret,
+    code,
   });
-  const entry = short.data?.[0] ?? short;
-  if (!entry.access_token) {
+  const data = await graphGet<{ access_token?: string; expires_in?: number }>(
+    `/oauth/access_token?${params}`, "",
+  ).catch(() => {
     throw new PlatformApiError(
-      "Instagram rejected the connection. Check the Instagram app ID, secret and redirect URI, then try again.",
+      "Meta rejected the Instagram connection. Check the Unified Login configuration and redirect URI, then try again.",
+      401, "instagram_token_error",
+    );
+  });
+  if (!data.access_token) {
+    throw new PlatformApiError(
+      "Meta rejected the Instagram connection. Check the Unified Login configuration and redirect URI, then try again.",
       401, "instagram_token_error",
     );
   }
-  const scope = (entry.permissions ?? INSTAGRAM_SCOPES).join(",");
-  try {
-    const longParams = new URLSearchParams({
-      grant_type: "ig_exchange_token",
-      client_secret: config.appSecret,
-      access_token: entry.access_token,
-    });
-    const long = await igFetch<{ access_token: string; expires_in?: number }>(
-      `${GRAPH}/access_token?${longParams}`,
-    );
-    return {
-      accessToken: long.access_token,
-      expiresAt: Date.now() + (long.expires_in ?? 60 * 24 * 3600) * 1000,
-      userId: entry.user_id != null ? String(entry.user_id) : null,
-      scope,
-    };
-  } catch {
-    return {
-      accessToken: entry.access_token,
-      expiresAt: Date.now() + 3600 * 1000,
-      userId: entry.user_id != null ? String(entry.user_id) : null,
-      scope,
-    };
-  }
+  return {
+    accessToken: data.access_token,
+    expiresAt: data.expires_in ? Date.now() + data.expires_in * 1000 : 0,
+    scope: INSTAGRAM_SCOPES.join(","),
+  };
 }
 
-export async function fetchInstagramProfile(accessToken: string): Promise<InstagramUser> {
-  const params = new URLSearchParams({
-    fields: "user_id,username,name,account_type,profile_picture_url",
-    access_token: accessToken,
-  });
-  const me = await igFetch<{
-    user_id?: number | string; id?: string; username?: string; name?: string;
-    account_type?: string; profile_picture_url?: string;
-  }>(`${GRAPH}/me?${params}`);
-  const id = String(me.user_id ?? me.id ?? "");
-  if (!id) {
+/**
+ * With a system-user token /me is the business integration system user,
+ * not the Instagram account. The shared Instagram account comes from
+ * /me/assigned_instagram_accounts; client_business_id is stored with the
+ * token for Meta's token-management API.
+ */
+export async function fetchInstagramProfile(accessToken: string): Promise<{
+  user: InstagramUser; clientBusinessId: string | null;
+}> {
+  const me = await graphGet<{ id?: string; client_business_id?: string }>(
+    "/me?fields=client_business_id", accessToken,
+  ).catch(() => ({}) as { id?: string; client_business_id?: string });
+  const assigned = await graphGet<{
+    data?: Array<{
+      id: string; username?: string; name?: string;
+      profile_picture_url?: string;
+    }>;
+  }>(
+    "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url",
+    accessToken,
+  );
+  const account = assigned.data?.[0];
+  if (!account?.id) {
     throw new PlatformApiError(
-      "Postbeam connected to Instagram but could not read your profile. Instagram publishing needs a professional (Business or Creator) account.",
-      502, "instagram_profile_error",
+      "Meta connected, but no Instagram account was shared with Postbeam. Reconnect and select your Instagram professional (Business or Creator) account in the Meta login flow.",
+      502, "instagram_no_account",
     );
   }
   return {
-    id,
-    username: me.username?.trim() || null,
-    name: me.name?.trim() || null,
-    accountType: me.account_type ?? null,
-    profilePictureUrl: me.profile_picture_url ?? null,
+    user: {
+      id: account.id,
+      username: account.username?.trim() || null,
+      name: account.name?.trim() || null,
+      accountType: null,
+      profilePictureUrl: account.profile_picture_url ?? null,
+    },
+    clientBusinessId: me.client_business_id ?? null,
   };
 }
 

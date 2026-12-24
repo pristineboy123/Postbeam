@@ -279,7 +279,7 @@ export default function AccountsPage() {
     const bannerSets: Array<[string, Record<string, Banner>]> = [
       ["youtube", CALLBACK_BANNERS],
       ["meta", platformBanners("Facebook", "the Meta developer console")],
-      ["instagram", platformBanners("Instagram", "the Meta developer console (Instagram login settings)")],
+      ["instagram", platformBanners("Instagram", "the Meta developer console (Instagram Unified Login settings)")],
       ["tiktok", platformBanners("TikTok", "the TikTok developer console")],
     ];
     for (const [key, banners] of bannerSets) {
@@ -608,8 +608,8 @@ export default function AccountsPage() {
           Click <strong>Connect</strong> on a card below and approve access
           on the platform&apos;s own sign-in page — Postbeam never sees your
           password. <strong>Facebook and Instagram connect
-          separately</strong>: Facebook uses Facebook Login, Instagram uses
-          Instagram Login — connect either one alone. Honest limit: until
+          separately</strong>: Facebook uses Facebook Login for your Page, Instagram uses
+          Meta Unified Login — connect either one alone. Honest limit: until
           Meta App Review and TikTok&apos;s audit approve Postbeam, only
           app admins/testers can connect those, and TikTok posts made
           through the API may stay private. X and LinkedIn are coming
@@ -773,7 +773,7 @@ export default function AccountsPage() {
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">Facebook and Instagram — connect above, separately.</strong>{" "}
             Facebook uses Facebook Login (your Page); Instagram uses
-            Instagram Login (no Facebook Page needed). Until Meta App
+            Meta Unified Login (no Facebook Page needed). Until Meta App
             Review approves publishing, only app admins/testers can
             connect. Instagram must be a professional (Business or
             Creator) account.
@@ -1353,10 +1353,10 @@ function MetaCardBody({
       return (
         <SetupNeeded
           name="Instagram"
-          envLines={"INSTAGRAM_APP_ID=your-instagram-app-id\nINSTAGRAM_APP_SECRET=<redacted>"}
+          envLines={"META_INSTAGRAM_CONFIG_ID=your-unified-login-configuration-id"}
           missing={igStatus.missing}
           redirectUri={igStatus.redirectUri}
-          consoleName="the Meta developer console (Instagram > API setup with Instagram login > Business login settings)"
+          consoleName="the Meta developer console (Instagram > API setup with Unified login > Create new configuration, then copy its configuration ID)"
           message={igStatus.message}
         />
       );
@@ -1388,7 +1388,7 @@ function MetaCardBody({
                   {ig?.username ? `@${ig.username}` : "Instagram account"}
                 </p>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Connected with Instagram Login — no Facebook Page needed.
+                  Connected with Meta Unified Login — no Facebook Page needed.
                 </p>
               </div>
             </div>
@@ -1413,9 +1413,9 @@ function MetaCardBody({
               {igStatus.reconnectRequired ? "Reconnect Instagram" : "Connect Instagram"}
             </a>
             <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              You&apos;ll sign in with Instagram itself (not Facebook) and
-              approve your Instagram professional (Business or Creator)
-              account. No Facebook Page needed. Postbeam never sees your
+              Meta&apos;s Unified Login will ask you to sign in and select
+              your Instagram professional (Business or Creator) account.
+              No Facebook Page needed. Postbeam never sees your
               password. Until Meta App Review approves Postbeam, only app
               admins/testers can connect, and Instagram posting stays
               locked until that review passes.

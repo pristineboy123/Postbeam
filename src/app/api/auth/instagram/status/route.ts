@@ -21,8 +21,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ configured: true, connected: false, redirectUri: config.redirectUri });
   }
   try {
-    const user = await fetchInstagramProfile(stored.accessToken);
-    const connection = { ...stored, user };
+    const { user, clientBusinessId } = await fetchInstagramProfile(stored.accessToken);
+    const connection = { ...stored, user, clientBusinessId: clientBusinessId ?? stored.clientBusinessId ?? null };
     const response = NextResponse.json({
       configured: true, redirectUri: config.redirectUri,
       ...publicInstagramConnection(connection),

@@ -12,8 +12,10 @@ const SEAL_LABEL = "postbeam-meta-cookie-v1";
 const GRAPH = "https://graph.facebook.com/v21.0";
 const DIALOG = "https://www.facebook.com/v21.0/dialog/oauth";
 
-// Facebook Login + Graph API only. Instagram connects separately through
-// Instagram Login (src/lib/server/instagram.ts), never through Facebook.
+// Facebook Page connection: Facebook Login + Graph API. Instagram
+// connects separately through Meta Unified Login (a Facebook Login for
+// Business configuration, src/lib/server/instagram.ts), sharing this
+// callback but distinguished by the OAuth state suffix.
 export const META_SCOPES = [
   "public_profile",
   "pages_show_list",
@@ -24,8 +26,9 @@ export const META_SCOPES = [
 export type MetaPlatform = "facebook" | "instagram";
 export const META_PLATFORM_SCOPES: Record<MetaPlatform, string[]> = {
   facebook: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
-  // Legacy value only; Instagram no longer connects through Meta/Facebook.
-  instagram: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
+  // Unified Login configuration permissions (fixed by config_id, not sent
+  // as a scope parameter).
+  instagram: ["instagram_basic", "instagram_content_publish"],
 };
 
 export interface MetaConfig {
