@@ -82,7 +82,6 @@ export const PLANS: PlanInfo[] = [
       "Unlimited scheduled posts",
       "Unlimited connected accounts",
       "Calendar, drafts & queue",
-      "Caption templates",
       "Analytics",
       "Priority support",
       "Cancel anytime",

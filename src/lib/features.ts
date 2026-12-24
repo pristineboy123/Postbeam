@@ -32,7 +32,6 @@ export type FeatureId =
   | "calendarDrafts"
   | "queue"
   | "referrals"
-  | "captionTemplates"
   | "analytics"
   | "prioritySupport"
   | "bulkUpload"
@@ -52,7 +51,6 @@ export const FEATURES: FeatureInfo[] = [
   { id: "calendarDrafts", label: "Calendar & drafts", minPlan: "free" },
   { id: "referrals", label: "Referral rewards", minPlan: "free" },
   { id: "queue", label: "Posting queue", minPlan: "basic" },
-  { id: "captionTemplates", label: "Caption templates", minPlan: "creator" },
   { id: "analytics", label: "Analytics", minPlan: "creator" },
   { id: "prioritySupport", label: "Priority support", minPlan: "creator" },
   { id: "bulkUpload", label: "Bulk upload", minPlan: "professional" },
