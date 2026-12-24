@@ -14,9 +14,11 @@ import {
   type InstagramConnection,
 } from "@/lib/server/instagram";
 
-function accountsRedirect(siteUrl: string, result: string, platform: MetaPlatform = "facebook") {
+function accountsRedirect(siteUrl: string, result: string, platform: MetaPlatform = "facebook", detail?: string) {
   const key = platform === "instagram" ? "instagram" : "meta";
-  return NextResponse.redirect(new URL(`/accounts?${key}=${encodeURIComponent(result)}`, siteUrl));
+  const url = new URL(`/accounts?${key}=${encodeURIComponent(result)}`, siteUrl);
+  if (detail) url.searchParams.set("detail", detail.slice(0, 300));
+  return NextResponse.redirect(url);
 }
 
 export async function GET(request: NextRequest) {
@@ -73,8 +75,9 @@ export async function GET(request: NextRequest) {
       clearCookie(response, request, INSTAGRAM_STATE_COOKIE);
       return response;
     } catch (err) {
-      console.error("Instagram Unified Login callback failed:", err instanceof Error ? err.message : "unknown error");
-      const response = accountsRedirect(config.siteUrl, "error", "instagram");
+      const detail = err instanceof Error ? err.message : "unknown error";
+      console.error("Instagram Unified Login callback failed:", detail);
+      const response = accountsRedirect(config.siteUrl, "error", "instagram", detail);
       clearCookie(response, request, META_STATE_COOKIE);
       clearCookie(response, request, INSTAGRAM_STATE_COOKIE);
       return response;

@@ -87,21 +87,29 @@ export function buildInstagramAuthorizationUrl(config: InstagramConfig, state: s
   return `${DIALOG}?${params.toString()}`;
 }
 
-interface GraphError { error?: { message?: string; code?: number } }
+interface GraphError { error?: { message?: string; code?: number; error_subcode?: number; type?: string } }
+
+function metaDetail(data: GraphError): string {
+  const e = data.error;
+  if (!e) return "";
+  const msg = (e.message ?? "").replace(/access_token=[^&\s]+/gi, "access_token=[redacted]").slice(0, 240);
+  const bits = [e.code ? `code ${e.code}` : "", e.error_subcode ? `subcode ${e.error_subcode}` : "", msg].filter(Boolean);
+  return bits.length ? ` Meta said: ${bits.join(" — ")}` : "";
+}
 
 async function graphGet<T>(path: string, accessToken: string): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
-  const res = await fetch(
-    `${GRAPH}${path}${sep}access_token=${encodeURIComponent(accessToken)}`,
-    { cache: "no-store" },
-  );
+  const url = accessToken
+    ? `${GRAPH}${path}${sep}access_token=${encodeURIComponent(accessToken)}`
+    : `${GRAPH}${path}`;
+  const res = await fetch(url, { cache: "no-store" });
   const data = (await res.json().catch(() => ({}))) as T & GraphError;
   if (!res.ok || data.error) {
     const expired = res.status === 401 || data.error?.code === 190;
     throw new PlatformApiError(
       expired
         ? "Your Instagram connection has expired or was revoked. Please reconnect it."
-        : "Meta could not complete the Instagram connection. Check the Unified Login configuration and redirect URI, then try again.",
+        : `Meta could not complete the Instagram connection.${metaDetail(data)}`,
       expired ? 401 : 502,
       "instagram_api_error",
     );
@@ -121,13 +129,14 @@ export async function exchangeInstagramCode(
   const params = new URLSearchParams({
     client_id: config.appId,
     client_secret: config.appSecret,
+    redirect_uri: config.redirectUri,
     code,
   });
   const data = await graphGet<{ access_token?: string; expires_in?: number }>(
     `/oauth/access_token?${params}`, "",
-  ).catch(() => {
+  ).catch((err) => {
     throw new PlatformApiError(
-      "Meta rejected the Instagram connection. Check the Unified Login configuration and redirect URI, then try again.",
+      err instanceof Error ? err.message : "Meta rejected the Instagram connection.",
       401, "instagram_token_error",
     );
   });
@@ -156,15 +165,19 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
   const me = await graphGet<{ id?: string; client_business_id?: string }>(
     "/me?fields=client_business_id", accessToken,
   ).catch(() => ({}) as { id?: string; client_business_id?: string });
-  const assigned = await graphGet<{
-    data?: Array<{
-      id: string; username?: string; name?: string;
-      profile_picture_url?: string;
-    }>;
-  }>(
-    "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url",
-    accessToken,
-  );
+  type Assigned = { data?: Array<{ id: string; username?: string; name?: string; profile_picture_url?: string }> };
+  let assigned: Assigned;
+  try {
+    assigned = await graphGet<Assigned>(
+      "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url",
+      accessToken,
+    );
+  } catch {
+    assigned = await graphGet<Assigned>(
+      "/me/assigned_instagram_accounts?fields=id,username,name",
+      accessToken,
+    );
+  }
   const account = assigned.data?.[0];
   if (!account?.id) {
     throw new PlatformApiError(

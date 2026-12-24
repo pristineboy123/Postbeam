@@ -290,8 +290,12 @@ export default function AccountsPage() {
     for (const [key, banners] of bannerSets) {
       const result = params.get(key);
       if (result && banners[result]) {
-        setBanner(banners[result]);
+        const detail = params.get("detail");
+        setBanner(detail && result === "error"
+          ? { kind: "error", text: detail }
+          : banners[result]);
         params.delete(key);
+        params.delete("detail");
       }
     }
     const query = params.toString();
