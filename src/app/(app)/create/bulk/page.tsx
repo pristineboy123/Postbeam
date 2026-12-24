@@ -9,6 +9,8 @@ import { useToasts } from "@/components/Toasts";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { schedulePostOnServer } from "@/lib/schedule";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
+import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
+import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptions";
 import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import {
@@ -20,6 +22,7 @@ import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature } from "@/lib/features";
+import { isHashLikeName } from "@/lib/suggest";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -39,6 +42,7 @@ interface BulkItem {
 type IntervalUnit = "hours" | "days";
 
 function titleFromFileName(name: string): string {
+  if (isHashLikeName(name)) return "";
   return name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
 }
 
@@ -66,6 +70,7 @@ export default function BulkCreatePage() {
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
+  const [tiktokOptions, setTiktokOptions] = useState<TikTokPostOptions>(EMPTY_TIKTOK_OPTIONS);
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
     "tiktok",
@@ -191,6 +196,10 @@ export default function BulkCreatePage() {
       return;
     }
 
+    if (platforms.includes("tiktok")) {
+      const tiktokProblem = validateTikTokOptions(tiktokOptions);
+      if (tiktokProblem) { setError(tiktokProblem); return; }
+    }
     setBusy("Checking connections…");
     const connections = await fetchPlatformConnections();
     const unconnected = unconnectedSelected(platforms, connections);
@@ -214,6 +223,7 @@ export default function BulkCreatePage() {
           platforms,
           scheduledAt: at,
           thumbnail,
+          tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
           onProgress: (msg) => setBusy(`${index + 1}/${items.length}: ${msg}`),
         });
         done += 1;
@@ -449,6 +459,10 @@ export default function BulkCreatePage() {
             })}
           </div>
         </section>
+
+        {platforms.includes("tiktok") && (
+          <TikTokPostOptionsPanel value={tiktokOptions} onChange={setTiktokOptions} />
+        )}
 
         <section className={sectionClass}>
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">

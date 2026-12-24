@@ -12,19 +12,20 @@ const SEAL_LABEL = "postbeam-meta-cookie-v1";
 const GRAPH = "https://graph.facebook.com/v21.0";
 const DIALOG = "https://www.facebook.com/v21.0/dialog/oauth";
 
+// Facebook Login + Graph API only. Instagram connects separately through
+// Instagram Login (src/lib/server/instagram.ts), never through Facebook.
 export const META_SCOPES = [
   "public_profile",
   "pages_show_list",
   "pages_manage_posts",
   "pages_read_engagement",
-  "instagram_basic",
-  "instagram_content_publish",
   "business_management",
 ];
 export type MetaPlatform = "facebook" | "instagram";
 export const META_PLATFORM_SCOPES: Record<MetaPlatform, string[]> = {
   facebook: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
-  instagram: ["public_profile", "pages_show_list", "instagram_basic", "instagram_content_publish", "business_management"],
+  // Legacy value only; Instagram no longer connects through Meta/Facebook.
+  instagram: ["public_profile", "pages_show_list", "pages_manage_posts", "pages_read_engagement", "business_management"],
 };
 
 export interface MetaConfig {

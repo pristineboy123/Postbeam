@@ -2,6 +2,7 @@
 
 import { upload } from "@vercel/blob/client";
 import type { PlatformId, ScheduledPost } from "./types";
+import type { TikTokPostOptions } from "./tiktokOptions";
 
 async function memberId(): Promise<string> {
   const res = await fetch("/api/auth/session", { cache: "no-store" });
@@ -27,6 +28,7 @@ export async function schedulePostOnServer(input: {
   platforms: PlatformId[];
   scheduledAt: Date;
   thumbnail?: File | null;
+  tiktokOptions?: TikTokPostOptions | null;
   onProgress?: (msg: string) => void;
 }): Promise<{ post: ScheduledPost; note?: string }> {
   const id = await memberId();
@@ -72,6 +74,7 @@ export async function schedulePostOnServer(input: {
       thumbnailName: input.thumbnail?.name ?? null,
       thumbnailSize: input.thumbnail?.size ?? null,
       thumbnailType: input.thumbnail?.type || null,
+      tiktokOptions: input.tiktokOptions ?? null,
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {

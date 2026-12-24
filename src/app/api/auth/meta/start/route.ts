@@ -10,7 +10,8 @@ export async function GET(request: NextRequest) {
   if (!config.configured) {
     return NextResponse.redirect(new URL("/accounts?meta=not-configured", config.siteUrl));
   }
-  const platform: MetaPlatform = request.nextUrl.searchParams.get("platform") === "instagram" ? "instagram" : "facebook";
+  // Facebook Login is Facebook-only now; Instagram has its own login route.
+  const platform: MetaPlatform = "facebook";
   const gate = await connectGateRedirect(request, platform, config.siteUrl);
   if (gate) return gate;
   const state = `${randomUrlSafe()}.${platform}`;

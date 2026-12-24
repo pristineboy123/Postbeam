@@ -1,4 +1,5 @@
 import { planTikTokChunkRanges } from "./tiktokChunks";
+import type { TikTokPostOptions } from "./tiktokOptions";
 
 export type PublishProgress = (msg: string) => void;
 
@@ -53,11 +54,11 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   throw new Error("YouTube upload finished without a video link.");
 }
 
-export async function publishToTikTok(file: File, title: string, onProgress: PublishProgress): Promise<void> {
+export async function publishToTikTok(file: File, title: string, onProgress: PublishProgress, tiktokOptions?: TikTokPostOptions): Promise<void> {
   onProgress("TikTok: starting post…");
   const initRes = await fetch("/api/tiktok/publish", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, fileSize: file.size }),
+    body: JSON.stringify({ title, fileSize: file.size, tiktokOptions }),
   });
   const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; uploadUrl?: string; error?: string };
   if (!initRes.ok || !init.started || !init.uploadUrl) throw new Error(init.error ?? "TikTok post could not start. Connect TikTok in Accounts first.");

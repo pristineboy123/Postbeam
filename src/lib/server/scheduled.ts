@@ -1,8 +1,9 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { PlatformId, PostStatus, ScheduledPost } from "../types";
+import { parseTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
 import { sealPayload, unsealPayload } from "./oauthShared";
 
-export type ConnectionPlatform = "youtube" | "tiktok" | "meta";
+export type ConnectionPlatform = "youtube" | "tiktok" | "meta" | "instagram";
 
 export interface ScheduledPostRow {
   id: string;
@@ -21,6 +22,7 @@ export interface ScheduledPostRow {
   thumbnailName: string | null;
   thumbnailSize: number | null;
   thumbnailType: string | null;
+  tiktokOptions: TikTokPostOptions | null;
   attempts: number;
   results: Record<string, { ok: boolean; url?: string; error?: string; at: string }>;
   error: string | null;
@@ -85,6 +87,7 @@ export async function ensureScheduledTables(
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_name TEXT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_size BIGINT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_type TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS tiktok_options JSONB`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts (status, scheduled_at)`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_member_idx ON scheduled_posts (member_id, scheduled_at DESC)`;
       await sql`
@@ -178,6 +181,7 @@ function mapRow(row: Record<string, unknown>): ScheduledPostRow {
     thumbnailName: row.thumbnail_name ? String(row.thumbnail_name) : null,
     thumbnailSize: row.thumbnail_size != null ? Number(row.thumbnail_size) : null,
     thumbnailType: row.thumbnail_type ? String(row.thumbnail_type) : null,
+    tiktokOptions: parseTikTokOptions(row.tiktok_options),
     attempts: Number(row.attempts ?? 0),
     results: (row.results && typeof row.results === "object" ? row.results : {}) as ScheduledPostRow["results"],
     error: row.error ? String(row.error) : null,
@@ -225,6 +229,7 @@ export async function createScheduledPost(input: {
   thumbnailName?: string | null;
   thumbnailSize?: number | null;
   thumbnailType?: string | null;
+  tiktokOptions?: TikTokPostOptions | null;
 }): Promise<ScheduledPostRow> {
   const sql = getScheduledSql();
   if (!sql) throw new Error("Database is not configured.");
@@ -233,12 +238,13 @@ export async function createScheduledPost(input: {
     INSERT INTO scheduled_posts
       (id, member_id, title, caption, first_comment, platforms, status, scheduled_at,
        video_pathname, video_name, video_size, video_type,
-       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type)
+       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options)
     VALUES (${input.id}, ${input.memberId}, ${input.title}, ${input.caption},
       ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, 'scheduled',
       ${input.scheduledAt}, ${input.videoPathname}, ${input.videoName}, ${input.videoSize}, ${input.videoType},
       ${input.thumbnailPathname ?? null}, ${input.thumbnailName ?? null},
-      ${input.thumbnailSize ?? null}, ${input.thumbnailType ?? null})
+      ${input.thumbnailSize ?? null}, ${input.thumbnailType ?? null},
+      ${input.tiktokOptions ? JSON.stringify(input.tiktokOptions) : null}::jsonb)
     RETURNING *`) as Array<Record<string, unknown>>;
   return mapRow(rows[0]);
 }

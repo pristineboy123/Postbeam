@@ -1,0 +1,42 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  clearCookie, fetchInstagramProfile, getInstagramConfig,
+  INSTAGRAM_CONNECTION_COOKIE, PlatformApiError, publicInstagramConnection,
+  readInstagramConnection, writeInstagramConnection,
+} from "@/lib/server/instagram";
+import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
+
+export async function GET(request: NextRequest) {
+  const auth = await requireMember(request).catch(() => null);
+  if (auth) await backfillConnectionsFromCookies(request, auth.memberId).catch(() => []);
+  const config = getInstagramConfig(request);
+  if (!config.configured) {
+    return NextResponse.json({
+      configured: false, connected: false,
+      missing: config.missing, redirectUri: config.redirectUri,
+    });
+  }
+  const stored = await readInstagramConnection(request, config);
+  if (!stored) {
+    return NextResponse.json({ configured: true, connected: false, redirectUri: config.redirectUri });
+  }
+  try {
+    const user = await fetchInstagramProfile(stored.accessToken);
+    const connection = { ...stored, user };
+    const response = NextResponse.json({
+      configured: true, redirectUri: config.redirectUri,
+      ...publicInstagramConnection(connection),
+    });
+    await writeInstagramConnection(response, request, connection, config);
+    return response;
+  } catch (err) {
+    const reconnectRequired = err instanceof PlatformApiError && err.status === 401;
+    const response = NextResponse.json({
+      configured: true, connected: false, reconnectRequired,
+      redirectUri: config.redirectUri,
+      message: err instanceof Error ? err.message : "Postbeam could not check the Instagram connection.",
+    });
+    if (reconnectRequired) clearCookie(response, request, INSTAGRAM_CONNECTION_COOKIE);
+    return response;
+  }
+}

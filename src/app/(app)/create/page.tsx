@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { useToasts } from "@/components/Toasts";
 import PlatformIcon from "@/components/PlatformIcon";
 import { addPost, formatBytes, newPostId } from "@/lib/store";
-import { suggestTitlesAndTags, type Suggestions } from "@/lib/suggest";
+import { isHashLikeName, suggestTitlesAndTags, type Suggestions } from "@/lib/suggest";
 import { recommendBestTimes, type BestTimeSlot } from "@/lib/bestTime";
 import { getBestTimeInsights } from "@/lib/analytics";
 import { usePosts } from "@/lib/usePosts";
@@ -21,6 +21,8 @@ import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
 import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
+import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
+import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptions";
 import {
   fetchPlatformConnections,
   unconnectedSelected,
@@ -36,7 +38,7 @@ import {
 } from "@/lib/useVideoDrop";
 
 const SUGGEST_STEPS = [
-  "Reading your video…",
+  "Reading your title…",
   "Finding the hook…",
   "Writing titles…",
 ];
@@ -74,6 +76,7 @@ export default function CreatePostPage() {
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
+  const [tiktokOptions, setTiktokOptions] = useState<TikTokPostOptions>(EMPTY_TIKTOK_OPTIONS);
 
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
@@ -155,7 +158,7 @@ export default function CreatePostPage() {
     setSuggestions(null);
     setSuggestVariant(0);
     setPreviewUrl(URL.createObjectURL(file));
-    if (!title.trim()) {
+    if (!title.trim() && !isHashLikeName(file.name)) {
       setTitle(file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "));
     }
   }
@@ -181,8 +184,8 @@ export default function CreatePostPage() {
   }
 
   function runSuggest(variant: number) {
-    if (!videoFile && !title.trim()) {
-      setSuggestNote("Upload a video first — or type a few words as the title — then Beam can suggest.");
+    if (!title.trim() && !caption.trim() && (!videoFile || isHashLikeName(videoFile.name))) {
+      setSuggestNote("Type a few words as the title first — Beam suggests from your title and caption.");
       return;
     }
     markSuggestionsTried();
@@ -253,6 +256,10 @@ export default function CreatePostPage() {
       setError("That platform is not on your plan — upgrade or untick it.");
       return;
     }
+    if (status !== "draft" && platforms.includes("tiktok")) {
+      const tiktokProblem = validateTikTokOptions(tiktokOptions);
+      if (tiktokProblem) { setError(tiktokProblem); return; }
+    }
     if (status !== "draft") {
       setPublishing("Checking connections…");
       const connections = await fetchPlatformConnections();
@@ -288,7 +295,7 @@ export default function CreatePostPage() {
           catch (e) { failures.push(`YouTube: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("tiktok")) {
-          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing); results.push("TikTok ✓"); }
+          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing, tiktokOptions); results.push("TikTok ✓"); }
           catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
         }
         if (platforms.includes("facebook")) {
@@ -322,6 +329,7 @@ export default function CreatePostPage() {
           platforms,
           scheduledAt: when,
           thumbnail,
+          tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
           onProgress: setPublishing,
         });
         toast(note ? `Post scheduled — ${note}` : "Post scheduled — it will publish automatically at your chosen time");
@@ -553,10 +561,6 @@ export default function CreatePostPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-zinc-900 dark:text-white">
                     ✨ Beam&apos;s suggestions
-                    <span className="ml-2 text-xs font-normal text-zinc-500">
-                      topic: {suggestions.topic || "your video"} ·{" "}
-                      {suggestions.bucket}
-                    </span>
                   </p>
                   <button
                     type="button"
@@ -643,8 +647,8 @@ export default function CreatePostPage() {
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-zinc-500">
-                  Smart suggestions from your file name and text. Full AI
-                  video watching comes with the AI connection.
+                  Smart suggestions from your title and caption — free,
+                  no AI cost. Edit anything before posting.
                 </p>
               </div>
             )}
@@ -660,7 +664,7 @@ export default function CreatePostPage() {
             rows={4}
             className={`${inputClass} resize-none`}
           />
-          <p className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-600">
+          <p aria-live="polite" className="mt-1 text-right text-xs text-zinc-500 dark:text-zinc-600">
             {caption.length} characters
           </p>
 
@@ -734,6 +738,10 @@ export default function CreatePostPage() {
             })}
           </div>
         </section>
+
+        {platforms.includes("tiktok") && (
+          <TikTokPostOptionsPanel value={tiktokOptions} onChange={setTiktokOptions} />
+        )}
 
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">4. When</h2>

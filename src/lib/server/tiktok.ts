@@ -5,6 +5,7 @@ import {
   sealPayload, siteUrlFor, unsealPayload,
 } from "./oauthShared";
 import { chooseTikTokChunkBytes, planTikTokChunks } from "../tiktokChunks";
+import { validateTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
 
 export { clearCookie, cookieOptions, PlatformApiError };
 export const TIKTOK_STATE_COOKIE = "postbeam_tiktok_oauth_state";
@@ -269,17 +270,72 @@ async function tiktokPost(url: string, accessToken: string, body?: unknown) {
   return data.data ?? {};
 }
 
-export async function initTikTokDirectPost(accessToken: string, title: string, fileSize: number): Promise<TikTokUploadSession> {
+export interface TikTokCreatorInfo {
+  nickname: string;
+  avatarUrl: string | null;
+  privacyLevelOptions: string[];
+  commentDisabled: boolean;
+  duetDisabled: boolean;
+  stitchDisabled: boolean;
+  maxVideoPostDurationSec: number | null;
+}
+
+/** Query Creator Info — required before every Direct Post (audit rules). */
+export async function fetchTikTokCreatorInfo(accessToken: string): Promise<TikTokCreatorInfo> {
   const creator = await tiktokPost(CREATOR_INFO_URL, accessToken) as {
+    creator_nickname?: string;
+    creator_avatar_url?: string;
     privacy_level_options?: string[];
     comment_disabled?: boolean; duet_disabled?: boolean; stitch_disabled?: boolean;
+    max_video_post_duration_sec?: number;
   };
-  const options = creator.privacy_level_options ?? ["SELF_ONLY"];
-  const privacy = options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : options.includes("SELF_ONLY") ? "SELF_ONLY" : options[0];
+  return {
+    nickname: creator.creator_nickname?.trim() || "TikTok account",
+    avatarUrl: creator.creator_avatar_url ?? null,
+    privacyLevelOptions: creator.privacy_level_options ?? ["SELF_ONLY"],
+    commentDisabled: creator.comment_disabled ?? false,
+    duetDisabled: creator.duet_disabled ?? false,
+    stitchDisabled: creator.stitch_disabled ?? false,
+    maxVideoPostDurationSec: creator.max_video_post_duration_sec ?? null,
+  };
+}
+
+export async function initTikTokDirectPost(
+  accessToken: string, title: string, fileSize: number,
+  options?: TikTokPostOptions | null,
+): Promise<TikTokUploadSession> {
+  const creator = await fetchTikTokCreatorInfo(accessToken);
+  let privacy: string;
+  let disableComment: boolean, disableDuet: boolean, disableStitch: boolean;
+  let brandContent = false, brandOrganic = false;
+  if (options) {
+    // Creator chose on the posting screen (Content Sharing Guidelines).
+    const problem = validateTikTokOptions(options);
+    if (problem) throw new PlatformApiError(problem, 400, "tiktok_options_invalid");
+    if (!creator.privacyLevelOptions.includes(options.privacyLevel)) {
+      throw new PlatformApiError(
+        "TikTok does not offer that privacy level for this account. Choose another privacy level and try again.",
+        400, "privacy_level_option_mismatch",
+      );
+    }
+    privacy = options.privacyLevel;
+    disableComment = creator.commentDisabled || !options.allowComment;
+    disableDuet = creator.duetDisabled || !options.allowDuet;
+    disableStitch = creator.stitchDisabled || !options.allowStitch;
+    brandContent = options.commercialDisclosure && options.brandedContent;
+    brandOrganic = options.commercialDisclosure && options.yourBrand;
+  } else {
+    // Legacy scheduled posts created before the audit posting screen existed.
+    const opts = creator.privacyLevelOptions;
+    privacy = opts.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : opts.includes("SELF_ONLY") ? "SELF_ONLY" : opts[0];
+    disableComment = creator.commentDisabled;
+    disableDuet = creator.duetDisabled;
+    disableStitch = creator.stitchDisabled;
+  }
   const chunkBytes = chooseTikTokChunkBytes(fileSize, TIKTOK_CHUNK_BYTES);
   const totalChunks = planTikTokChunks(fileSize, chunkBytes).length;
   const data = await tiktokPost(PUBLISH_INIT_URL, accessToken, {
-    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: creator.duet_disabled ?? false, disable_comment: creator.comment_disabled ?? false, disable_stitch: creator.stitch_disabled ?? false, video_cover_timestamp_ms: 1000, brand_content_toggle: false, brand_organic_toggle: false, is_aigc: false },
+    post_info: { title: title.slice(0, 2200), privacy_level: privacy, disable_duet: disableDuet, disable_comment: disableComment, disable_stitch: disableStitch, video_cover_timestamp_ms: 1000, brand_content_toggle: brandContent, brand_organic_toggle: brandOrganic, is_aigc: false },
     source_info: { source: "FILE_UPLOAD", video_size: fileSize, chunk_size: chunkBytes, total_chunk_count: totalChunks },
   }) as { publish_id?: string; upload_url?: string };
   if (!data.publish_id || !data.upload_url) throw new PlatformApiError("TikTok did not start the upload. Please try again.", 502, "tiktok_init_error");

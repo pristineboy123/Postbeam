@@ -162,7 +162,7 @@ async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Prom
   if (changed) await savePlatformConnection(post.memberId, "tiktok", connection, connection.user.displayName);
   const size = post.videoSize ?? 0;
   const title = post.caption ? `${post.title} ${post.caption}` : post.title;
-  const init = await initTikTokDirectPost(connection.accessToken, title, size);
+  const init = await initTikTokDirectPost(connection.accessToken, title, size, post.tiktokOptions);
   // TikTok chunk rule: total_chunk_count = floor(size / chunk_size) and the
   // remainder merges into the final chunk. Sending an extra small remainder
   // chunk is rejected with 416 Range Not Satisfiable.

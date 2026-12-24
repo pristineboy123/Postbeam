@@ -13,7 +13,7 @@ export const CONNECT_HREFS: Partial<Record<PlatformId, string>> = {
   youtube: "/api/auth/youtube/start",
   tiktok: "/api/auth/tiktok/start",
   facebook: "/api/auth/meta/start?platform=facebook",
-  instagram: "/api/auth/meta/start?platform=instagram",
+  instagram: "/api/auth/instagram/start",
 };
 
 export type ConnectionMap = Partial<Record<PlatformId, boolean>>;
@@ -42,10 +42,11 @@ async function fetchStatus(url: string): Promise<StatusResponse | null> {
  * "not connected" popup.
  */
 export async function fetchPlatformConnections(): Promise<ConnectionMap> {
-  const [youtube, tiktok, meta] = await Promise.all([
+  const [youtube, tiktok, meta, instagram] = await Promise.all([
     fetchStatus("/api/auth/youtube/status"),
     fetchStatus("/api/auth/tiktok/status"),
     fetchStatus("/api/auth/meta/status"),
+    fetchStatus("/api/auth/instagram/status"),
   ]);
 
   const map: ConnectionMap = {};
@@ -58,10 +59,10 @@ export async function fetchPlatformConnections(): Promise<ConnectionMap> {
       meta.platforms?.facebook !== false &&
       Array.isArray(meta.pages) &&
       meta.pages.length > 0;
+  }
+  if (instagram) {
     map.instagram =
-      metaConnected &&
-      meta.platforms?.instagram !== false &&
-      Boolean(meta.instagram);
+      instagram.connected === true && Boolean(instagram.instagram);
   }
   return map;
 }

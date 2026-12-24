@@ -8,6 +8,7 @@ import {
 import { deleteMember, recordDeletionFeedback } from "@/lib/server/db";
 import { isDeletionReason } from "@/lib/deletionReasons";
 import { META_CONNECTION_COOKIE, META_STATE_COOKIE } from "@/lib/server/meta";
+import { INSTAGRAM_CONNECTION_COOKIE, INSTAGRAM_STATE_COOKIE } from "@/lib/server/instagram";
 import {
   TIKTOK_CONNECTION_COOKIE,
   TIKTOK_STATE_COOKIE,
@@ -71,6 +72,8 @@ export async function POST(request: NextRequest) {
     TIKTOK_STATE_COOKIE,
     META_CONNECTION_COOKIE,
     META_STATE_COOKIE,
+    INSTAGRAM_CONNECTION_COOKIE,
+    INSTAGRAM_STATE_COOKIE,
   ]) {
     clearCookie(response, request, cookie);
   }

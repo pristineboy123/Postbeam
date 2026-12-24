@@ -25,6 +25,33 @@ const NOISE_WORDS = new Set([
   "new", "untitled", "download", "whatsapp", "img", "mov001",
 ]);
 
+/**
+ * Hash / UUID / random-ID file names (e.g. 613003e556b874c...mp4 from a
+ * phone or downloader) are not a topic. Reject those tokens so Beam never
+ * builds titles out of them.
+ */
+export function isHashLikeToken(word: string): boolean {
+  const w = word.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!w) return true;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(word.toLowerCase())) return true;
+  // Long hex strings, and long mixed alphanumeric strings with many digits.
+  if (/^[0-9a-f]{12,}$/.test(w) && /\d/.test(w) && /[a-f]/.test(w)) return true;
+  if (w.length >= 16 && /\d/.test(w) && /[a-z]/.test(w) && (w.match(/\d/g) ?? []).length >= 4) return true;
+  if (/^\d{10,}$/.test(w)) return true;
+  return false;
+}
+
+export function isHashLikeName(name: string): boolean {
+  const base = name.replace(/\.[a-z0-9]{2,5}$/i, "").trim();
+  if (!base) return true;
+  const tokens = base.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const meaningful = tokens.filter(
+    (t) => !isHashLikeToken(t) && !NOISE_WORDS.has(t.toLowerCase()) && /[a-zA-Z]{3,}/.test(t),
+  );
+  return meaningful.length === 0;
+}
+
 export function cleanFileName(fileName: string): string {
   return fileName
     .replace(/\.[a-z0-9]{2,5}$/i, "") 
@@ -34,7 +61,7 @@ export function cleanFileName(fileName: string): string {
     .replace(/\b\d{1,2}[-_]\d{1,2}[-_]\d{2,4}\b/g, " ")
     .replace(/[^a-z0-9$ ]+/g, " ") 
     .split(/\s+/)
-    .filter((w) => w && !NOISE_WORDS.has(w))
+    .filter((w) => w && !NOISE_WORDS.has(w) && !isHashLikeToken(w))
     .join(" ")
     .trim();
 }
@@ -177,9 +204,14 @@ const PLATFORM_TAGS: Record<PlatformId, string[]> = {
 export function suggestTitlesAndTags(input: SuggestInput): Suggestions {
   const variant = input.variant ?? 0;
 
-  const fromTitle = cleanFileName(input.title ?? "");
-  const fromFile = cleanFileName(input.fileName ?? "");
-  const topic = fromTitle.length >= 3 ? fromTitle : fromFile;
+  // Title first, then caption, file name last — and hash/UUID names never.
+  const fromTitle = isHashLikeName(input.title ?? "") ? "" : cleanFileName(input.title ?? "");
+  const fromCaption = cleanFileName(input.caption ?? "");
+  const fromFile = isHashLikeName(input.fileName ?? "") ? "" : cleanFileName(input.fileName ?? "");
+  const topic =
+    fromTitle.length >= 3 ? fromTitle
+    : fromCaption.length >= 3 ? fromCaption.split(/\s+/).slice(0, 8).join(" ")
+    : fromFile;
   const allText = `${topic} ${cleanFileName(input.caption ?? "")}`.trim();
   const bucket = detectBucket(allText);
 
