@@ -5,14 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { useToasts } from "@/components/Toasts";
-import {
-  addTemplate,
-  deleteTemplate,
-  loadTemplates,
-  renameTemplate,
-  TEMPLATES_CHANGED_EVENT,
-  type CaptionTemplate,
-} from "@/lib/templates";
 import PlatformIcon from "@/components/PlatformIcon";
 import { addPost, formatBytes, newPostId } from "@/lib/store";
 import { suggestTitlesAndTags, type Suggestions } from "@/lib/suggest";
@@ -83,16 +75,6 @@ export default function CreatePostPage() {
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
 
-  const [templates, setTemplates] = useState<CaptionTemplate[]>([]);
-  const [templateName, setTemplateName] = useState("");
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  useEffect(() => {
-    const refresh = () => setTemplates(loadTemplates());
-    refresh();
-    window.addEventListener(TEMPLATES_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(TEMPLATES_CHANGED_EVENT, refresh);
-  }, []);
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
     "tiktok",
@@ -250,30 +232,6 @@ export default function CreatePostPage() {
       setCopiedTags(false);
       toast("Could not copy — your browser blocked it", "error");
     }
-  }
-
-  function insertTemplate(template: CaptionTemplate) {
-    setCaption((c) => (c.trim() ? `${c.trim()}\n${template.text}` : template.text));
-    toast(`Template “${template.name}” inserted`);
-  }
-
-  function saveCaptionAsTemplate() {
-    if (!caption.trim()) return;
-    const name = templateName.trim() || "Untitled template";
-    setTemplates(addTemplate(name, caption.trim()));
-    setTemplateName("");
-    toast(`Template “${name}” saved`);
-  }
-
-  function confirmRename(id: string) {
-    setTemplates(renameTemplate(id, renameValue));
-    setRenamingId(null);
-    toast("Template renamed");
-  }
-
-  function removeTemplate(template: CaptionTemplate) {
-    setTemplates(deleteTemplate(template.id));
-    toast(`Template “${template.name}” deleted`, "info");
   }
 
   async function save(status: PostStatus) {
@@ -731,108 +689,6 @@ export default function CreatePostPage() {
           </p>
           </>)}
 
-          {!planHasFeature(planId, "captionTemplates") ? (
-            <div className="mt-5"><LockedFeature feature="captionTemplates" /></div>
-          ) : (
-          <div className="mt-5 rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10">
-            <p className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Caption templates
-            </p>
-            {templates.length === 0 ? (
-              <p className="mt-1 text-xs text-zinc-500">
-                No templates yet. Write a caption above, name it, and save
-                it here to reuse on future posts.
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {templates.map((template) => (
-                  <li
-                    key={template.id}
-                    className="rounded-xl border border-zinc-900/10 bg-white/60 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.04]"
-                  >
-                    {renamingId === template.id ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          value={renameValue}
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          aria-label="New template name"
-                          className="min-w-0 flex-1 rounded-lg border border-zinc-900/10 bg-transparent px-3 py-1.5 text-sm text-zinc-900 outline-none focus:border-violet-500/60 dark:border-white/10 dark:text-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => confirmRename(template.id)}
-                          className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
-                        >
-                          Save name
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRenamingId(null)}
-                          className="rounded-lg border border-zinc-900/10 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                            {template.name}
-                          </span>
-                          <span className="block truncate text-xs text-zinc-500">
-                            {template.text}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => insertTemplate(template)}
-                          className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
-                        >
-                          Insert
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRenamingId(template.id);
-                            setRenameValue(template.name);
-                          }}
-                          className="rounded-lg border border-zinc-900/10 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/10 dark:text-zinc-300 dark:hover:bg-white/5"
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeTemplate(template)}
-                          className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-400/10 dark:text-red-400"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <input
-                value={templateName}
-                onChange={(e) => setTemplateName(e.target.value)}
-                placeholder="Template name, e.g. Shorts hashtags"
-                aria-label="Template name"
-                className="min-w-0 flex-1 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] px-3 py-2 text-sm text-zinc-900 outline-none placeholder:text-zinc-500 focus:border-violet-500/60 dark:border-white/10 dark:bg-white/[0.03] dark:text-white"
-              />
-              <button
-                type="button"
-                onClick={saveCaptionAsTemplate}
-                disabled={!caption.trim()}
-                title={caption.trim() ? undefined : "Write a caption first"}
-                className="rounded-xl border border-zinc-900/15 px-4 py-2 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
-              >
-                Save caption as template
-              </button>
-            </div>
-          </div>
-          )}
         </section>
 
         <section className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
