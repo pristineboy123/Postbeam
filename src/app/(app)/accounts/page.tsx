@@ -1567,6 +1567,7 @@ function TikTokCardBody({
   disconnecting: boolean;
   onDisconnect: () => void;
 }) {
+  const [opening, setOpening] = useState(false);
   if (checking || !status) {
     return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your TikTok connection…</p>;
   }
@@ -1617,8 +1618,8 @@ function TikTokCardBody({
             </div>
           </div>
           <ConnectedActions
-            startHref="/api/auth/tiktok/start"
-            reconnectLabel="Reconnect TikTok"
+            startHref="/api/auth/tiktok/start?switch=1"
+            reconnectLabel="Reconnect / switch account"
             disconnecting={disconnecting}
             onDisconnect={onDisconnect}
           />
@@ -1634,9 +1635,17 @@ function TikTokCardBody({
           {status.message && !status.reconnectRequired && (
             <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
           )}
-          <a href="/api/auth/tiktok/start" className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500">
-            {status.reconnectRequired ? "Reconnect TikTok" : "Connect TikTok"}
+          <a
+            href={status.reconnectRequired ? "/api/auth/tiktok/start?switch=1" : "/api/auth/tiktok/start"}
+            onClick={() => setOpening(true)}
+            aria-disabled={opening}
+            className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+          >
+            {opening ? "Opening TikTok…" : status.reconnectRequired ? "Reconnect TikTok" : "Connect TikTok"}
           </a>
+          {opening && (
+            <p className="mt-2 text-xs text-zinc-500">Taking you to TikTok to approve access — if TikTok is slow, give it a few seconds.</p>
+          )}
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">
             You&apos;ll sign in on TikTok&apos;s own page and approve access
             — Postbeam never sees your password. Until TikTok audits

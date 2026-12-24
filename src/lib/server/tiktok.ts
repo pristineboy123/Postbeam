@@ -83,15 +83,23 @@ export function getTikTokConfig(request: NextRequest): TikTokConfig {
   };
 }
 
-export function buildTikTokAuthorizationUrl(config: TikTokConfig, state: string): string {
+export function buildTikTokAuthorizationUrl(
+  config: TikTokConfig,
+  state: string,
+  options: { forceLogin?: boolean } = {},
+): string {
   const params = new URLSearchParams({
     client_key: config.clientKey,
     response_type: "code",
-    disable_auto_auth: "1",
     scope: TIKTOK_SCOPES.join(","),
     redirect_uri: config.redirectUri,
     state,
   });
+  // Only force TikTok's full login page when switching/reconnecting an
+  // account. On a first connect, disable_auto_auth=1 makes TikTok serve
+  // its heavy login page even for a valid session, which can hang/blank
+  // on mobile browsers; without it TikTok skips straight to consent.
+  if (options.forceLogin) params.set("disable_auto_auth", "1");
   return `${AUTHORIZE_URL}?${params.toString()}`;
 }
 
