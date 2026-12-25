@@ -30,13 +30,10 @@ import {
 } from "./tiktok";
 import { getMetaConfig, selectedMetaPage, setFacebookVideoThumbnail, type MetaConnection } from "./meta";
 import {
-  createInstagramReelsContainer,
   getInstagramConfig,
-  publishInstagramContainer,
-  uploadInstagramChunk,
-  waitForInstagramContainer,
   type InstagramConnection,
 } from "./instagram";
+import { publishInstagramFromBlob } from "./instagramBlob";
 import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -309,19 +306,14 @@ async function publishInstagram(request: NextRequest, post: ScheduledPostRow): P
   const conn = await loadPlatformConnection<InstagramConnection>(post.memberId, "instagram");
   if (!conn) throw new Error("Instagram is not connected for scheduled posting. Open Accounts and reconnect Instagram once.");
   const size = post.videoSize ?? 0;
+  if (!size || !post.videoPathname) throw new Error("The scheduled video is missing. Please schedule it again.");
   const caption = post.caption ? `${post.title}\n\n${post.caption}` : post.title;
-  const { containerId, uploadUrl } = await createInstagramReelsContainer(conn.user.id, conn.accessToken, caption);
-  let offset = 0;
-  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
-    await uploadInstagramChunk(uploadUrl, conn.accessToken, offset, size, chunk);
-    offset += chunk.byteLength;
-  }
-  if (offset !== size) {
-    throw new Error("The stored video size does not match the scheduled post. Please schedule it again.");
-  }
-  await waitForInstagramContainer(containerId, conn.accessToken);
-  const { permalink } = await publishInstagramContainer(conn.user.id, conn.accessToken, containerId);
-  const base = permalink ?? (conn.user.username ? `@${conn.user.username}` : "Instagram post published");
+  // One streamed rupload POST from Blob (resumes at Meta's offset on
+  // 412) — partial chunk POSTs never advance Meta's accepted offset.
+  const { permalink, username } = await publishInstagramFromBlob(
+    conn, caption, post.videoPathname, size,
+  );
+  const base = permalink ?? (username ? `@${username}` : "Instagram post published");
   return post.thumbnailPathname
     ? `${base} · thumbnail not set (Instagram cover comes from the video — no uploaded-cover option)`
     : base;

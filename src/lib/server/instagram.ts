@@ -3,6 +3,11 @@ import {
   cleanEnv, clearCookie, cookieOptions, PlatformApiError,
   sealPayload, siteUrlFor, unsealPayload,
 } from "./oauthShared";
+import {
+  nextResumeOffset,
+  parseMaximumAcceptedOffset,
+  remainingBytes,
+} from "../instagramUpload";
 
 export { clearCookie, cookieOptions, PlatformApiError };
 export const INSTAGRAM_STATE_COOKIE = "postbeam_instagram_oauth_state";
@@ -300,18 +305,17 @@ export async function createInstagramReelsContainer(
   return { containerId: data.id, uploadUrl };
 }
 
-/**
- * Step 2: POST one chunk to the rupload URI (Meta resumable protocol:
- * Authorization: OAuth <token>, offset and file_size headers).
- * Meta's rupload endpoint is POST-only — PUT returns 404.
- */
-export async function uploadInstagramChunk(
-  uploadUrl: string,
-  accessToken: string,
-  offset: number,
-  fileSize: number,
-  chunk: ArrayBuffer | Uint8Array,
-): Promise<void> {
+/** Meta rejected the starting offset; carries the offset it accepted. */
+export class InstagramOffsetError extends PlatformApiError {
+  maximumAcceptedOffset: number | null;
+  constructor(message: string, maximumAcceptedOffset: number | null) {
+    super(message, 502, "instagram_offset_error");
+    this.name = "InstagramOffsetError";
+    this.maximumAcceptedOffset = maximumAcceptedOffset;
+  }
+}
+
+function ruploadTarget(uploadUrl: string): URL {
   let target: URL;
   try { target = new URL(uploadUrl); } catch {
     throw new PlatformApiError("Instagram returned an invalid upload session. Please try again.", 502, "instagram_publish_error");
@@ -319,26 +323,114 @@ export async function uploadInstagramChunk(
   if (target.protocol !== "https:" || target.hostname !== "rupload.facebook.com") {
     throw new PlatformApiError("Instagram returned an unexpected upload session. Please try again.", 502, "instagram_publish_error");
   }
+  return target;
+}
+
+async function assertRuploadOk(res: Response): Promise<void> {
+  const text = await res.text().catch(() => "");
+  // Meta can answer 200 with a debug_info failure body, so an HTTP-ok
+  // status alone never proves the bytes were accepted.
+  let success: boolean | undefined;
+  let debugMessage = "";
+  try {
+    const data = JSON.parse(text) as {
+      success?: boolean;
+      debug_info?: { type?: string; message?: string };
+    } & GraphError;
+    success = data.success;
+    debugMessage = data.debug_info?.message ?? graphErrorMessage(data, "");
+  } catch { /* non-JSON body */ }
+  if (res.ok && success !== false && !debugMessage) return;
+  const detail = debugMessage || text.slice(0, 300);
+  const maximumAcceptedOffset = parseMaximumAcceptedOffset(detail);
+  const message =
+    detail ||
+    `Instagram rejected the video upload (${res.status}).`;
+  if (res.status === 412 || maximumAcceptedOffset !== null) {
+    throw new InstagramOffsetError(message, maximumAcceptedOffset);
+  }
+  throw new PlatformApiError(
+    message,
+    res.status === 401 ? 401 : 502,
+    "instagram_publish_error",
+  );
+}
+
+/**
+ * Step 2: POST the video bytes to the rupload URI.
+ *
+ * Meta's protocol is a single POST whose body runs from `offset` to
+ * end-of-file — NOT a series of small chunk POSTs. Partial chunk POSTs
+ * do not advance Meta's accepted offset, which is exactly the 412
+ * "Maximum accepted offset: 0, offset received: 46137344" failure seen
+ * after eleven 4MB chunks. So the whole remaining file streams in one
+ * request, whatever its size, with an exact Content-Length.
+ */
+export async function uploadInstagramStream(
+  uploadUrl: string,
+  accessToken: string,
+  offset: number,
+  fileSize: number,
+  body: ReadableStream<Uint8Array>,
+): Promise<void> {
+  const target = ruploadTarget(uploadUrl);
   const res = await fetch(target, {
     method: "POST",
     headers: {
       Authorization: `OAuth ${accessToken}`,
       offset: String(offset),
       file_size: String(fileSize),
+      "Content-Length": String(remainingBytes(fileSize, offset)),
       "Content-Type": "application/octet-stream",
     },
-    body: chunk as BodyInit,
+    body,
+    // Node fetch requires duplex for streaming request bodies.
+    duplex: "half",
     cache: "no-store",
-  });
-  if (res.ok) return;
-  const text = await res.text().catch(() => "");
-  let message = "";
-  try {
-    message = graphErrorMessage(JSON.parse(text) as GraphError, "");
-  } catch { /* non-JSON error body */ }
+  } as RequestInit);
+  await assertRuploadOk(res);
+}
+
+/**
+ * Upload from a re-openable source, resuming at Meta's accepted offset
+ * whenever it answers 412. `openStream(offset)` must yield the file
+ * bytes starting exactly at that offset.
+ */
+export async function uploadInstagramFromSource(
+  uploadUrl: string,
+  accessToken: string,
+  fileSize: number,
+  openStream: (offset: number) => Promise<ReadableStream<Uint8Array>>,
+): Promise<void> {
+  let offset = 0;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      const body = await openStream(offset);
+      await uploadInstagramStream(uploadUrl, accessToken, offset, fileSize, body);
+      return;
+    } catch (e) {
+      if (e instanceof InstagramOffsetError) {
+        const resume = nextResumeOffset(fileSize, e.maximumAcceptedOffset);
+        // Resume only when Meta's offset differs from what we just sent;
+        // the same offset again would loop without progress.
+        if (resume !== null && resume !== offset) {
+          console.error(
+            `[instagram] rupload offset corrected ${offset} -> ${resume} of ${fileSize}; resuming`,
+          );
+          offset = resume;
+          continue;
+        }
+        if (resume === 0 && offset !== 0) {
+          offset = 0;
+          continue;
+        }
+      }
+      throw e;
+    }
+  }
   throw new PlatformApiError(
-    message || `Instagram rejected a video chunk (${res.status})${text ? `: ${text.slice(0, 200)}` : ""}.`,
-    res.status === 401 ? 401 : 502,
+    "Instagram kept rejecting the video upload offset. Please try again.",
+    502,
     "instagram_publish_error",
   );
 }

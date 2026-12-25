@@ -1,3 +1,4 @@
+import { upload } from "@vercel/blob/client";
 import { planTikTokChunkRanges } from "./tiktokChunks";
 import type { TikTokPostOptions } from "./tiktokOptions";
 
@@ -114,28 +115,48 @@ export async function publishToFacebook(file: File, title: string, caption: stri
 export async function publishToInstagram(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
   onProgress("Instagram: starting upload…");
   const fullCaption = caption ? `${title}\n\n${caption}` : title;
-  const initRes = await fetch("/api/instagram/publish", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileSize: file.size, caption: fullCaption.slice(0, 2200) }),
-  });
-  const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; username?: string | null; error?: string };
-  if (!initRes.ok || !init.started) throw new Error(init.error ?? "Instagram upload could not start. Connect Instagram in Accounts first.");
-  const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
-  let offset = 0;
-  while (offset < file.size) {
-    const chunk = file.slice(offset, offset + chunkBytes);
-    const res = await fetchRetry(`/api/instagram/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
-    const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
-    if (!res.ok) throw new Error(data.error ?? "Instagram chunk upload failed.");
-    offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
-    onProgress(`Instagram: uploading ${Math.round((offset / file.size) * 100)}%`);
+  // Meta's rupload takes ONE POST from offset to end-of-file; small
+  // partial chunk POSTs never advance its accepted offset (412
+  // OffsetInvalidError). So stage the file in private Blob storage
+  // (any size) and let the server stream it to Meta in one request.
+  const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+  const session = (await sessionRes.json().catch(() => ({}))) as {
+    signedIn?: boolean; memberId?: string;
+  };
+  if (!session.signedIn || !session.memberId) {
+    throw new Error("Sign in with Google first, then post to Instagram.");
   }
-  onProgress("Instagram: processing…");
-  const finRes = await fetch("/api/instagram/publish/finish", { method: "POST" });
-  const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; permalink?: string | null; username?: string | null; error?: string };
-  if (!finRes.ok || !fin.published) throw new Error(fin.error ?? "Instagram publish failed.");
+  const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
+  const blob = await upload(
+    `scheduled/${session.memberId}/ig-now-${Date.now()}-${safeName}`,
+    file,
+    {
+      access: "private",
+      handleUploadUrl: "/api/posts/upload",
+      multipart: file.size > 8 * 1024 * 1024,
+      contentType: file.type || "video/mp4",
+      onUploadProgress: ({ percentage }) => {
+        onProgress(`Instagram: uploading ${Math.round(percentage)}%`);
+      },
+    },
+  );
+  onProgress("Instagram: sending to Instagram…");
+  const res = await fetch("/api/instagram/publish", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fileSize: file.size,
+      caption: fullCaption.slice(0, 2200),
+      videoPathname: blob.pathname,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    published?: boolean; permalink?: string | null; username?: string | null; error?: string;
+  };
+  if (!res.ok || !data.published) {
+    throw new Error(data.error ?? "Instagram publish failed. Connect Instagram in Accounts first.");
+  }
   onProgress("Instagram: posted ✓");
-  const base = fin.permalink ?? (fin.username || init.username ? `@${fin.username ?? init.username}` : "Instagram");
+  const base = data.permalink ?? (data.username ? `@${data.username}` : "Instagram");
   // Reels container cover_url needs a public image URL; Postbeam thumbnails
   // are private, so Instagram picks the cover from the video itself.
   return thumbnail

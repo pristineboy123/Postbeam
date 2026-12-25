@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { del } from "@vercel/blob";
 import { requirePlatform } from "@/lib/server/planGate";
 import {
-  createInstagramReelsContainer,
   getInstagramConfig,
   PlatformApiError,
   readInstagramConnection,
   writeInstagramConnection,
   type InstagramConnection,
-  type InstagramUploadSession,
 } from "@/lib/server/instagram";
+import { publishInstagramFromBlob } from "@/lib/server/instagramBlob";
 import { requireMember } from "@/lib/server/memberSession";
 import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
-import { assertSameOrigin, sealPayload, cookieOptions } from "@/lib/server/oauthShared";
+import { assertSameOrigin } from "@/lib/server/oauthShared";
 
-export const INSTAGRAM_PUBLISH_COOKIE = "postbeam_instagram_publish";
-export const INSTAGRAM_PUBLISH_SEAL = "postbeam-instagram-publish-v1";
+// Streaming the whole file to Meta + polling processing can take minutes.
+export const maxDuration = 300;
 
 /** Instagram connection from the sealed cookie, else the Neon copy. */
 export async function resolveInstagramConnection(
@@ -31,7 +31,15 @@ export async function resolveInstagramConnection(
   return conn;
 }
 
+/**
+ * Post Now to Instagram. The browser first uploads the video to private
+ * Blob storage (any size, multipart); this route then streams it to
+ * Meta in ONE rupload POST. Meta does not advance its accepted offset
+ * for small partial chunk POSTs (412 OffsetInvalidError), so chunking
+ * through this server can never work for files over one chunk.
+ */
 export async function POST(request: NextRequest) {
+  let videoPathname: string | null = null;
   try {
     assertSameOrigin(request);
     const gate = await requirePlatform(request, "instagram");
@@ -40,6 +48,10 @@ export async function POST(request: NextRequest) {
     if (!config.configured) {
       return NextResponse.json({ error: "Instagram is not configured on Postbeam yet." }, { status: 503 });
     }
+    const auth = await requireMember(request).catch(() => null);
+    if (!auth) {
+      return NextResponse.json({ error: "Sign in with Google first, then post." }, { status: 401 });
+    }
     const conn = await resolveInstagramConnection(request);
     if (!conn) {
       return NextResponse.json(
@@ -47,42 +59,45 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
-    const { fileSize, caption } = (await request.json().catch(() => ({}))) as {
-      fileSize?: number; caption?: string;
+    const body = (await request.json().catch(() => ({}))) as {
+      fileSize?: number; caption?: string; videoPathname?: string;
     };
-    if (!fileSize) return NextResponse.json({ error: "Missing file size." }, { status: 400 });
-    const { containerId, uploadUrl } = await createInstagramReelsContainer(
-      conn.user.id,
-      conn.accessToken,
-      caption ?? "",
+    videoPathname = body.videoPathname ?? null;
+    if (!body.fileSize || !videoPathname) {
+      return NextResponse.json({ error: "Missing video upload." }, { status: 400 });
+    }
+    if (!videoPathname.startsWith(`scheduled/${auth.memberId}/`)) {
+      return NextResponse.json({ error: "That upload does not belong to your account." }, { status: 403 });
+    }
+    const { mediaId, permalink, username } = await publishInstagramFromBlob(
+      conn,
+      (body.caption ?? "").slice(0, 2200),
+      videoPathname,
+      body.fileSize,
     );
-    const session: InstagramUploadSession = {
-      containerId, uploadUrl, igUserId: conn.user.id, fileSize,
-    };
     const response = NextResponse.json({
-      started: true,
-      chunkBytes: 4 * 1024 * 1024,
-      username: conn.user.username,
+      published: true,
+      mediaId,
+      permalink,
+      username,
     });
     await writeInstagramConnection(response, request, conn, config);
-    const auth = await requireMember(request).catch(() => null);
-    if (auth) {
-      await savePlatformConnection(
-        auth.memberId, "instagram", conn,
-        conn.user.username ? `@${conn.user.username}` : conn.user.name ?? "Instagram",
-      ).catch(() => undefined);
-    }
-    response.cookies.set(
-      INSTAGRAM_PUBLISH_COOKIE,
-      await sealPayload(INSTAGRAM_PUBLISH_SEAL, config.appSecret, session),
-      cookieOptions(request, 3600),
-    );
+    await savePlatformConnection(
+      auth.memberId, "instagram", conn,
+      conn.user.username ? `@${conn.user.username}` : conn.user.name ?? "Instagram",
+    ).catch(() => undefined);
     return response;
   } catch (e) {
     const err = e instanceof PlatformApiError
       ? e
-      : new PlatformApiError("Instagram upload could not start.", 502, "instagram_publish_error");
-    console.error("[instagram/publish] init failed:", err.status, err.code, err.message);
+      : new PlatformApiError(
+          e instanceof Error ? e.message : "Instagram publish failed.",
+          502, "instagram_publish_error",
+        );
+    console.error("[instagram/publish] failed:", err.status, err.code, err.message);
     return NextResponse.json({ error: err.message }, { status: err.status });
+  } finally {
+    // The Blob copy was only staging for this post; never keep it.
+    if (videoPathname) await del(videoPathname).catch(() => undefined);
   }
 }
