@@ -44,7 +44,7 @@ export function hasActiveSubscription(state: BillingState): boolean {
 }
 
 /**
- * Basic-only 40% retention rule: Basic monthly, and both the $1 first
+ * Starter-only 40% retention rule: Starter monthly, and both the $1 first
  * month and the $8 second month really paid (checked against recorded
  * Bachs invoices, never localStorage). A member who joined at full price
  * qualifies after two full $8 payments. One retention month ever.

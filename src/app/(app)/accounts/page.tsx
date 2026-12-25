@@ -622,7 +622,7 @@ export default function AccountsPage() {
           Meta App Review and TikTok&apos;s audit approve Postbeam, only
           app admins/testers can connect those, and TikTok posts made
           through the API may stay private. X and LinkedIn are coming
-          soon and are included in Professional at launch.
+          soon and are included in Pro at launch.
         </p>
       </div>
 
@@ -688,7 +688,7 @@ export default function AccountsPage() {
               <div className="mt-3">
                 {platform.comingSoon ? (
                   <span className="inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                    Coming soon — included in Professional at launch
+                    Coming soon — included in Pro at launch
                   </span>
                 ) : planIncludes(planId, platform.id) ? (
                   <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -798,13 +798,13 @@ export default function AccountsPage() {
             <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — LinkedIn
             developer app + approval for posting to your profile or a
             Company Page you manage. Paused for now; included in
-            Professional at launch.
+            Pro at launch.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">X (coming soon)</strong> — paused
             while we work out API costs: X charges per post (more for
             posts with links), so we want pricing to stay fair before
-            switching it on. Included in Professional at launch.
+            switching it on. Included in Pro at launch.
           </li>
         </ol>
       </section>

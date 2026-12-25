@@ -194,7 +194,7 @@ function ReferralBanner() {
       <span aria-hidden>🎁</span>
       <span>
         Invited by <strong className="font-semibold">@{ref}</strong> —
-        subscribe to the Creator or Professional plan and{" "}
+        subscribe to the Creator or Pro plan and{" "}
         <strong className="font-semibold">
           @{ref} earns a free month once
         </strong>{" "}
@@ -294,7 +294,7 @@ const FAQS = [
   {
     question: "When are X and LinkedIn launching?",
     answer:
-      "They are coming soon. X charges per post through its API, so we are pausing it until we can price it fairly, and LinkedIn needs developer approval for posting permissions. When they launch, Professional will include both.",
+      "They are coming soon. X charges per post through its API, so we are pausing it until we can price it fairly, and LinkedIn needs developer approval for posting permissions. When they launch, Pro will include both.",
   },
   {
     question: "Can I cancel anytime?",
@@ -306,7 +306,7 @@ const FAQS = [
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { fmt } = useCurrency();
-  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Basic is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Professional is ${fmt(50)}/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Bachs secure checkout (test mode while account verification completes).` } : f);
+  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Starter is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Pro is ${fmt(50)}/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Bachs secure checkout (test mode while account verification completes).` } : f);
 
   return (
     <div className="mx-auto mt-8 max-w-3xl divide-y divide-zinc-900/[0.06] overflow-hidden rounded-3xl border border-zinc-900/10 bg-white/60 dark:divide-white/[0.06] dark:border-white/10 dark:bg-white/[0.03]">

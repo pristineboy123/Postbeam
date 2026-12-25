@@ -47,12 +47,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Which platforms does each plan include, and what do they cost?",
     answer:
-      "Free is $0/month and includes YouTube only (10 scheduled posts/month). Paid plans come in monthly or yearly billing — yearly saves 40% (you pay 60% of monthly x 12, billed once a year). Basic is $8/month — first-timers pay $1 for the first month on monthly billing — or $57.60/year ($4.80/month), and includes YouTube + TikTok (100 posts/month). Creator is $21/month or $151.20/year ($12.60/month) and includes all 4 video platforms — YouTube, TikTok, Instagram and Facebook — with unlimited posts. Professional is $50/month or $360/year ($30/month) with the 4 video platforms plus pro features like team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Professional at launch. See the Billing & plans page for the full comparison.",
+      "Free is $0/month and includes YouTube only (10 scheduled posts/month). Paid plans come in monthly or yearly billing — yearly saves 40% (you pay 60% of monthly x 12, billed once a year). Starter is $8/month — first-timers pay $1 for the first month on monthly billing — or $57.60/year ($4.80/month), and includes YouTube + TikTok (100 posts/month). Creator is $21/month or $151.20/year ($12.60/month) and includes all 4 video platforms — YouTube, TikTok, Instagram and Facebook — with unlimited posts. Pro is $50/month or $360/year ($30/month) with the 4 video platforms plus pro features like team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Pro at launch. See the Billing & plans page for the full comparison.",
   },
   {
     question: "Why does my platform say \"Not connected\"?",
     answer:
-      "YouTube connects now: go to Accounts, click Connect YouTube, choose the Google account that owns your channel, and approve access. If it says the Google keys are not added yet, the owner must put YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in .env.local and restart Postbeam. TikTok, Instagram and Facebook still require developer-app approval, so they honestly show \"Not connected\". X and LinkedIn are coming soon and will be included in Professional at launch.",
+      "YouTube connects now: go to Accounts, click Connect YouTube, choose the Google account that owns your channel, and approve access. If it says the Google keys are not added yet, the owner must put YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in .env.local and restart Postbeam. TikTok, Instagram and Facebook still require developer-app approval, so they honestly show \"Not connected\". X and LinkedIn are coming soon and will be included in Pro at launch.",
   },
   {
     question: "How do I sign in? I forgot my password.",
@@ -72,22 +72,22 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel my plan? What is the refund policy?",
     answer:
-      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Basic monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Professional, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
+      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Starter monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Pro, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
   },
   {
     question: "My video didn't post. What went wrong?",
     answer:
-      "First, check whether the platform is connected on Accounts. YouTube, Facebook + Instagram (one Meta login) and TikTok can connect on Accounts now; automatic publishing still waits on Meta App Review / TikTok audit, so queued posts are saved in Postbeam until publishing switches on. Second, check your plan includes that platform (Free = YouTube only; Basic adds TikTok; Creator = 4 video platforms; Professional = 4 video platforms + pro features; X + LinkedIn coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
+      "First, check whether the platform is connected on Accounts. YouTube, Facebook + Instagram (one Meta login) and TikTok can connect on Accounts now; automatic publishing still waits on Meta App Review / TikTok audit, so queued posts are saved in Postbeam until publishing switches on. Second, check your plan includes that platform (Free = YouTube only; Starter adds TikTok; Creator = 4 video platforms; Pro = 4 video platforms + pro features; X + LinkedIn coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
   },
   {
     question: "Are there limits on TikTok, Instagram, X or LinkedIn posting?",
     answer:
-      "Yes, and they come from the platforms, not Postbeam. TikTok has approved Postbeam; if TikTok still treats your connection as a test connection, disconnect and reconnect TikTok in Accounts. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X and LinkedIn are coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; LinkedIn needs developer app approval. Both will be included in the Professional plan at launch.",
+      "Yes, and they come from the platforms, not Postbeam. TikTok has approved Postbeam; if TikTok still treats your connection as a test connection, disconnect and reconnect TikTok in Accounts. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X and LinkedIn are coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; LinkedIn needs developer app approval. Both will be included in the Pro plan at launch.",
   },
   {
     question: "How does the referral reward work?",
     answer:
-      "Share your referral link from the Referrals page. When a friend signs up through it and subscribes to the Creator or Professional plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Basic plan free; Professional plan earns you a Creator plan free. Inviting a Basic subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan instead of downgrading you. Track invites and earnings on the Referrals page.",
+      "Share your referral link from the Referrals page. When a friend signs up through it and subscribes to the Creator or Pro plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Starter plan free; Pro plan earns you a Creator plan free. Inviting a Starter subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan instead of downgrading you. Track invites and earnings on the Referrals page.",
   },
   {
     question: "How do I reach a human for help?",
@@ -100,7 +100,7 @@ const QUICK_LINKS = [
   {
     href: "/billing",
     title: "Billing & plans",
-    body: "Free, Basic ($8/mo; $1 first month), Creator ($21/mo) and Professional ($50/mo) — yearly saves 40%. Compare and upgrade.",
+    body: "Free, Starter ($8/mo; $1 first month), Creator ($21/mo) and Pro ($50/mo) — yearly saves 40%. Compare and upgrade.",
     Icon: BillingIcon,
   },
   {

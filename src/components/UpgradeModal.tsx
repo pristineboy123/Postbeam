@@ -101,7 +101,7 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
                   </h2>
                   <p className="text-sm text-zinc-600 dark:text-zinc-400">
                     {comingSoon
-                      ? `Included in Professional at launch — no extra cost for Professional members.`
+                      ? `Included in Pro at launch — no extra cost for Pro members.`
                       : `Upgrade to ${required.name} to post to ${platform.name}.`}
                   </p>
                 </div>
@@ -186,7 +186,7 @@ export function UpgradeProvider({ children }: { children: React.ReactNode }) {
                 className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-red-500"
               >
                 {comingSoon
-                  ? "See Professional plan"
+                  ? "See Pro plan"
                   : `Upgrade to ${required.name}`}
               </Link>
               <button

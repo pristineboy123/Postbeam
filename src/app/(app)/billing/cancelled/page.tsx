@@ -12,7 +12,7 @@ export default function BillingCancelledPage() {
       />
       <section className="rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
         <p className="text-sm text-zinc-700 dark:text-zinc-300">
-          You can upgrade anytime from the Billing page — Basic starts at
+          You can upgrade anytime from the Billing page — Starter starts at
           $1 for the first month.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">

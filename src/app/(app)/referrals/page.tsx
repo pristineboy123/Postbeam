@@ -83,7 +83,7 @@ export default function ReferralsPage() {
     <div>
       <PageHeader
         title="Referrals"
-        subtitle="Invite creators. When a friend pays for Creator or Professional, you earn a free month."
+        subtitle="Invite creators. When a friend pays for Creator or Pro, you earn a free month."
       />
 
       {!session?.signedIn && !loading ? (
@@ -165,8 +165,8 @@ export default function ReferralsPage() {
                   {" "}→ you get <strong className="text-emerald-700 dark:text-emerald-300">{planName(rewardPlan)} free for 1 month</strong>.
                 </li>
               ))}
-              <li>Friend on Basic or Free → no reward yet. If they upgrade later, your reward lands then.</li>
-              <li>Many friends? The <strong className="text-zinc-900 dark:text-white">highest</strong> friend plan sets your reward — one Professional friend earns you Creator, even if the rest are Creator.</li>
+              <li>Friend on Starter or Free → no reward yet. If they upgrade later, your reward lands then.</li>
+              <li>Many friends? The <strong className="text-zinc-900 dark:text-white">highest</strong> friend plan sets your reward — one Pro friend earns you Creator, even if the rest are Creator.</li>
               <li>Once per friend, one free month at a time. Rewards don&apos;t stack or bank; after your free month ends, a new friend can earn you another.</li>
             </ul>
           </section>
@@ -208,7 +208,7 @@ export default function ReferralsPage() {
                     }`}>
                       {friend.status === "applied"
                         ? `${planName(friend.friendPlan)} friend → ${planName(friend.rewardPlan)} earned`
-                        : "Waiting for Creator/Professional"}
+                        : "Waiting for Creator/Pro"}
                     </span>
                   </li>
                 ))}

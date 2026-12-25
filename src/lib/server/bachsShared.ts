@@ -13,7 +13,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *   (SUBSCRIPTION_DISCOUNTS_NOT_SUPPORTED). The $1 first month and the 40%
  *   retention month are therefore modelled as their own recurring
  *   products; the webhook switches the subscription to the regular $8
- *   Basic product with proration_behavior "none" so the next renewal
+ *   Starter product with proration_behavior "none" so the next renewal
  *   bills $8 with no mid-cycle charge or credit.
  */
 
@@ -52,9 +52,9 @@ export interface CatalogItem {
 export const BACHS_CATALOG: CatalogItem[] = [
   {
     sku: "basic-intro-monthly",
-    name: "Postbeam Basic — first month",
+    name: "Postbeam Starter — first month",
     description:
-      "Basic plan first-month offer: YouTube + TikTok posting. Renews at $8/month after the first month.",
+      "Starter plan first-month offer: YouTube + TikTok posting. Renews at $8/month after the first month.",
     amount: "1.00",
     interval: "month",
     plan: "basic",
@@ -63,9 +63,9 @@ export const BACHS_CATALOG: CatalogItem[] = [
   },
   {
     sku: "basic-retention-monthly",
-    name: "Postbeam Basic — retention month",
+    name: "Postbeam Starter — retention month",
     description:
-      "Basic plan with 40% off for one month. Renews at $8/month after that month.",
+      "Starter plan with 40% off for one month. Renews at $8/month after that month.",
     amount: "4.80",
     interval: "month",
     plan: "basic",
@@ -74,7 +74,7 @@ export const BACHS_CATALOG: CatalogItem[] = [
   },
   {
     sku: "basic-monthly",
-    name: "Postbeam Basic (monthly)",
+    name: "Postbeam Starter (monthly)",
     description: "YouTube + TikTok posting, 100 scheduled posts/month.",
     amount: "8.00",
     interval: "month",
@@ -84,7 +84,7 @@ export const BACHS_CATALOG: CatalogItem[] = [
   },
   {
     sku: "basic-yearly",
-    name: "Postbeam Basic (yearly)",
+    name: "Postbeam Starter (yearly)",
     description:
       "YouTube + TikTok posting, 100 scheduled posts/month. Billed yearly (40% off).",
     amount: "57.60",
@@ -117,7 +117,7 @@ export const BACHS_CATALOG: CatalogItem[] = [
   },
   {
     sku: "professional-monthly",
-    name: "Postbeam Professional (monthly)",
+    name: "Postbeam Pro (monthly)",
     description:
       "All 4 video platforms plus pro features: team seats, advanced analytics, weekly report.",
     amount: "50.00",
@@ -128,7 +128,7 @@ export const BACHS_CATALOG: CatalogItem[] = [
   },
   {
     sku: "professional-yearly",
-    name: "Postbeam Professional (yearly)",
+    name: "Postbeam Pro (yearly)",
     description:
       "All 4 video platforms plus pro features. Billed yearly (40% off).",
     amount: "360.00",

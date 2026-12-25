@@ -25,7 +25,7 @@ export default function TermsPage() {
       summary={[
         "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon.",
         "You sign in with Google (Apple sign-in is coming soon) — there are no Postbeam passwords.",
-        "Plans: Free, Basic $8/month ($1 for your first month), Creator $21/month, Professional $50/month. Yearly billing is 40% off. Cancel anytime.",
+        "Plans: Free, Starter $8/month ($1 for your first month), Creator $21/month, Pro $50/month. Yearly billing is 40% off. Cancel anytime.",
         "Your videos are yours. You give us permission to publish them only where and when you tell us to.",
         "You must follow each platform's own rules, and only post content you have the rights to post.",
         "Scheduling is best-effort: platforms can delay, restrict or remove posts, and we cannot guarantee views.",
@@ -49,7 +49,7 @@ export default function TermsPage() {
                 Facebook</strong>. <strong>X and LinkedIn are coming
                 soon</strong>: they are shown in the app with a &ldquo;coming
                 soon&rdquo; badge, cannot be posted to yet, and are not part of
-                any plan until they launch (Professional will include them at
+                any plan until they launch (Pro will include them at
                 launch).
               </p>
               <p>
@@ -96,7 +96,7 @@ export default function TermsPage() {
                   posts a month, 1 connected account.
                 </li>
                 <li>
-                  <strong>Basic</strong> — $8/month. YouTube + TikTok, 100
+                  <strong>Starter</strong> — $8/month. YouTube + TikTok, 100
                   scheduled posts a month, 2 connected accounts. New members
                   on monthly billing pay <strong>$1 for the first month</strong>,
                   then $8/month.
@@ -106,7 +106,7 @@ export default function TermsPage() {
                   unlimited scheduled posts and connected accounts.
                 </li>
                 <li>
-                  <strong>Professional</strong> — $50/month. All 4 video
+                  <strong>Pro</strong> — $50/month. All 4 video
                   platforms plus pro features; X and LinkedIn included when
                   they launch.
                 </li>
@@ -232,11 +232,11 @@ export default function TermsPage() {
           body: (
             <p>
               If you join through another member&apos;s invite link and
-              subscribe to the Creator or Professional plan, the member
+              subscribe to the Creator or Pro plan, the member
               who invited you earns <strong>1 month free</strong> at the
               plan one tier below yours: the Creator plan earns them a
-              Basic plan free, and the Professional plan earns them a
-              Creator plan free. A Basic subscription earns the inviter
+              Starter plan free, and the Pro plan earns them a
+              Creator plan free. A Starter subscription earns the inviter
               no reward. If they are already on a higher plan, that
               one reward month extends their current plan instead of
               downgrading them. The inviter earns the free month once per

@@ -31,19 +31,19 @@ const RULES: BotRule[] = [
   {
     keywords: ["cancel", "refund", "money back", "unsubscribe"],
     reply:
-      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Basic monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Professional, there is no discount offer. If something's wrong, open a support ticket and we'll sort it out.",
+      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Starter monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Pro, there is no discount offer. If something's wrong, open a support ticket and we'll sort it out.",
     action: { label: "Open Support", href: "/support" },
   },
   {
     keywords: ["referral", "refer", "invite", "invited", "free month"],
     reply:
-      "Invite a creator with your referral link on the Referrals page. When your friend subscribes to the Creator or Professional plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Basic plan free; Professional plan earns you a Creator plan free. Inviting a Basic subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan. Track invites and earnings on the Referrals page.",
+      "Invite a creator with your referral link on the Referrals page. When your friend subscribes to the Creator or Pro plan, you earn 1 month free — the plan one tier below theirs: Creator plan earns you a Starter plan free; Pro plan earns you a Creator plan free. Inviting a Starter subscriber earns no reward. You earn the free month once per friend, on their first subscription. Renewals don't earn another reward — invite more creators to earn more. One free month at a time: even if 10 friends subscribe in the same month, you earn one reward month. After it ends, a new friend's first subscription can earn you another. Extra invites during an active reward month don't bank or stack extra months. Already on a higher plan? The reward month extends your current plan. Track invites and earnings on the Referrals page.",
     action: { label: "Get my referral link", href: "/referrals" },
   },
   {
-    keywords: ["price", "pricing", "plan", "cost", "how much", "basic", "creator", "professional", "free plan", "upgrade", "subscription", "dollar"],
+    keywords: ["price", "pricing", "plan", "cost", "how much", "basic", "starter", "creator", "professional", "pro", "free plan", "upgrade", "subscription", "dollar"],
     reply:
-      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Basic — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Professional — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Professional at launch.\nCheckout runs through Bachs secure checkout; while account verification completes it is in test mode, so no real money moves yet.",
+      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Starter — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Pro — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Pro at launch.\nCheckout runs through Bachs secure checkout; while account verification completes it is in test mode, so no real money moves yet.",
     action: { label: "See plans", href: "/billing" },
   },
   {
@@ -79,37 +79,37 @@ const RULES: BotRule[] = [
   {
     keywords: ["tiktok"],
     reply:
-      "TikTok connects on the Accounts page through TikTok Login Kit. Until TikTok audits Postbeam, only app admins/testers can connect and API posts may stay private. TikTok posting is included in the Basic ($1 first month, then $8/month, or $57.60/year), Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
+      "TikTok connects on the Accounts page through TikTok Login Kit. Until TikTok audits Postbeam, only app admins/testers can connect and API posts may stay private. TikTok posting is included in the Starter ($1 first month, then $8/month, or $57.60/year), Creator ($21/month or $151.20/year) and Pro ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["instagram", "reels", "reel"],
     reply:
-      "Instagram connects through Meta on the Accounts page — one Facebook login links your Page and Instagram professional account. Until Meta App Review approves publishing, only app admins/testers can connect. Instagram is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
+      "Instagram connects through Meta on the Accounts page — one Facebook login links your Page and Instagram professional account. Until Meta App Review approves publishing, only app admins/testers can connect. Instagram is included in the Creator ($21/month or $151.20/year) and Pro ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["facebook", "meta"],
     reply:
-      "Facebook connects through Meta on the Accounts page — one login links your Page and Instagram. Until Meta App Review approves publishing, only app admins/testers can connect. Facebook is included in the Creator ($21/month or $151.20/year) and Professional ($50/month or $360/year) plans. Yearly billing saves 40%.",
+      "Facebook connects through Meta on the Accounts page — one login links your Page and Instagram. Until Meta App Review approves publishing, only app admins/testers can connect. Facebook is included in the Creator ($21/month or $151.20/year) and Pro ($50/month or $360/year) plans. Yearly billing saves 40%.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["twitter", "tweet", "x account", "post on x", "connect x"],
     reply:
-      "X (formerly Twitter) is coming soon. We paused it while we work out API costs — X charges per post (more for posts with links), and we want pricing to stay fair before switching it on. When X launches it will be included in the Professional plan ($50/month or $360/year). The connection code is already installed, so it can switch on without a rebuild.",
+      "X (formerly Twitter) is coming soon. We paused it while we work out API costs — X charges per post (more for posts with links), and we want pricing to stay fair before switching it on. When X launches it will be included in the Pro plan ($50/month or $360/year). The connection code is already installed, so it can switch on without a rebuild.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["linkedin"],
     reply:
-      "LinkedIn is coming soon. It needs a LinkedIn developer app and approval for posting permissions before Postbeam may post to your profile or a Company Page you manage. When LinkedIn launches it will be included in the Professional plan ($50/month or $360/year). The connection code is already installed — and Beam already knows LinkedIn's best times are Tue–Thu business hours.",
+      "LinkedIn is coming soon. It needs a LinkedIn developer app and approval for posting permissions before Postbeam may post to your profile or a Company Page you manage. When LinkedIn launches it will be included in the Pro plan ($50/month or $360/year). The connection code is already installed — and Beam already knows LinkedIn's best times are Tue–Thu business hours.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["connect", "not connected", "link account", "api", "approval", "phase 2"],
     reply:
-      "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). X and LinkedIn are coming soon — X is paused while we work out its per-post API costs so pricing stays fair, and both will be included in Professional at launch.",
+      "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). X and LinkedIn are coming soon — X is paused while we work out its per-post API costs so pricing stays fair, and both will be included in Pro at launch.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {

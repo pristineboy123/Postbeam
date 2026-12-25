@@ -874,7 +874,7 @@ export async function updateBillingState(
   const sql = getSql();
   if (!sql) throw new Error("DATABASE_URL is not set on the server.");
   await ensureMembersTable(sql);
-  // Owner always keeps Professional access regardless of billing events.
+  // Owner always keeps Pro access regardless of billing events.
   const member = await getBillingStateByMemberId(memberId);
   const plan =
     member && member.email.toLowerCase() === OWNER_EMAIL.toLowerCase()
@@ -1101,8 +1101,8 @@ export async function getBillingSummary(): Promise<BillingSummary> {
 }
 
 // ---------------------------------------------------------------------------
-// Referrals. Friend Creator -> inviter 1 free Basic month; friend
-// Professional -> inviter 1 free Creator month; friend Basic -> nothing.
+// Referrals. Friend Creator -> inviter 1 free Starter month; friend
+// Pro -> inviter 1 free Creator month; friend Starter -> nothing.
 // Once per friend, one reward month at a time, no stacking/banking; when
 // several friends qualify the HIGHEST friend plan sets the reward, and a
 // higher reward earned during an active reward month upgrades + extends it.

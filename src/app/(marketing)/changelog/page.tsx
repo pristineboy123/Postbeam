@@ -20,11 +20,19 @@ interface ChangelogEntry {
 
 const ENTRIES: ChangelogEntry[] = [
   {
+    date: "25 December 2026",
+    title: "Plan names: Starter and Pro",
+    tag: "Improved",
+    points: [
+      "Our plans are now Free, Starter, Creator and Pro. Starter was Basic and Pro was Professional — same prices, same features, only the names changed.",
+    ],
+  },
+  {
     date: "23 December 2026",
     title: "Payments through Bachs (test mode)",
     tag: "New",
     points: [
-      "Paid plans now check out through Bachs secure checkout — Basic $1 first month then $8, Creator $21, Professional $50, yearly 40% off. While Bachs account verification completes, checkout runs in sandbox test mode and no real money moves.",
+      "Paid plans now check out through Bachs secure checkout — Starter $1 first month then $8, Creator $21, Pro $50, yearly 40% off. While Bachs account verification completes, checkout runs in sandbox test mode and no real money moves.",
       "Your plan activates from Bachs payment confirmation, billing history shows real invoices, and cancelling keeps your plan until the end of the paid period.",
       "Card numbers never touch Postbeam's servers.",
     ],
@@ -105,18 +113,18 @@ const ENTRIES: ChangelogEntry[] = [
     title: "Referral rewards with fair rules",
     tag: "New",
     points: [
-      "Invite a creator who subscribes to Creator and earn a Basic plan free for 1 month; a Professional friend earns you a Creator plan free for 1 month.",
+      "Invite a creator who subscribes to Creator and earn a Starter plan free for 1 month; a Pro friend earns you a Creator plan free for 1 month.",
       "Fair catches built in: once per friend on their first subscription only, renewals earn nothing, and one free reward month at a time — even if 10 friends join in the same month.",
       "Reward table and terms on Billing, in the Terms, Beam bot and Support FAQ.",
     ],
   },
   {
     date: "20 December 2026",
-    title: "Basic retention offer & cancel survey",
+    title: "Starter retention offer & cancel survey",
     tag: "New",
     points: [
       "Cancelling now asks why first — 10 reasons to choose from, so we learn what to fix.",
-      "Basic monthly members who paid $1 then $8 and try to cancel are offered 40% off the next month ($8 → $4.80) to stay. Creator and Professional cancel normally, no discount games.",
+      "Starter monthly members who paid $1 then $8 and try to cancel are offered 40% off the next month ($8 → $4.80) to stay. Creator and Pro cancel normally, no discount games.",
     ],
   },
   {
@@ -125,7 +133,7 @@ const ENTRIES: ChangelogEntry[] = [
     tag: "Improved",
     points: [
       "Clicking a platform your plan doesn't include now explains itself: which plan unlocks it, the price, and an Upgrade button — in calendar edit, Create post, bulk upload and profile defaults.",
-      "X and LinkedIn show their matching “Coming soon — included in Professional at launch” pop-up.",
+      "X and LinkedIn show their matching “Coming soon — included in Pro at launch” pop-up.",
     ],
   },
   {
@@ -157,7 +165,7 @@ const ENTRIES: ChangelogEntry[] = [
   },
   {
     date: "20 December 2026",
-    title: "Professional polish round",
+    title: "Pro polish round",
     tag: "New",
     points: [
       "Privacy policy and Terms of service in plain English, Status page, landing FAQ and rich footer.",
@@ -172,7 +180,7 @@ const ENTRIES: ChangelogEntry[] = [
     points: [
       "Landing page with “Beam your videos to every platform”, Google/Apple sign-in buttons (wiring next) and the red P as every new member's default picture.",
       "Dashboard, Create post with AI title & hashtag suggestions, best-time-to-post, Posts, Calendar, Analytics preview, Accounts, Billing & plans, Profile and Support with Beam, the chat assistant.",
-      "Plans set: Free (YouTube), Basic $8 (YouTube + TikTok, first month $1), Creator $21 (4 video platforms), Professional $50 (pro features; X & LinkedIn included at launch). Yearly billing saves 40%.",
+      "Plans set: Free (YouTube), Starter $8 (YouTube + TikTok, first month $1), Creator $21 (4 video platforms), Pro $50 (pro features; X & LinkedIn included at launch). Yearly billing saves 40%.",
     ],
   },
 ];

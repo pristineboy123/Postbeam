@@ -15,6 +15,7 @@ import {
   yearlyPrice,
   yearlySavings,
   type BillingPeriod,
+  type PlanId,
   type PlanInfo,
 } from "@/lib/plan";
 import {
@@ -106,9 +107,9 @@ export default function BillingPage() {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(data.error ?? "The offer could not be applied.");
       setCancelStep(null);
-      toast("Staying on Basic — 40% off your next month ($4.80)");
+      toast("Staying on Starter — 40% off your next month ($4.80)");
       setNotice(
-        "Offer applied: your next Basic bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after.",
+        "Offer applied: your next Starter bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after.",
       );
       setBilling((b) => (b ? { ...b, retentionEligible: false } : b));
     } catch (e) {
@@ -207,7 +208,7 @@ export default function BillingPage() {
             {isOwner ? "Owner — all plans unlocked" : current.name}
             <span className="ml-2 text-sm font-normal text-zinc-500">
               {isOwner
-                ? "Every platform and Professional feature, free for the creator account"
+                ? "Every platform and Pro feature, free for the creator account"
                 : current.pricePerMonth === 0
                   ? `${formatMoney(0)} / month`
                   : currentPeriod === "yearly"
@@ -224,7 +225,7 @@ export default function BillingPage() {
           role="status"
           className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-800 dark:text-emerald-200"
         >
-          🎉 Retention offer applied: <strong>40% off your next Basic
+          🎉 Retention offer applied: <strong>40% off your next Starter
           bill — {formatMoney(retentionNextMonthPrice(current))} instead
           of {formatMoney(current.pricePerMonth)}</strong>, then back to{" "}
           {formatMoney(current.pricePerMonth)}/month. Cancel anytime
@@ -347,7 +348,7 @@ export default function BillingPage() {
         Prices convert automatically to your region&apos;s currency —
         change it with the selector above. Yearly saves 40%, billed once
         a year. X and LinkedIn are coming soon and will be included in
-        Professional at launch. Cancel anytime — you keep the plan until
+        Pro at launch. Cancel anytime — you keep the plan until
         the end of the paid period.
       </p>
 
@@ -459,7 +460,7 @@ export default function BillingPage() {
             </h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
               Share your link. When a friend signs up through it and
-              subscribes to the Creator or Professional plan, you earn
+              subscribes to the Creator or Pro plan, you earn
               1 month free — the plan one tier below theirs:
             </p>
           </div>
@@ -535,7 +536,7 @@ export default function BillingPage() {
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="text-zinc-700 dark:text-zinc-300">
                   {payment.kind === "refund" ? "Refund" : "Invoice"}
-                  {payment.plan ? ` · ${payment.plan}` : ""}
+                  {payment.plan ? ` · ${planInfo(payment.plan as PlanId).name}` : ""}
                   {payment.period ? ` (${payment.period})` : ""}
                   <span className="ml-2 text-xs text-zinc-500">
                     {new Date(payment.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
@@ -966,7 +967,7 @@ function RetentionModal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
-      aria-label="Stay on Basic for 40% off next month"
+      aria-label="Stay on Starter for 40% off next month"
       onClick={onClose}
     >
       <div
@@ -987,7 +988,7 @@ function RetentionModal({
           </button>
         </div>
         <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-          We would love you to stay on <strong>Basic</strong>. Keep your
+          We would love you to stay on <strong>Starter</strong>. Keep your
           subscription and your <strong>next month is{" "}
           {formatMoney(discounted)} instead of{" "}
           {formatMoney(plan.pricePerMonth)}</strong> (40% off), then back
@@ -1010,7 +1011,7 @@ function RetentionModal({
           disabled={busy}
           className="mt-5 w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Applying offer…" : `Keep Basic at ${formatMoney(discounted)} next month`}
+          {busy ? "Applying offer…" : `Keep Starter at ${formatMoney(discounted)} next month`}
         </button>
         <button
           type="button"

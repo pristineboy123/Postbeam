@@ -981,18 +981,18 @@ function TeamSection() {
         <h2 className="font-semibold text-zinc-900 dark:text-white">
           Team seats
           <span className="ml-2 rounded-full bg-red-600/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
-            Professional
+            Pro
           </span>
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
           Invite editors, managers and viewers to help run your channels.
-          Team seats are part of the Professional plan.
+          Team seats are part of the Pro plan.
         </p>
         <Link
           href="/billing"
           className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
         >
-          Upgrade to Professional →
+          Upgrade to Pro →
         </Link>
       </section>
     );
@@ -1019,7 +1019,7 @@ function TeamSection() {
       <h2 className="font-semibold text-zinc-900 dark:text-white">
         Team seats
         <span className="ml-2 rounded-full bg-red-600/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
-          Professional
+          Pro
         </span>
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">

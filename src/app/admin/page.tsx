@@ -478,7 +478,7 @@ export default function AdminPage() {
         <OverviewCard
           label="Referral rewards earned"
           value={String(referralInviters.reduce((sum, i) => sum + i.earnedCount, 0))}
-          hint="Creator friend → free Basic month, Professional friend → free Creator month. Highest friend plan wins, once per friend."
+          hint="Creator friend → free Starter month, Pro friend → free Creator month. Highest friend plan wins, once per friend."
           badge="real"
         />
         <OverviewCard
@@ -496,7 +496,7 @@ export default function AdminPage() {
             <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Real members per plan. Owner has Professional access; MRR counts live Bachs subscriptions only.
+            Real members per plan. Owner has Pro access; MRR counts live Bachs subscriptions only.
           </p>
           <div className="mt-4 space-y-4">
             {PLANS.map((plan) => (

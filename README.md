@@ -110,19 +110,19 @@ npm run lint    # check code style / common mistakes
   TikTok/Instagram/Facebook still show "Not connected" pending
   developer approval; X and LinkedIn show "Coming soon" (X paused
   while its per-post API costs are worked out so pricing stays
-  fair; both included in Professional at launch).
+  fair; both included in Pro at launch).
 - **Billing & plans (`/billing`)** — click the plan pill under your
   name in the sidebar (it glows on hover) or "Billing & plans" in
   the nav. Plans: **Free $0** (YouTube only, 10 scheduled posts/mo),
-  **Basic $8/mo** (YouTube + TikTok, 100 posts/mo — first-timers pay
+  **Starter $8/mo** (YouTube + TikTok, 100 posts/mo — first-timers pay
   **$1 for the first month** on monthly billing), **Creator $21/mo**
   (all 4 video platforms: YouTube, TikTok, Instagram, Facebook;
-  unlimited posts), **Professional $50/mo** (the 4 video platforms
+  unlimited posts), **Pro $50/mo** (the 4 video platforms
   plus team seats and advanced analytics; X & LinkedIn coming soon,
   included at launch). A **Monthly / Yearly toggle** sits above the
   cards: yearly billing saves **40%** (pay 60% of monthly x 12,
-  billed once a year) — Basic **$57.60/year** ($4.80/mo), Creator
-  **$151.20/year** ($12.60/mo), Professional **$360/year** ($30/mo).
+  billed once a year) — Starter **$57.60/year** ($4.80/mo), Creator
+  **$151.20/year** ($12.60/mo), Pro **$360/year** ($30/mo).
   No slashed/list prices anywhere. Prices are single-sourced in
   `src/lib/plan.ts` (`pricePerMonth` + yearly helpers); the chosen
   plan and billing period persist in localStorage.
@@ -131,7 +131,7 @@ npm run lint    # check code style / common mistakes
   (Manage subscription). Order: **reason survey** ("Why do you want
   to cancel?" — 10 radio reasons + optional Other text, stored
   locally as preview analytics) → retention offer if eligible →
-  confirm. **Eligibility (Pristine's rule): Basic monthly only AND
+  confirm. **Eligibility (Pristine's rule): Starter monthly only AND
   at least 2 successful payments** — month 1 ($1) *and* month 2
   ($8) both actually paid; if the second $8 was never paid, no
   offer pops up. The offer is **40% off the next month
@@ -139,7 +139,7 @@ npm run lint    # check code style / common mistakes
   modelled as `paymentsCount` in plan state with a clearly
   labelled preview simulate toggle on Billing ("paid 1 month" /
   "paid 2+ months", default eligible); Stripe invoice history
-  replaces it later. Creator, Professional and Basic yearly go
+  replaces it later. Creator, Pro and Starter yearly go
   survey → plain confirm — **no retention discount**. Preview
   until Stripe applies the offer as a one-invoice coupon.
   **Payments are not connected yet** — the checkout is a labelled
@@ -291,7 +291,7 @@ postbeam/
 │       ├── store.ts          ← Saving/loading posts (localStorage now,
 │       │                        database in Phase 2 — only this file changes)
 │       ├── usePosts.ts       ← React hook pages use to read posts
-│       ├── plan.ts           ← Free/Basic/Creator/Professional plans
+│       ├── plan.ts           ← Free/Starter/Creator/Pro plans
 │       ├── usePlan.ts        ← Hook: current plan, live updates
 │       ├── profile.ts        ← Saved profile (name, picture, …)
 │       ├── useProfile.ts     ← Hook: current profile, live updates
@@ -350,13 +350,13 @@ lets a tool publish for you. Planned order (easiest first):
 4. **LinkedIn (coming soon)** — [LinkedIn developer app](https://www.linkedin.com/developers)
    + approval for posting permissions (`w_member_social` for your
    profile, `w_organization_social` for a Company Page you manage).
-   Paused for now; included in Professional at launch. The
+   Paused for now; included in Pro at launch. The
    analytics/connection code is already installed.
 5. **X (coming soon)** — [X developer account](https://developer.x.com) + app with
    posting access (`tweet.write`). **Paused on purpose:** X API
    charges per post (more for posts with links), so Pristine paused
    X while costs are worked out so pricing stays fair and the
-   budget is not drained. Included in Professional at launch; the
+   budget is not drained. Included in Pro at launch; the
    analytics/connection code is already installed.
 
 Phase 2 also needs:
@@ -383,7 +383,7 @@ per platform, caption templates, and a public PristinesFilm page.
   keys. Nothing is deployed yet; this runs only on your computer
   until you deploy it to Cloudflare (guide below).
 
-## Professional polish (December 2026)
+## Pro polish (December 2026)
 
 - **Privacy (`/privacy`) + Terms (`/terms`)** — plain-English summary
   plus full sections: Google/Apple sign-in (no passwords), connected
@@ -417,25 +417,25 @@ per platform, caption templates, and a public PristinesFilm page.
   defaults) pops up which plan unlocks it, prices and included
   platforms, with an Upgrade button to Billing. Removing a platform
   always works; re-adding it is gated. X/LinkedIn show a matching
-  "Coming soon — included in Professional at launch" pop-up.
+  "Coming soon — included in Pro at launch" pop-up.
 - **Caption templates** (`src/lib/templates.ts`) — save/insert/
   rename/delete reusable captions + hashtag groups on Create.
 - **First comment** field on Create, stored on the post; auto-posting
   activates with platform connections.
-- **Team seats (Professional)** — invite by email with roles on
+- **Team seats (Pro)** — invite by email with roles on
   Profile; preview only, invites send when backend/email connect.
 - **Weekly report** — Analytics summary card + email preview modal;
   emails send when backend connects.
 - **Referral** — Billing card with `postbeam.com/?ref=<username>`
   copy link and a reward table; landing shows an invited-by banner
   and stores the ref. Reward = 1 month free one tier below the
-  friend's plan, Creator/Professional only (Creator plan ->
-  Basic plan free; Professional plan -> Creator plan free;
-  inviting a Basic subscriber earns nothing; that one month extends
+  friend's plan, Creator/Pro only (Creator plan ->
+  Starter plan free; Pro plan -> Creator plan free;
+  inviting a Starter subscriber earns nothing; that one month extends
   the inviter's plan if already higher), earned ONLY ONCE per
   invited member on their first paid subscription — renewals
   don't earn another reward. Cap: maximum ONE active reward
-  month at a time — even 10 Professional subscribers in one
+  month at a time — even 10 Pro subscribers in one
   month earn only one free Creator month, extras don't bank/
   stack; after it ends, a new friend's first subscription
   can earn another. Mapping lives in `REFERRAL_REWARDS`
@@ -523,7 +523,7 @@ steps one at a time.
 5. Make sure your Instagram is a **professional (Creator/Business)
    account linked to your Facebook Page** (Meta Business Suite →
    Settings → Instagram accounts).
-6. App Settings → **Basic**: copy the **App ID** and **App Secret**
+6. App Settings → **Starter**: copy the **App ID** and **App Secret**
    privately into `.env.local` (and live host env vars):
    `META_APP_ID=...` and `META_APP_SECRET=...`.
 7. Restart `npm run dev`, open **Accounts**, click

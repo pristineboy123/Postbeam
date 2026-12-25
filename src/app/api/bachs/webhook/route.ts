@@ -129,7 +129,7 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
   });
 
   // $1 first month: immediately move the subscription onto the regular
-  // $8 Basic product with no proration, so the first renewal bills $8
+  // $8 Starter product with no proration, so the first renewal bills $8
   // and nothing extra is charged or credited mid-cycle.
   if (grants && item?.kind === "intro" && subscriptionIdOf(data)) {
     await switchBachsSubscriptionProduct(
@@ -165,7 +165,7 @@ async function handleInvoicePaid(data: Json) {
   if (!member) return;
 
   // Retention month just billed at $4.80: switch back to regular $8
-  // Basic (no proration) so the following renewal is full price.
+  // Starter (no proration) so the following renewal is full price.
   if (
     member.retentionState === "applied" &&
     Math.abs(amount - 4.8) < 0.005 &&

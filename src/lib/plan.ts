@@ -56,7 +56,7 @@ export const PLANS: PlanInfo[] = [
   },
   {
     id: "basic",
-    name: "Basic",
+    name: "Starter",
     pricePerMonth: 8,
     firstMonthPrice: 1,
     tagline: "YouTube + TikTok",
@@ -89,7 +89,7 @@ export const PLANS: PlanInfo[] = [
   },
   {
     id: "professional",
-    name: "Professional",
+    name: "Pro",
     pricePerMonth: 50,
     tagline: "4 video platforms + pro features",
     platforms: platformsForPlan("professional"),

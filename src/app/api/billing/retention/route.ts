@@ -23,14 +23,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "The 40% stay offer is only for Basic monthly members who have paid both the $1 first month and the $8 second month.",
+          "The 40% stay offer is only for Starter monthly members who have paid both the $1 first month and the $8 second month.",
       },
       { status: 403 },
     );
   }
   try {
     // Next renewal bills $4.80; after that invoice is paid the webhook
-    // switches the subscription back to the regular $8 Basic product.
+    // switches the subscription back to the regular $8 Starter product.
     await switchBachsSubscriptionProduct(
       state.bachsSubscriptionId,
       "basic-retention-monthly",
