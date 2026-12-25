@@ -29,6 +29,14 @@ import {
   type TikTokConnection,
 } from "./tiktok";
 import { getMetaConfig, selectedMetaPage, setFacebookVideoThumbnail, type MetaConnection } from "./meta";
+import {
+  createInstagramReelsContainer,
+  getInstagramConfig,
+  publishInstagramContainer,
+  uploadInstagramChunk,
+  waitForInstagramContainer,
+  type InstagramConnection,
+} from "./instagram";
 import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -292,10 +300,32 @@ async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Pr
   return url;
 }
 
+async function publishInstagram(request: NextRequest, post: ScheduledPostRow): Promise<string> {
+  const config = getInstagramConfig(request);
+  if (!config.configured) throw new Error("Instagram is not configured on Postbeam yet.");
+  const conn = await loadPlatformConnection<InstagramConnection>(post.memberId, "instagram");
+  if (!conn) throw new Error("Instagram is not connected for scheduled posting. Open Accounts and reconnect Instagram once.");
+  const size = post.videoSize ?? 0;
+  const caption = post.caption ? `${post.title}\n\n${post.caption}` : post.title;
+  const { containerId, uploadUrl } = await createInstagramReelsContainer(conn.user.id, conn.accessToken, caption);
+  let offset = 0;
+  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
+    await uploadInstagramChunk(uploadUrl, conn.accessToken, offset, size, chunk);
+    offset += chunk.byteLength;
+  }
+  if (offset !== size) {
+    throw new Error("The stored video size does not match the scheduled post. Please schedule it again.");
+  }
+  await waitForInstagramContainer(containerId, conn.accessToken);
+  const { permalink } = await publishInstagramContainer(conn.user.id, conn.accessToken, containerId);
+  return permalink ?? (conn.user.username ? `@${conn.user.username}` : "Instagram post published");
+}
+
 const PUBLISHERS: Partial<Record<PlatformId, (r: NextRequest, p: ScheduledPostRow) => Promise<string>>> = {
   youtube: publishYouTube,
   tiktok: publishTikTok,
   facebook: publishFacebook,
+  instagram: publishInstagram,
 };
 
 export interface SchedulerSummary {
@@ -334,11 +364,7 @@ export async function processDueScheduledPosts(
       const publisher = PUBLISHERS[platform];
       try {
         if (!publisher) {
-          throw new Error(
-            platform === "instagram"
-              ? "Instagram scheduled posting needs Meta App Review approval first."
-              : `${platform} scheduled posting is not available yet.`,
-          );
+          throw new Error(`${platform} scheduled posting is not available yet.`);
         }
         if (member?.blocked) throw new Error("This Postbeam account is suspended.");
         if (!planHasPlatform(plan, platform)) {

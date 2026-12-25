@@ -13,8 +13,12 @@ export async function POST(request: NextRequest) {
     if (!connection || !session) return NextResponse.json({ error: "No TikTok upload in progress." }, { status: 401 });
     const fresh = await ensureFreshTikTokConnection(config, connection);
     const status = await fetchTikTokPublishStatus(fresh.connection.accessToken, session.publishId);
+    if (status.status === "FAILED") {
+      console.error("[tiktok/publish/status] FAILED:", JSON.stringify(status));
+    }
     return NextResponse.json({ status: status.status ?? "UNKNOWN", failReason: status.fail_reason ?? null });
   } catch (e) {
+    console.error("[tiktok/publish/status] failed:", e);
     const err = e instanceof PlatformApiError ? e : new PlatformApiError("Could not check TikTok status.", 502, "tiktok_status_error");
     return NextResponse.json({ error: err.message }, { status: err.status });
   }

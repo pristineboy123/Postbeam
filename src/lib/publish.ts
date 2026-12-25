@@ -110,3 +110,30 @@ export async function publishToFacebook(file: File, title: string, caption: stri
   if (!thumbnail) return base;
   return fin.thumbnailSet ? `${base} · thumbnail set ✓` : `${base} · thumbnail not set (${fin.thumbnailError ?? "Facebook refused it"})`;
 }
+
+export async function publishToInstagram(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+  onProgress("Instagram: starting upload…");
+  const fullCaption = caption ? `${title}\n\n${caption}` : title;
+  const initRes = await fetch("/api/instagram/publish", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileSize: file.size, caption: fullCaption.slice(0, 2200) }),
+  });
+  const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; username?: string | null; error?: string };
+  if (!initRes.ok || !init.started) throw new Error(init.error ?? "Instagram upload could not start. Connect Instagram in Accounts first.");
+  const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
+  let offset = 0;
+  while (offset < file.size) {
+    const chunk = file.slice(offset, offset + chunkBytes);
+    const res = await fetchRetry(`/api/instagram/publish/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: chunk });
+    const data = (await res.json().catch(() => ({}))) as { receivedBytes?: number; error?: string };
+    if (!res.ok) throw new Error(data.error ?? "Instagram chunk upload failed.");
+    offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
+    onProgress(`Instagram: uploading ${Math.round((offset / file.size) * 100)}%`);
+  }
+  onProgress("Instagram: processing…");
+  const finRes = await fetch("/api/instagram/publish/finish", { method: "POST" });
+  const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; permalink?: string | null; username?: string | null; error?: string };
+  if (!finRes.ok || !fin.published) throw new Error(fin.error ?? "Instagram publish failed.");
+  onProgress("Instagram: posted ✓");
+  return fin.permalink ?? (fin.username || init.username ? `@${fin.username ?? init.username}` : "Instagram");
+}

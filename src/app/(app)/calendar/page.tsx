@@ -10,7 +10,7 @@ import { deletePost, savePosts, updatePost } from "@/lib/store";
 import { PLATFORMS, type PlatformId, type ScheduledPost } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
-import { PlatformBadge, StatusBadge } from "@/components/ui";
+import { isPartiallyPosted, PlatformBadge, PublishResultsList, StatusBadge } from "@/components/ui";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import { recommendBestTimes } from "@/lib/bestTime";
@@ -538,7 +538,7 @@ export default function CalendarPage() {
                             {post.videoName ? ` · ${post.videoName}` : ""}
                           </p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                            <StatusBadge status={post.status} />
+                            <StatusBadge status={post.status} partial={isPartiallyPosted(post)} />
                             {post.platforms.map((id) => (
                               <PlatformBadge key={id} id={id} />
                             ))}
@@ -550,6 +550,7 @@ export default function CalendarPage() {
                           {post.caption}
                         </p>
                       )}
+                      {!editing && <PublishResultsList post={post} />}
 
                       {editing ? (
                         <div className="mt-3 space-y-3 border-t border-zinc-900/10 pt-3 dark:border-white/10">

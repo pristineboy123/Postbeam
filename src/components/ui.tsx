@@ -37,7 +37,45 @@ export function PlatformBadge({ id }: { id: PlatformId }) {
   );
 }
 
-export function StatusBadge({ status }: { status: PostStatus }) {
+/** Posted on some platforms but failed on others. */
+export function isPartiallyPosted(post: ScheduledPost): boolean {
+  if (post.status !== "posted" || !post.publishResults) return false;
+  const entries = Object.values(post.publishResults);
+  return entries.some((r) => r.ok) && entries.some((r) => !r.ok);
+}
+
+/** Per-platform ✓/✗ lines with the exact error for each failure. */
+export function PublishResultsList({ post }: { post: ScheduledPost }) {
+  const results = post.publishResults;
+  if (!results || Object.keys(results).length === 0) {
+    return post.publishError ? (
+      <p className="mt-3 break-words text-xs text-red-600 dark:text-red-300">{post.publishError}</p>
+    ) : null;
+  }
+  const ids = post.platforms.filter((id) => results[id]);
+  const extra = Object.keys(results).filter((id) => !ids.includes(id as PlatformId));
+  return (
+    <ul className="mt-3 space-y-1 text-xs">
+      {[...ids, ...extra].map((id) => {
+        const r = results[id];
+        const name = ["youtube", "tiktok", "instagram", "facebook", "x", "linkedin"].includes(id)
+          ? platformInfo(id as PlatformId).name
+          : id;
+        return (
+          <li key={id} className={r.ok ? "text-emerald-700 dark:text-emerald-300" : "break-words text-red-600 dark:text-red-300"}>
+            {r.ok ? "✓" : "✗"} {name}
+            {r.ok && r.url?.startsWith("http") ? (
+              <> — <a href={r.url} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">{r.url}</a></>
+            ) : r.ok && r.url ? ` — ${r.url}` : null}
+            {!r.ok && r.error ? ` — ${r.error}` : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function StatusBadge({ status, partial = false }: { status: PostStatus; partial?: boolean }) {
   const styles: Record<PostStatus, string> = {
     scheduled: "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20",
     posted: "bg-emerald-400/10 text-emerald-700 dark:text-emerald-300 border-emerald-400/20",
@@ -54,9 +92,9 @@ export function StatusBadge({ status }: { status: PostStatus }) {
   };
   return (
     <span
-      className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${styles[status]}`}
+      className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${partial ? "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20" : styles[status]}`}
     >
-      {labels[status]}
+      {partial ? "Partially posted" : labels[status]}
     </span>
   );
 }
@@ -95,7 +133,7 @@ export function PostCard({
             <p className="mt-1 line-clamp-2 break-words text-sm text-zinc-600 dark:text-zinc-400">{post.caption}</p>
           )}
         </div>
-        <StatusBadge status={post.status} />
+        <StatusBadge status={post.status} partial={isPartiallyPosted(post)} />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -113,20 +151,7 @@ export function PostCard({
         </p>
       )}
 
-      {post.publishError && (
-        <p className="mt-3 break-words text-xs text-red-600 dark:text-red-300">{post.publishError}</p>
-      )}
-      {post.publishResults && Object.values(post.publishResults).some((r) => r.ok && r.url) && (
-        <p className="mt-2 flex flex-wrap gap-3 text-xs">
-          {Object.entries(post.publishResults)
-            .filter(([, r]) => r.ok && r.url && r.url.startsWith("http"))
-            .map(([platform, r]) => (
-              <a key={platform} href={r.url} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">
-                {platform} ↗
-              </a>
-            ))}
-        </p>
-      )}
+      <PublishResultsList post={post} />
 
       <MetricRow post={post} />
 

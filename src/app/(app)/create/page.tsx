@@ -18,7 +18,7 @@ import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
-import { publishToFacebook, publishToTikTok, publishToYouTube } from "@/lib/publish";
+import { publishToFacebook, publishToInstagram, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
 import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
@@ -287,26 +287,57 @@ export default function CreatePostPage() {
       }
     }
     setError(null);
+    let publishResults: Record<string, { ok: boolean; url?: string; error?: string; at: string }> | undefined;
+    let publishError: string | undefined;
     if (status === "posted") {
       if (!videoFile) { setError("Pick a video file first — Post now uploads it for real."); return; }
       const results: string[] = []; const failures: string[] = [];
+      publishResults = {};
+      const record = (id: PlatformId, ok: boolean, detail?: string) => {
+        publishResults![id] = ok
+          ? { ok, url: detail?.startsWith("http") ? detail : undefined, at: new Date().toISOString() }
+          : { ok, error: detail ?? "failed", at: new Date().toISOString() };
+      };
       setPublishing("Posting…");
       try {
         if (platforms.includes("youtube")) {
-          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`YouTube ✓ ${url}`); }
-          catch (e) { failures.push(`YouTube: ${e instanceof Error ? e.message : "failed"}`); }
+          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`YouTube ✓ ${url}`); record("youtube", true, url); }
+          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`YouTube: ${msg}`); record("youtube", false, msg); }
         }
         if (platforms.includes("tiktok")) {
-          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing, tiktokOptions); results.push("TikTok ✓"); }
-          catch (e) { failures.push(`TikTok: ${e instanceof Error ? e.message : "failed"}`); }
+          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing, tiktokOptions); results.push("TikTok ✓"); record("tiktok", true); }
+          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`TikTok: ${msg}`); record("tiktok", false, msg); }
+        }
+        if (platforms.includes("instagram")) {
+          try { const url = await publishToInstagram(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`Instagram ✓ ${url}`); record("instagram", true, url); }
+          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Instagram: ${msg}`); record("instagram", false, msg); }
         }
         if (platforms.includes("facebook")) {
-          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); }
-          catch (e) { failures.push(`Facebook: ${e instanceof Error ? e.message : "failed"}`); }
+          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); record("facebook", true, page); }
+          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Facebook: ${msg}`); record("facebook", false, msg); }
         }
-        if (platforms.includes("instagram")) failures.push("Instagram: needs cloud video hosting + Meta App Review — not posted there yet.");
       } finally { setPublishing(null); }
-      if (results.length === 0) { setError(failures.join(" ") || "Nothing was posted."); return; }
+      publishError = failures.length ? failures.join(" ") : undefined;
+      if (results.length === 0) {
+        // Nothing posted anywhere: keep an honest Failed record with the
+        // per-platform errors, and stay here so the errors can be read.
+        addPost({
+          id: newPostId(),
+          title: title.trim(),
+          caption: caption.trim(),
+          firstComment: planHasFeature(planId, "firstComment") ? firstComment.trim() || undefined : undefined,
+          platforms,
+          status: "failed",
+          scheduledAt: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
+          videoName: videoFile.name,
+          videoSize: videoFile.size,
+          publishResults,
+          publishError,
+        });
+        setError(failures.join(" ") || "Nothing was posted.");
+        return;
+      }
       if (failures.length) setError(failures.join(" "));
       toast(results.join(" · "));
     }
@@ -356,6 +387,8 @@ export default function CreatePostPage() {
       createdAt: new Date().toISOString(),
       videoName: videoFile?.name ?? null,
       videoSize: videoFile?.size ?? null,
+      publishResults,
+      publishError,
     });
 
     toast(status === "draft" ? "Draft saved" : "Posted for real — see results above");
@@ -891,11 +924,10 @@ export default function CreatePostPage() {
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
-            “Post now” really uploads to your connected YouTube, TikTok
-            and Facebook Page. Scheduled posts upload the video to
-            Postbeam storage and publish automatically at your chosen
-            time — even while you are offline. Instagram opens after
-            Meta App Review.
+            “Post now” really uploads to your connected YouTube, TikTok,
+            Instagram and Facebook Page. Scheduled posts upload the video
+            to Postbeam storage and publish automatically at your chosen
+            time — even while you are offline.
           </p>
         </section>
       </div>

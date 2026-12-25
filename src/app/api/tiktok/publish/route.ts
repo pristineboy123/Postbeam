@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
     if (auth) await savePlatformConnection(auth.memberId, "tiktok", fresh.connection, fresh.connection.user.displayName);
     return res;
   } catch (e) {
+    // Exact error in Vercel logs — the client only ever saw a summary, so
+    // past TikTok failures were undiagnosable ("unknown").
+    console.error("[tiktok/publish] failed:", e);
     const err = e instanceof PlatformApiError ? e : new PlatformApiError("TikTok post could not start.", 502, "tiktok_publish_error");
     return NextResponse.json({ error: err.message }, { status: err.status });
   }

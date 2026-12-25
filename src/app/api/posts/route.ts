@@ -16,7 +16,7 @@ import { parseTikTokOptions, validateTikTokOptions } from "@/lib/tiktokOptions";
 
 export const maxDuration = 300;
 
-const SCHEDULABLE: PlatformId[] = ["youtube", "tiktok", "facebook"];
+const SCHEDULABLE: PlatformId[] = ["youtube", "tiktok", "instagram", "facebook"];
 
 export async function GET(request: NextRequest) {
   const auth = await requireMember(request);
@@ -100,13 +100,6 @@ export async function POST(request: NextRequest) {
     const optionsProblem = validateTikTokOptions(tiktokOptions);
     if (optionsProblem) return NextResponse.json({ error: optionsProblem }, { status: 400 });
   }
-  const unsupported = platforms.filter((p) => !SCHEDULABLE.includes(p));
-  if (unsupported.length === platforms.length) {
-    return NextResponse.json(
-      { error: "Instagram scheduled posting needs Meta App Review approval first — schedule to YouTube, TikTok or Facebook for now." },
-      { status: 400 },
-    );
-  }
   const limit = PLAN_LIMITS[plan].scheduledPerMonth;
   if (Number.isFinite(limit)) {
     const used = await countScheduledInMonth(auth.memberId, when).catch(() => 0);
@@ -122,10 +115,10 @@ export async function POST(request: NextRequest) {
   const connected: string[] = await listConnectedPlatforms(auth.memberId).catch(() => []);
   const needed = platforms.filter((p) => SCHEDULABLE.includes(p));
   const missing = needed.filter((p) =>
-    p === "facebook" ? !connected.includes("meta") : !connected.includes(p as "youtube" | "tiktok"),
+    p === "facebook" ? !connected.includes("meta") : !connected.includes(p),
   );
   if (missing.length > 0) {
-    const names = missing.map((p) => (p === "youtube" ? "YouTube" : p === "tiktok" ? "TikTok" : "Facebook"));
+    const names = missing.map((p) => (p === "youtube" ? "YouTube" : p === "tiktok" ? "TikTok" : p === "instagram" ? "Instagram" : "Facebook"));
     return NextResponse.json(
       {
         error: `Connect ${names.join(" and ")} in Accounts first — scheduled posting needs the connection saved on Postbeam's server.`,
@@ -155,12 +148,7 @@ export async function POST(request: NextRequest) {
       thumbnailType: body.thumbnailType ?? null,
       tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
     });
-    return NextResponse.json({
-      post: toClientPost(row),
-      note: unsupported.length
-        ? "Instagram was left out — it needs Meta App Review approval before scheduled posting."
-        : undefined,
-    });
+    return NextResponse.json({ post: toClientPost(row) });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Could not schedule that post." },

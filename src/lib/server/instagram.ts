@@ -230,3 +230,161 @@ export function publicInstagramConnection(c: InstagramConnection): PublicInstagr
     },
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Instagram Reels publishing — Graph resumable upload (no public URL) */
+/* ------------------------------------------------------------------ */
+
+function graphErrorMessage(data: GraphError, fallback: string): string {
+  const detail = metaDetail(data).trim();
+  // Surface Meta's exact error (message + code/subcode), not a paraphrase.
+  return detail ? detail.replace(/^Meta said:\s*/, "") : fallback;
+}
+
+async function graphPost<T>(
+  path: string,
+  params: Record<string, string>,
+  fallback: string,
+): Promise<T> {
+  const res = await fetch(`${GRAPH}${path}`, {
+    method: "POST",
+    body: new URLSearchParams(params),
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => ({}))) as T & GraphError;
+  if (!res.ok || data.error) {
+    throw new PlatformApiError(
+      graphErrorMessage(data, fallback),
+      res.status === 401 || data.error?.code === 190 ? 401 : 502,
+      "instagram_publish_error",
+    );
+  }
+  return data;
+}
+
+export interface InstagramUploadSession {
+  containerId: string;
+  uploadUrl: string;
+  igUserId: string;
+  fileSize: number;
+}
+
+/**
+ * Step 1: create a Reels media container with a resumable upload session.
+ * Meta returns the container id plus the rupload URI the video bytes are
+ * PUT to — no publicly hosted video URL is needed.
+ */
+export async function createInstagramReelsContainer(
+  igUserId: string,
+  accessToken: string,
+  caption: string,
+): Promise<{ containerId: string; uploadUrl: string }> {
+  const data = await graphPost<{ id?: string; uri?: string; upload_url?: string }>(
+    `/${encodeURIComponent(igUserId)}/media`,
+    {
+      media_type: "REELS",
+      upload_type: "resumable",
+      caption: caption.slice(0, 2200),
+      access_token: accessToken,
+    },
+    "Instagram could not start the upload.",
+  );
+  const uploadUrl = data.uri ?? data.upload_url;
+  if (!data.id || !uploadUrl) {
+    throw new PlatformApiError(
+      "Instagram did not return an upload session. Please try again.",
+      502,
+      "instagram_publish_error",
+    );
+  }
+  return { containerId: data.id, uploadUrl };
+}
+
+/**
+ * Step 2: PUT one chunk to the rupload URI (Meta resumable protocol:
+ * Authorization: OAuth <token>, offset and file_size headers).
+ */
+export async function uploadInstagramChunk(
+  uploadUrl: string,
+  accessToken: string,
+  offset: number,
+  fileSize: number,
+  chunk: ArrayBuffer | Uint8Array,
+): Promise<void> {
+  const res = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: {
+      Authorization: `OAuth ${accessToken}`,
+      offset: String(offset),
+      file_size: String(fileSize),
+      "Content-Type": "application/octet-stream",
+    },
+    body: chunk as BodyInit,
+    cache: "no-store",
+  });
+  if (res.ok) return;
+  const text = await res.text().catch(() => "");
+  let message = "";
+  try {
+    message = graphErrorMessage(JSON.parse(text) as GraphError, "");
+  } catch { /* non-JSON error body */ }
+  throw new PlatformApiError(
+    message || `Instagram rejected a video chunk (${res.status})${text ? `: ${text.slice(0, 200)}` : ""}.`,
+    res.status === 401 ? 401 : 502,
+    "instagram_publish_error",
+  );
+}
+
+/** Step 3: poll the container until Meta finishes processing the Reel. */
+export async function waitForInstagramContainer(
+  containerId: string,
+  accessToken: string,
+  tries = 40,
+  delayMs = 3000,
+): Promise<void> {
+  for (let i = 0; i < tries; i += 1) {
+    if (i > 0) await new Promise((r) => setTimeout(r, delayMs));
+    const data = await graphGet<{ status_code?: string; status?: string }>(
+      `/${encodeURIComponent(containerId)}?fields=status_code,status`,
+      accessToken,
+    );
+    if (data.status_code === "FINISHED") return;
+    if (data.status_code === "ERROR" || data.status_code === "EXPIRED") {
+      throw new PlatformApiError(
+        `Instagram could not process that video${data.status ? `: ${data.status}` : ` (${data.status_code})`}.`,
+        502,
+        "instagram_publish_error",
+      );
+    }
+  }
+  throw new PlatformApiError(
+    "Instagram is still processing that video — check your Instagram profile shortly, it may appear there.",
+    502,
+    "instagram_publish_timeout",
+  );
+}
+
+/** Step 4: publish the finished container; returns media id + permalink. */
+export async function publishInstagramContainer(
+  igUserId: string,
+  accessToken: string,
+  containerId: string,
+): Promise<{ mediaId: string; permalink: string | null }> {
+  const data = await graphPost<{ id?: string }>(
+    `/${encodeURIComponent(igUserId)}/media_publish`,
+    { creation_id: containerId, access_token: accessToken },
+    "Instagram publish failed.",
+  );
+  if (!data.id) {
+    throw new PlatformApiError(
+      "Instagram publish failed — Meta returned no media id.",
+      502,
+      "instagram_publish_error",
+    );
+  }
+  const permalink = await graphGet<{ permalink?: string }>(
+    `/${encodeURIComponent(data.id)}?fields=permalink`,
+    accessToken,
+  ).then((d) => d.permalink ?? null).catch(() => null);
+  return { mediaId: data.id, permalink };
+}

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { PageHeader, StatusBadge } from "@/components/ui";
+import { isPartiallyPosted, PageHeader, StatusBadge } from "@/components/ui";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature } from "@/lib/features";
 import { usePlan } from "@/lib/usePlan";
@@ -605,7 +605,7 @@ export default function AnalyticsPage() {
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">
                       {post.title}
                     </span>
-                    <StatusBadge status={post.status} />
+                    <StatusBadge status={post.status} partial={isPartiallyPosted(post)} />
                   </div>
                 </td>
                 {hasMetrics ? (
