@@ -301,8 +301,9 @@ export async function createInstagramReelsContainer(
 }
 
 /**
- * Step 2: PUT one chunk to the rupload URI (Meta resumable protocol:
+ * Step 2: POST one chunk to the rupload URI (Meta resumable protocol:
  * Authorization: OAuth <token>, offset and file_size headers).
+ * Meta's rupload endpoint is POST-only — PUT returns 404.
  */
 export async function uploadInstagramChunk(
   uploadUrl: string,
@@ -311,8 +312,15 @@ export async function uploadInstagramChunk(
   fileSize: number,
   chunk: ArrayBuffer | Uint8Array,
 ): Promise<void> {
-  const res = await fetch(uploadUrl, {
-    method: "PUT",
+  let target: URL;
+  try { target = new URL(uploadUrl); } catch {
+    throw new PlatformApiError("Instagram returned an invalid upload session. Please try again.", 502, "instagram_publish_error");
+  }
+  if (target.protocol !== "https:" || target.hostname !== "rupload.facebook.com") {
+    throw new PlatformApiError("Instagram returned an unexpected upload session. Please try again.", 502, "instagram_publish_error");
+  }
+  const res = await fetch(target, {
+    method: "POST",
     headers: {
       Authorization: `OAuth ${accessToken}`,
       offset: String(offset),

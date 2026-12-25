@@ -267,7 +267,7 @@ async function tiktokPost(url: string, accessToken: string, body?: unknown) {
     const code = data.error?.code || "tiktok_publish_error";
     const friendly =
       code === "unaudited_client_can_only_post_to_private_accounts"
-        ? "TikTok has approved the Postbeam app, but public posting needs TikTok's separate Content Posting API audit, which has not passed yet. Until it does, TikTok only allows private (Only me) posts, and the TikTok account itself must be set to Private while posting. Workaround: set your TikTok account to Private (Settings > Privacy), post again, then switch back to Public and change the video to public in TikTok. Reconnecting will not lift this — only the audit does."
+        ? "TikTok audit pending: only private (Only me) posts to a Private account are allowed. Set TikTok to Private, post, then switch back to Public and make the video public."
         : code === "privacy_level_option_mismatch"
           ? "TikTok rejected the privacy level for this account. Reconnect TikTok and try again."
           : code === "reached_active_user_cap"
