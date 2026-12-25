@@ -305,6 +305,41 @@ export async function createInstagramReelsContainer(
   return { containerId: data.id, uploadUrl };
 }
 
+/**
+ * Preferred container: Meta fetches the video itself from a presigned
+ * URL and processes asynchronously. The resumable rupload path instead
+ * processes DURING the upload request and gives up (~35s observed) on
+ * longer/larger Reels with a generic "Request processing failed" even
+ * when the file is valid (1080x1920 H.264/AAC) — exactly the failure
+ * on a 58s/46MB Reel. video_url has no such synchronous ceiling.
+ */
+export async function createInstagramReelsContainerFromUrl(
+  igUserId: string,
+  accessToken: string,
+  caption: string,
+  videoUrl: string,
+): Promise<{ containerId: string }> {
+  const data = await graphPost<{ id?: string }>(
+    `/${encodeURIComponent(igUserId)}/media`,
+    {
+      media_type: "REELS",
+      video_url: videoUrl,
+      caption: caption.slice(0, 2200),
+      share_to_feed: "true",
+      access_token: accessToken,
+    },
+    "Instagram could not start the upload.",
+  );
+  if (!data.id) {
+    throw new PlatformApiError(
+      "Instagram did not return a media container. Please try again.",
+      502,
+      "instagram_publish_error",
+    );
+  }
+  return { containerId: data.id };
+}
+
 /** Meta rejected the starting offset; carries the offset it accepted. */
 export class InstagramOffsetError extends PlatformApiError {
   maximumAcceptedOffset: number | null;
@@ -439,24 +474,30 @@ export async function uploadInstagramFromSource(
 export async function waitForInstagramContainer(
   containerId: string,
   accessToken: string,
-  tries = 40,
+  tries = 100,
   delayMs = 3000,
 ): Promise<void> {
+  let lastStatus = "";
   for (let i = 0; i < tries; i += 1) {
     if (i > 0) await new Promise((r) => setTimeout(r, delayMs));
     const data = await graphGet<{ status_code?: string; status?: string }>(
       `/${encodeURIComponent(containerId)}?fields=status_code,status`,
       accessToken,
     );
-    if (data.status_code === "FINISHED") return;
+    lastStatus = `${data.status_code ?? "?"}${data.status ? ` / ${data.status}` : ""}`;
+    if (data.status_code === "FINISHED" || data.status_code === "PUBLISHED") return;
     if (data.status_code === "ERROR" || data.status_code === "EXPIRED") {
+      // Surface Meta's exact status text (it carries the error subcode
+      // when Meta provides one) and log the container for diagnosis.
+      console.error(`[instagram] container ${containerId} ${lastStatus}`);
       throw new PlatformApiError(
-        `Instagram could not process that video${data.status ? `: ${data.status}` : ` (${data.status_code})`}.`,
+        `Instagram could not process that video (${data.status_code}${data.status ? `: ${data.status}` : ""}). Check the video is MP4/MOV, H.264 + AAC, 9:16, under 15 minutes, then try again.`,
         502,
         "instagram_publish_error",
       );
     }
   }
+  console.error(`[instagram] container ${containerId} still ${lastStatus} after polling`);
   throw new PlatformApiError(
     "Instagram is still processing that video — check your Instagram profile shortly, it may appear there.",
     502,
