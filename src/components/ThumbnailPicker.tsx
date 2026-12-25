@@ -72,8 +72,8 @@ export default function ThumbnailPicker({
             </p>
             <p className="mt-1 text-xs leading-relaxed">
               Sent to every selected platform that accepts a custom cover
-              (YouTube, Facebook). TikTok picks its cover from the video
-              itself, so it ignores uploaded images.
+              (YouTube, Facebook). TikTok and Instagram pick the cover from
+              the video itself, so they ignore uploaded images.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <button

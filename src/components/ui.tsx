@@ -65,8 +65,11 @@ export function PublishResultsList({ post }: { post: ScheduledPost }) {
           <li key={id} className={r.ok ? "text-emerald-700 dark:text-emerald-300" : "break-words text-red-600 dark:text-red-300"}>
             {r.ok ? "✓" : "✗"} {name}
             {r.ok && r.url?.startsWith("http") ? (
-              <> — <a href={r.url} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">{r.url}</a></>
+              <> — <a href={r.url.split(" · ")[0]} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">{r.url.split(" · ")[0]}</a></>
             ) : r.ok && r.url ? ` — ${r.url}` : null}
+            {r.ok && (r.note || r.url?.includes(" · ")) ? (
+              <span className="text-zinc-600 dark:text-zinc-400"> · {r.note ?? r.url?.split(" · ").slice(1).join(" · ")}</span>
+            ) : null}
             {!r.ok && r.error ? ` — ${r.error}` : null}
           </li>
         );

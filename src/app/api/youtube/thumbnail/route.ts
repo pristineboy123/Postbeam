@@ -52,7 +52,21 @@ export async function POST(request: NextRequest) {
       );
     }
     const { connection, changed } = await ensureFreshConnection(config, stored);
-    await setYouTubeThumbnail(connection.accessToken, videoId, image, contentType);
+    // thumbnails.set can be refused while YouTube is still processing the
+    // just-uploaded video; retry a few times before giving up.
+    let lastError: unknown = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        await setYouTubeThumbnail(connection.accessToken, videoId, image, contentType);
+        lastError = null;
+        break;
+      } catch (e) {
+        lastError = e;
+        console.error(`[youtube/thumbnail] attempt ${attempt} failed for ${videoId}:`, e);
+        if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 5000));
+      }
+    }
+    if (lastError) throw lastError;
     const response = NextResponse.json({ set: true });
     if (changed) {
       await writeConnection(response, request, connection, config);
@@ -62,6 +76,7 @@ export async function POST(request: NextRequest) {
     }
     return response;
   } catch (error) {
+    console.error("[youtube/thumbnail] failed:", error);
     const status = error instanceof YouTubeApiError ? error.status : 502;
     return NextResponse.json(
       {

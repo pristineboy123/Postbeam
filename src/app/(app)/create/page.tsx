@@ -287,15 +287,24 @@ export default function CreatePostPage() {
       }
     }
     setError(null);
-    let publishResults: Record<string, { ok: boolean; url?: string; error?: string; at: string }> | undefined;
+    let publishResults: Record<string, { ok: boolean; url?: string; error?: string; note?: string; at: string }> | undefined;
     let publishError: string | undefined;
     if (status === "posted") {
       if (!videoFile) { setError("Pick a video file first — Post now uploads it for real."); return; }
       const results: string[] = []; const failures: string[] = [];
       publishResults = {};
       const record = (id: PlatformId, ok: boolean, detail?: string) => {
+        // Publish helpers append " · thumbnail …" notes to their result
+        // string; store the note separately so it survives in Calendar
+        // instead of vanishing with the toast.
+        const [head, ...rest] = (detail ?? "").split(" · ");
         publishResults![id] = ok
-          ? { ok, url: detail?.startsWith("http") ? detail : undefined, at: new Date().toISOString() }
+          ? {
+              ok,
+              url: head.startsWith("http") ? head : undefined,
+              note: [head.startsWith("http") ? "" : head, ...rest].filter(Boolean).join(" · ") || undefined,
+              at: new Date().toISOString(),
+            }
           : { ok, error: detail ?? "failed", at: new Date().toISOString() };
       };
       setPublishing("Posting…");
@@ -305,11 +314,11 @@ export default function CreatePostPage() {
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`YouTube: ${msg}`); record("youtube", false, msg); }
         }
         if (platforms.includes("tiktok")) {
-          try { await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing, tiktokOptions); results.push("TikTok ✓"); record("tiktok", true); }
+          try { const ttNote = await publishToTikTok(videoFile, caption.trim() ? `${title.trim()} ${caption.trim()}` : title.trim(), setPublishing, tiktokOptions, thumbnail); results.push(`TikTok ✓${ttNote ? ` · ${ttNote}` : ""}`); record("tiktok", true, ttNote); }
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`TikTok: ${msg}`); record("tiktok", false, msg); }
         }
         if (platforms.includes("instagram")) {
-          try { const url = await publishToInstagram(videoFile, title.trim(), caption.trim(), setPublishing); results.push(`Instagram ✓ ${url}`); record("instagram", true, url); }
+          try { const url = await publishToInstagram(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Instagram ✓ ${url}`); record("instagram", true, url); }
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Instagram: ${msg}`); record("instagram", false, msg); }
         }
         if (platforms.includes("facebook")) {

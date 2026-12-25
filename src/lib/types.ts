@@ -33,7 +33,7 @@ export interface ScheduledPost {
   metrics?: Partial<Record<PlatformId, PostMetrics>>;
   server?: boolean;
   publishError?: string;
-  publishResults?: Record<string, { ok: boolean; url?: string; error?: string; at: string }>;
+  publishResults?: Record<string, { ok: boolean; url?: string; error?: string; note?: string; at: string }>;
 }
 
 export interface PlatformInfo {

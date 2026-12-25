@@ -229,7 +229,10 @@ async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Prom
     const status = await fetchTikTokPublishStatus(connection.accessToken, init.publishId);
     if (status.status === "PUBLISH_COMPLETE") {
       const id = status.publicaly_available_post_id?.[0];
-      return id ? `https://www.tiktok.com/video/${id}` : "TikTok post published";
+      const base = id ? `https://www.tiktok.com/video/${id}` : "TikTok post published";
+      return post.thumbnailPathname
+        ? `${base} · thumbnail not set (TikTok has no custom-cover API — cover comes from the video)`
+        : base;
     }
     if (status.status === "FAILED") {
       throw new Error(`TikTok processing failed${status.fail_reason ? `: ${status.fail_reason}` : ""}.`);
@@ -318,7 +321,10 @@ async function publishInstagram(request: NextRequest, post: ScheduledPostRow): P
   }
   await waitForInstagramContainer(containerId, conn.accessToken);
   const { permalink } = await publishInstagramContainer(conn.user.id, conn.accessToken, containerId);
-  return permalink ?? (conn.user.username ? `@${conn.user.username}` : "Instagram post published");
+  const base = permalink ?? (conn.user.username ? `@${conn.user.username}` : "Instagram post published");
+  return post.thumbnailPathname
+    ? `${base} · thumbnail not set (Instagram cover comes from the video — no uploaded-cover option)`
+    : base;
 }
 
 const PUBLISHERS: Partial<Record<PlatformId, (r: NextRequest, p: ScheduledPostRow) => Promise<string>>> = {

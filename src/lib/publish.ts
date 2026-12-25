@@ -54,7 +54,7 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   throw new Error("YouTube upload finished without a video link.");
 }
 
-export async function publishToTikTok(file: File, title: string, onProgress: PublishProgress, tiktokOptions?: TikTokPostOptions): Promise<void> {
+export async function publishToTikTok(file: File, title: string, onProgress: PublishProgress, tiktokOptions?: TikTokPostOptions, thumbnail?: File | null): Promise<string> {
   onProgress("TikTok: starting post…");
   const initRes = await fetch("/api/tiktok/publish", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -76,7 +76,7 @@ export async function publishToTikTok(file: File, title: string, onProgress: Pub
     await new Promise((r) => setTimeout(r, 3000));
     const res = await fetch("/api/tiktok/publish/status", { method: "POST" });
     const data = (await res.json().catch(() => ({}))) as { status?: string; failReason?: string | null };
-    if (data.status === "PUBLISH_COMPLETE") { onProgress("TikTok: posted ✓"); return; }
+    if (data.status === "PUBLISH_COMPLETE") { onProgress("TikTok: posted ✓"); return thumbnail ? "thumbnail not set (TikTok has no custom-cover API — cover comes from the video)" : ""; }
     onProgress(`TikTok: ${data.status ?? "processing"}…`);
     if (data.status === "FAILED") throw new Error(`TikTok processing failed${data.failReason ? `: ${data.failReason}` : ""}.`);
   }
@@ -111,7 +111,7 @@ export async function publishToFacebook(file: File, title: string, caption: stri
   return fin.thumbnailSet ? `${base} · thumbnail set ✓` : `${base} · thumbnail not set (${fin.thumbnailError ?? "Facebook refused it"})`;
 }
 
-export async function publishToInstagram(file: File, title: string, caption: string, onProgress: PublishProgress): Promise<string> {
+export async function publishToInstagram(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
   onProgress("Instagram: starting upload…");
   const fullCaption = caption ? `${title}\n\n${caption}` : title;
   const initRes = await fetch("/api/instagram/publish", {
@@ -135,5 +135,10 @@ export async function publishToInstagram(file: File, title: string, caption: str
   const fin = (await finRes.json().catch(() => ({}))) as { published?: boolean; permalink?: string | null; username?: string | null; error?: string };
   if (!finRes.ok || !fin.published) throw new Error(fin.error ?? "Instagram publish failed.");
   onProgress("Instagram: posted ✓");
-  return fin.permalink ?? (fin.username || init.username ? `@${fin.username ?? init.username}` : "Instagram");
+  const base = fin.permalink ?? (fin.username || init.username ? `@${fin.username ?? init.username}` : "Instagram");
+  // Reels container cover_url needs a public image URL; Postbeam thumbnails
+  // are private, so Instagram picks the cover from the video itself.
+  return thumbnail
+    ? `${base} · thumbnail not set (Instagram cover comes from the video — no uploaded-cover option)`
+    : base;
 }
