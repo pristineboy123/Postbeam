@@ -22,6 +22,9 @@ export default function ChatWidget() {
       window.location.pathname.startsWith("/admin"),
   );
   const [open, setOpen] = useState(false);
+  // Expanded "Ask Beam" pill on every website entry, shrinking to the
+  // circular button after a few seconds (like the Ask Meta AI pill).
+  const [expanded, setExpanded] = useState(true);
   const [messages, setMessages] = useState<BotMessage[]>([
     { from: "beam", text: BOT_GREETING },
   ]);
@@ -121,6 +124,39 @@ export default function ChatWidget() {
     return { left, top: Math.max(8, top), width, height };
   };
 
+  // Shrink the intro pill after 10s. Reduced-motion users start shrunk.
+  // Pauses while dragging or while the chat is open.
+  useEffect(() => {
+    if (!expanded) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setExpanded(false);
+      return;
+    }
+    if (dragging || open) return;
+    const t = window.setTimeout(() => {
+      // Keep a right-snapped button anchored to the right edge as it shrinks.
+      setPos((prev) => {
+        if (!prev) return prev;
+        const w = buttonRef.current?.offsetWidth ?? 42;
+        if (prev.x + w / 2 >= window.innerWidth / 2) {
+          return clampPos(window.innerWidth - 42 - EDGE, prev.y);
+        }
+        return prev;
+      });
+      setExpanded(false);
+    }, 10000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, dragging, open]);
+
+  // Keep the wider pill on-screen when a saved position was for the circle.
+  useEffect(() => {
+    if (expanded) {
+      setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded]);
+
   useEffect(() => {
     const restore = () => {
       try {
@@ -176,15 +212,18 @@ export default function ChatWidget() {
           aria-label="Chat with Beam, the Postbeam assistant (drag to move)"
           title="Chat with Beam — drag to move"
           style={pos ? { left: pos.x, top: pos.y } : undefined}
-          className={`beam-pop fixed z-50 h-[42px] w-[42px] touch-none select-none rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d2e] focus-visible:ring-offset-2 ${dragging ? "cursor-grabbing" : "cursor-grab"} ${pos ? "" : "bottom-5 right-5"}`}
+          className={`beam-pop fixed z-50 flex touch-none select-none items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e11d2e] focus-visible:ring-offset-2 transition-[width,height,background-color,box-shadow] duration-700 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${expanded ? "h-[52px] w-[168px] bg-zinc-900 shadow-[0_14px_36px_rgba(0,0,0,0.45)] ring-1 ring-white/15" : "h-[42px] w-[42px] bg-transparent"} ${dragging ? "cursor-grabbing" : "cursor-grab"} ${pos ? "" : "bottom-5 right-5"}`}
         >
-          <span aria-hidden className="beam-ring absolute inset-[7px] rounded-full border-[3px] border-[#e11d2e]/80" />
-          <span aria-hidden className="beam-ring beam-ring-delay absolute inset-[7px] rounded-full border-2 border-[#f04438]/60" />
-          <span aria-hidden className={`beam-float absolute inset-[6px] block overflow-visible rounded-full bg-black shadow-[0_10px_28px_rgba(225,29,46,0.45)] ring-2 ring-[#e11d2e] ${dragging ? "[animation-play-state:paused]" : ""}`}>
+          <span aria-hidden className={`beam-ring absolute inset-[7px] rounded-full border-[3px] border-[#e11d2e]/80 ${expanded ? "hidden" : ""}`} />
+          <span aria-hidden className={`beam-ring beam-ring-delay absolute inset-[7px] rounded-full border-2 border-[#f04438]/60 ${expanded ? "hidden" : ""}`} />
+          <span aria-hidden className={`beam-float relative block h-[30px] w-[30px] shrink-0 overflow-visible rounded-full bg-black shadow-[0_10px_28px_rgba(225,29,46,0.45)] ring-2 ring-[#e11d2e] ${dragging || expanded ? "[animation-play-state:paused]" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/postbeam-logo.jpg" alt="" draggable={false} className="h-full w-full scale-[1.12] rounded-full object-cover" />
           </span>
-          <span aria-hidden className="absolute bottom-0 right-0 flex h-[16px] w-[16px] items-center justify-center gap-[1.5px] rounded-full bg-white shadow-lg ring-2 ring-[#e11d2e] dark:bg-zinc-900">
+          <span aria-hidden className={`overflow-hidden whitespace-nowrap text-[15px] font-semibold text-white transition-all duration-700 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${expanded ? "ml-2.5 max-w-[110px] opacity-100" : "ml-0 max-w-0 opacity-0"}`}>
+            Ask Beam
+          </span>
+          <span aria-hidden className={`absolute bottom-0 right-0 flex h-[16px] w-[16px] items-center justify-center gap-[1.5px] rounded-full bg-white shadow-lg ring-2 ring-[#e11d2e] transition-opacity duration-500 dark:bg-zinc-900 ${expanded ? "opacity-0" : "opacity-100"}`}>
             <span className="beam-bar h-[7px] w-[2px] rounded-full bg-[#e11d2e]" />
             <span className="beam-bar beam-bar-2 h-[9px] w-[2px] rounded-full bg-[#e11d2e]" />
             <span className="beam-bar beam-bar-3 h-[6px] w-[2px] rounded-full bg-[#e11d2e]" />
