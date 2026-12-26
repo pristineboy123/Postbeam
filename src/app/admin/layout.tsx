@@ -19,9 +19,9 @@ const NAV: { href: string; label: string; Icon: ComponentType<IconProps> }[] = [
   { href: "#referrals", label: "Referrals", Icon: ReferralIcon },
 ];
 
-function Brand({ compact = false }: { compact?: boolean }) {
+function Brand({ compact = false, onClick }: { compact?: boolean; onClick?: () => void }) {
   return (
-    <span className="flex min-w-0 items-center gap-2.5">
+    <Link href="/dashboard" onClick={onClick} aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 items-center gap-2.5 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
       <Image
         src="/postbeam-logo.jpg"
         alt=""
@@ -39,7 +39,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
           </span>
         )}
       </span>
-    </span>
+    </Link>
   );
 }
 
@@ -156,7 +156,7 @@ export default function AdminLayout({
       >
         <div className="flex items-center gap-3 px-5 py-5">
           <div className="min-w-0 flex-1">
-            <Brand />
+            <Brand onClick={() => setOpen(false)} />
           </div>
           <button
             type="button"
