@@ -124,7 +124,7 @@ export default function ChatWidget() {
     return { left, top: Math.max(8, top), width, height };
   };
 
-  // Shrink the intro pill after 10s. Reduced-motion users start shrunk.
+  // Shrink the intro pill after 4s. Reduced-motion users start shrunk.
   // Pauses while dragging or while the chat is open.
   useEffect(() => {
     if (!expanded) return;
@@ -154,7 +154,7 @@ export default function ChatWidget() {
         };
       });
       setExpanded(false);
-    }, 10000);
+    }, 4000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded, dragging, open]);
