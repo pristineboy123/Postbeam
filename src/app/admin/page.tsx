@@ -47,7 +47,9 @@ interface MembersResponse {
   checkedAt?: string;
   totalMembers: number;
   planCounts: Record<string, number>;
-  billing?: { mrr: number; activeSubscriptions: number; collectedSandbox: number; collectedLive: number; paymentsCount: number };
+  billing?: { mrr: number; activeSubscriptions: number; collectedSandbox: number; collectedLive: number; paymentsCount: number;
+    source?: string; environment?: string | null; balanceTotalUsd?: number | null;
+    balances?: Array<{ currency: string; available: number; pending: number; reserve: number }> };
   members: AdminMember[];
   deletionFeedback?: {
     total: number;
@@ -454,11 +456,21 @@ export default function AdminPage() {
           badge="real"
         />
         <OverviewCard
+          label={`Bachs balance${billing?.environment === "sandbox" ? " (sandbox test)" : billing?.environment === "live" ? " (live)" : ""}`}
+          value={billing?.balanceTotalUsd != null ? formatMoney(billing.balanceTotalUsd) : "—"}
+          hint={
+            billing?.balances?.length
+              ? billing.balances.map((b) => `${b.currency} available $${b.available.toFixed(2)} · pending $${b.pending.toFixed(2)}${b.reserve ? ` · reserve $${b.reserve.toFixed(2)}` : ""}`).join(" | ") + " — read directly from Bachs, matches your Bachs dashboard total."
+              : "Bachs balance unavailable (API scope) — collected totals below are Postbeam-recorded invoices only."
+          }
+          badge="real"
+        />
+        <OverviewCard
           label="Monthly recurring revenue (MRR)"
           value={formatMoney(mrr)}
           hint={
             billing
-              ? `${billing.activeSubscriptions} active Bachs subscription${billing.activeSubscriptions === 1 ? "" : "s"} · collected $${billing.collectedLive.toFixed(2)} live, $${billing.collectedSandbox.toFixed(2)} in sandbox test payments`
+              ? `${billing.activeSubscriptions} active Bachs subscription${billing.activeSubscriptions === 1 ? "" : "s"} (${billing.environment ?? "sandbox"}${billing.source === "bachs" ? ", read from Bachs" : ", database mirror"}). MRR is monthly value of subscriptions (yearly ÷ 12) — not your balance. Postbeam-recorded invoices: $${billing.collectedLive.toFixed(2)} live, $${billing.collectedSandbox.toFixed(2)} sandbox; dashboard test payments/fees can make this differ from the Bachs balance.`
               : "From real Bachs subscriptions."
           }
           badge="real"

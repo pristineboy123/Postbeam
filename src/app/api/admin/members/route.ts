@@ -4,6 +4,7 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
+import { getBachsAdminSummary } from "@/lib/server/bachs";
 import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, getBillingSummary, listMembers, sanitizeDbError, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
   const databaseConnected = isDatabaseConfigured();
   let members: Awaited<ReturnType<typeof listMembers>> = [];
   let deletionFeedback: DeletionFeedbackSummary = { total: 0, counts: [], recent: [] };
-  let billing = { mrr: 0, activeSubscriptions: 0, collectedSandbox: 0, collectedLive: 0, paymentsCount: 0 };
+  let billing: Record<string, unknown> = { mrr: 0, activeSubscriptions: 0, collectedSandbox: 0, collectedLive: 0, paymentsCount: 0, source: "database", environment: null, balanceTotalUsd: null, balances: [] };
   let databaseError: string | null = null;
   if (databaseConnected && session) {
     const saved = await upsertMemberDetailed(session);
@@ -24,7 +25,11 @@ export async function GET(request: NextRequest) {
     try {
       members = await listMembers();
       deletionFeedback = await getDeletionFeedbackSummary();
-      billing = await getBillingSummary().catch(() => billing);
+      billing = { ...billing, ...(await getBillingSummary().catch(() => ({}))) };
+      // Prefer Bachs itself so Admin corresponds to the Bachs dashboard;
+      // DB webhook mirror is only a fallback if the API/scope fails.
+      const bachs = await getBachsAdminSummary().catch(() => null);
+      if (bachs) billing = { ...billing, ...bachs, source: "bachs" };
     } catch (error) {
       databaseError = sanitizeDbError(error);
     }

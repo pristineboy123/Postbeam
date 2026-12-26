@@ -3,6 +3,7 @@ import {
   bachsBaseUrl,
   bachsEnvironment,
   catalogItem,
+  subscriptionGrantsAccess,
   type BachsEnvironment,
   type CatalogItem,
 } from "./bachsShared";
@@ -269,3 +270,71 @@ export async function cancelBachsSubscription(
 }
 
 export { BACHS_CATALOG };
+
+export interface BachsAdminSummary {
+  environment: BachsEnvironment;
+  /** Monthly-normalised recurring revenue from Bachs subscriptions (USD). */
+  mrr: number;
+  activeSubscriptions: number;
+  /** Dashboard balance total (available+pending+reserve, USD) — matches Bachs. */
+  balanceTotalUsd: number | null;
+  balances: Array<{ currency: string; available: number; pending: number; reserve: number }>;
+}
+
+function num(v: unknown): number {
+  const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * Read MRR + balance straight from Bachs so Admin corresponds to the
+ * Bachs dashboard. MRR is NOT the balance: yearly subs count amount/12,
+ * monthly count full amount. Balance is money collected (net of fees/
+ * refunds/payouts, split available/pending/reserve).
+ * Throws on API/scope failure — caller falls back to DB mirror.
+ */
+export async function getBachsAdminSummary(): Promise<BachsAdminSummary> {
+  const env = currentBachsEnvironment();
+  if (!env) throw new BachsNotConfiguredError();
+  const [balanceData, subs] = await Promise.all([
+    bachsRequest<Record<string, unknown>>("GET", "/v1/balances").catch(() => null),
+    (async () => {
+      const all: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < 1000; offset += 100) {
+        const data = await bachsRequest<{ items?: Array<Record<string, unknown>> }>(
+          "GET", `/v1/subscriptions?limit=100&offset=${offset}`,
+        );
+        const items = data.items ?? [];
+        all.push(...items);
+        if (items.length < 100) break;
+      }
+      return all;
+    })(),
+  ]);
+  let mrr = 0;
+  let active = 0;
+  for (const sub of subs) {
+    if (!subscriptionGrantsAccess(String(sub.status ?? ""))) continue;
+    active += 1;
+    const amount = num(sub.amount);
+    const cycle = (sub.billing_cycle ?? {}) as Record<string, unknown>;
+    const freq = Math.max(1, num(cycle.frequency) || 1);
+    mrr += cycle.interval === "year" ? amount / (12 * freq) : amount / freq;
+  }
+  const balancesRaw = Array.isArray(balanceData?.balances) ? balanceData.balances : [];
+  return {
+    environment: env,
+    mrr: Math.round(mrr * 100) / 100,
+    activeSubscriptions: active,
+    balanceTotalUsd: balanceData ? num(balanceData.total_balance_usd) : null,
+    balances: balancesRaw.map((b) => {
+      const r = b as Record<string, unknown>;
+      return {
+        currency: String(r.currency ?? "USD"),
+        available: num(r.available_balance),
+        pending: num(r.pending_balance),
+        reserve: num(r.reserve_balance),
+      };
+    }),
+  };
+}
