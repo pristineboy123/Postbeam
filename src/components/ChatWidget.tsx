@@ -11,7 +11,7 @@ import {
 } from "@/lib/bot";
 
 const SESSION_KEY = "postbeam-beam-chat-v1";
-const POS_KEY = "postbeam-beam-pos-v1";
+const LEGACY_POS_KEY = "postbeam-beam-pos-v1";
 const EDGE = 20;
 const DRAG_THRESHOLD = 6;
 
@@ -50,15 +50,10 @@ export default function ChatWidget() {
   };
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(POS_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as { x?: number; y?: number };
-        if (typeof saved.x === "number" && typeof saved.y === "number") {
-          setPos(clampPos(saved.x, saved.y));
-        }
-      }
-    } catch {  }
+    // Every fresh website entry starts bottom-right (pos === null).
+    // Dragging persists only for this session / in-app navigation;
+    // reload or re-entry resets. Clear any legacy saved position.
+    try { window.localStorage.removeItem(LEGACY_POS_KEY); } catch {  }
     const onResize = () =>
       setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
     window.addEventListener("resize", onResize);
@@ -104,9 +99,6 @@ export default function ChatWidget() {
           : window.innerWidth - w - EDGE,
         prev.y,
       );
-      try {
-        window.localStorage.setItem(POS_KEY, JSON.stringify(snapped));
-      } catch {  }
       return snapped;
     });
   }
@@ -159,7 +151,7 @@ export default function ChatWidget() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expanded, dragging, open]);
 
-  // Keep the wider pill on-screen when a saved position was for the circle.
+  // Keep the wider pill on-screen after dragging.
   useEffect(() => {
     if (expanded) {
       setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
