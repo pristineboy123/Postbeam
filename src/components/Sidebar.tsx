@@ -70,7 +70,7 @@ export default function Sidebar() {
     <>
     <div className="sticky top-0 z-40 flex items-center gap-3 border-b border-zinc-900/10 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-zinc-950/95 md:hidden">
       <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="rounded-xl border border-zinc-900/10 px-3 py-2 text-lg leading-none text-zinc-800 dark:border-white/15 dark:text-white">☰</button>
-      <Link href="/dashboard" aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 items-center gap-2.5 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
+      <Link href="/dashboard" aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
         <Image src="/postbeam-logo.jpg" alt="" width={34} height={34} className="h-[34px] w-[34px] shrink-0 rounded-lg object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
         <p className="truncate font-semibold leading-tight text-zinc-900 dark:text-white">Postbeam</p>
       </Link>
@@ -80,7 +80,7 @@ export default function Sidebar() {
     )}
     <aside className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-zinc-900/10 bg-white shadow-2xl transition-transform duration-300 dark:border-white/10 dark:bg-zinc-950 ${open ? "translate-x-0" : "-translate-x-full"} md:sticky md:top-0 md:z-auto md:h-screen md:w-64 md:min-w-64 md:flex-none md:translate-x-0 md:shadow-none`}>
       <div className="flex items-center gap-3 px-5 py-5">
-        <Link href="/dashboard" onClick={() => setOpen(false)} aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
+        <Link href="/dashboard" onClick={() => setOpen(false)} aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
           <Image
             src="/postbeam-logo.jpg"
             alt=""

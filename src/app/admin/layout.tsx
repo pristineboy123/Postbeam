@@ -21,7 +21,7 @@ const NAV: { href: string; label: string; Icon: ComponentType<IconProps> }[] = [
 
 function Brand({ compact = false, onClick }: { compact?: boolean; onClick?: () => void }) {
   return (
-    <Link href="/dashboard" onClick={onClick} aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 items-center gap-2.5 rounded-xl transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
+    <Link href="/dashboard" onClick={onClick} aria-label="Postbeam — go to dashboard" title="Dashboard" className="flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600/60">
       <Image
         src="/postbeam-logo.jpg"
         alt=""
