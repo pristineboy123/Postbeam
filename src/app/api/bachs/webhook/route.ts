@@ -16,6 +16,8 @@ import {
   markBillingEventProcessed,
   recordBillingPayment,
   updateBillingState,
+  addPurchasedXCredits,
+  ensureProFreeXCredits,
   type BillingState,
 } from "@/lib/server/db";
 
@@ -100,6 +102,7 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
   const metadata = asObject(data.metadata);
   const sku = skuOf(data);
   const item = sku ? catalogItem(sku) : null;
+  if (item?.kind === "credits") return; // one-time pack, never a subscription
   const plan =
     asString(metadata.plan) ?? item?.plan ?? member.plan;
   const period =
@@ -128,6 +131,9 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
     introUsed: item?.kind === "intro" ? true : undefined,
   });
 
+  if (grants && plan === "professional") {
+    await ensureProFreeXCredits(member.memberId).catch(() => false);
+  }
   // $1 first month: immediately move the subscription onto the regular
   // $8 Starter product with no proration, so the first renewal bills $8
   // and nothing extra is charged or credited mid-cycle.
@@ -208,12 +214,31 @@ async function handleInvoiceFailed(data: Json) {
 }
 
 async function handleCheckoutCompleted(data: Json) {
-  // Fallback grant if the subscription event is delayed; the
-  // subscription events remain authoritative for status/period end.
-  if (asString(data.payment_status) !== "succeeded") return;
+  if (asString(data.payment_status) !== "succeeded" && asString(data.status) !== "succeeded") return;
   const member = await memberFor(data);
   if (!member) return;
   const metadata = asObject(data.metadata);
+  if (asString(metadata.kind) === "x_credits") {
+    const item = catalogItem(asString(metadata.sku) ?? "");
+    const credits = item?.credits ?? Number(metadata.credits ?? 0);
+    if (credits > 0) {
+      await addPurchasedXCredits(
+        member.memberId, credits,
+        `bachs-checkout-${asString(data.id) ?? asString(data.checkout_id) ?? asString(data.reference) ?? "unknown"}`,
+        extractAmount(data) ?? Number(item?.amount ?? 0),
+      );
+      await recordBillingPayment({
+        id: `x-credits-${asString(data.id) ?? asString(data.checkout_id) ?? Date.now()}`,
+        memberId: member.memberId, subscriptionId: null,
+        environment: currentBachsEnvironment() ?? "sandbox",
+        kind: "x_credits", status: "paid",
+        amount: extractAmount(data) ?? Number(item?.amount ?? 0),
+        currency: asString(data.currency) ?? "USD",
+        plan: "professional", period: null,
+      }).catch(() => undefined);
+    }
+    return;
+  }
   const plan = asString(metadata.plan);
   if (!plan) return;
   await updateBillingState(member.memberId, {
@@ -290,6 +315,7 @@ export async function POST(request: NextRequest) {
         await handleInvoiceFailed(data);
         break;
       case "checkout.completed":
+      case "collection.succeeded":
         await handleCheckoutCompleted(data);
         break;
       case "refund.created":

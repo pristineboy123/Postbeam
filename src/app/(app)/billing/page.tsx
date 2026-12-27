@@ -73,6 +73,32 @@ export default function BillingPage() {
     }>;
   } | null>(null);
   const [referral, setReferral] = useState<{ link: string | null; invitedCount: number; earnedCount: number } | null>(null);
+  const [xCredits, setXCredits] = useState<{
+    balance: number; isPro: boolean; freeUntil: string | null;
+    history: Array<{ id: string; delta: number; kind: string; amountUsd: number | null; createdAt: string }>;
+  } | null>(null);
+  const [buyingCredits, setBuyingCredits] = useState<number | null>(null);
+  useEffect(() => {
+    fetch("/api/credits", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data) setXCredits(data); })
+      .catch(() => undefined);
+  }, []);
+  async function buyCredits(credits: number) {
+    setBuyingCredits(credits);
+    try {
+      const res = await fetch("/api/credits/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credits }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { checkoutUrl?: string; error?: string };
+      if (!res.ok || !data.checkoutUrl) throw new Error(data.error ?? "Checkout could not be started.");
+      window.location.href = data.checkoutUrl;
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Checkout could not be started.", "error");
+      setBuyingCredits(null);
+    }
+  }
   useEffect(() => {
     fetch("/api/referrals", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -175,6 +201,59 @@ export default function BillingPage() {
         <p className="mt-1 text-xs text-zinc-500">
           Credits and recorded refunds from Postbeam support.
         </p>
+      </section>
+      <section id="x-credits" className="mb-6 scroll-mt-6 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]" aria-label="X credits">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">𝕏 credits — Pro only</h2>
+            <p className="mt-1 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
+              One X post uses <strong>5 credits</strong>. Pro includes <strong>150 free credits every 30 days</strong> (30 X posts).
+              Add more anytime: 5 credits for $0.50, minimum 100 credits.
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-sm text-zinc-500">Credit balance</p>
+            <p className="text-3xl font-semibold text-zinc-900 dark:text-white">{xCredits ? xCredits.balance : "—"}</p>
+            {xCredits?.freeUntil && (
+              <p className="text-xs text-zinc-500">Next 150 free after {new Date(xCredits.freeUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</p>
+            )}
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[{ credits: 100, price: 10 }, { credits: 200, price: 20 }, { credits: 500, price: 50 }].map((pack) => (
+            <div key={pack.credits} className="rounded-xl border border-zinc-900/10 p-4 dark:border-white/10">
+              <p className="text-lg font-semibold text-zinc-900 dark:text-white">{pack.credits} credits</p>
+              <p className="text-sm text-zinc-500">{pack.credits / 5} X posts · {formatMoney(pack.price)}</p>
+              <button type="button" disabled={!xCredits?.isPro || buyingCredits !== null}
+                onClick={() => void buyCredits(pack.credits)}
+                className="mt-3 w-full rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40">
+                {buyingCredits === pack.credits ? "Opening checkout…" : xCredits?.isPro ? `Add ${pack.credits} credits` : "Pro only"}
+              </button>
+            </div>
+          ))}
+        </div>
+        {!xCredits?.isPro && (
+          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">Upgrade to Pro below to use X credits and get 150 free every 30 days.</p>
+        )}
+        <h3 className="mt-5 text-sm font-semibold text-zinc-900 dark:text-white">Credit purchases</h3>
+        {xCredits && xCredits.history.length > 0 ? (
+          <ul className="mt-2 divide-y divide-zinc-900/5 text-sm dark:divide-white/5">
+            {xCredits.history.map((h) => (
+              <li key={h.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span className="text-zinc-600 dark:text-zinc-400">
+                  {h.kind === "purchase" ? "Credit purchase" : h.kind === "pro_free" ? "Pro free credits" : h.kind === "x_post" ? "X post" : h.kind}
+                  {" · "}{new Date(h.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                  {h.amountUsd ? ` · ${formatMoney(h.amountUsd)}` : ""}
+                </span>
+                <span className={h.delta >= 0 ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-zinc-700 dark:text-zinc-300"}>
+                  {h.delta >= 0 ? "+" : ""}{h.delta} credits
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-zinc-500">No credit purchases yet.</p>
+        )}
       </section>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PageHeader

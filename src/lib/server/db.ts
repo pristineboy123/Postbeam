@@ -180,6 +180,20 @@ async function ensureMembersTable(
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
       await sql`CREATE INDEX IF NOT EXISTS billing_payments_member_idx ON billing_payments (member_id, paid_at DESC)`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS x_credits INTEGER NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS x_credits_free_until TIMESTAMPTZ`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS x_credit_ledger (
+          id TEXT PRIMARY KEY,
+          member_id TEXT NOT NULL,
+          delta INTEGER NOT NULL,
+          balance_after INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          reference TEXT NOT NULL UNIQUE,
+          amount_usd NUMERIC,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS x_credit_ledger_member_idx ON x_credit_ledger (member_id, created_at DESC)`;
       await sql`
         CREATE TABLE IF NOT EXISTS refund_records (
           id TEXT PRIMARY KEY,
@@ -1435,4 +1449,92 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
     });
   }
   return [...byInviter.values()].sort((a, b) => b.invitedCount - a.invitedCount);
+}
+
+
+// ---------------------------------------------------------------------------
+// X credits (Pro only): 5 credits per X post, 150 free every 30 days on Pro,
+// packs 100/$10, 200/$20, 500/$50. Ledger reference is unique so webhook
+// retries / double clicks can never grant or deduct twice.
+// ---------------------------------------------------------------------------
+export interface XCreditState {
+  balance: number;
+  freeUntil: string | null;
+  history: Array<{ id: string; delta: number; balanceAfter: number; kind: string; amountUsd: number | null; createdAt: string }>;
+}
+
+export async function getXCreditState(memberId: string): Promise<XCreditState> {
+  const sql = getSql();
+  if (!sql) return { balance: 0, freeUntil: null, history: [] };
+  await ensureMembersTable(sql);
+  const rows = (await sql`SELECT x_credits, x_credits_free_until FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+  const ledger = (await sql`SELECT id, delta, balance_after, kind, amount_usd, created_at FROM x_credit_ledger WHERE member_id = ${memberId} ORDER BY created_at DESC LIMIT 24`) as Array<Record<string, unknown>>;
+  const iso = (v: unknown) => v instanceof Date ? v.toISOString() : v ? String(v) : null;
+  return {
+    balance: Number(rows[0]?.x_credits ?? 0),
+    freeUntil: iso(rows[0]?.x_credits_free_until),
+    history: ledger.map((r) => ({ id: String(r.id), delta: Number(r.delta ?? 0), balanceAfter: Number(r.balance_after ?? 0), kind: String(r.kind ?? ""), amountUsd: r.amount_usd == null ? null : Number(r.amount_usd), createdAt: iso(r.created_at) ?? "" })),
+  };
+}
+
+/** Grant the Pro 150 free credits if the last 30-day grant has expired. Atomic. */
+export async function ensureProFreeXCredits(memberId: string): Promise<boolean> {
+  const sql = getSql(); if (!sql) return false;
+  await ensureMembersTable(sql);
+  const ref = `pro-free-${memberId}-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID()}`;
+  const rows = (await sql`
+    WITH granted AS (
+      UPDATE members SET x_credits = x_credits + 150,
+        x_credits_free_until = now() + interval '30 days'
+      WHERE id = ${memberId} AND (x_credits_free_until IS NULL OR x_credits_free_until <= now())
+      RETURNING x_credits
+    ), logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+      SELECT ${crypto.randomUUID()}, ${memberId}, 150, x_credits, 'pro_free', ${ref} FROM granted
+      RETURNING id
+    ) SELECT * FROM logged`) as unknown[];
+  return rows.length > 0;
+}
+
+/** Add purchased credits once per checkout reference (webhook-safe). */
+export async function addPurchasedXCredits(memberId: string, credits: number, reference: string, amountUsd: number): Promise<boolean> {
+  const sql = getSql(); if (!sql || credits <= 0) return false;
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    WITH logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference, amount_usd)
+      SELECT ${crypto.randomUUID()}, ${memberId}, ${credits},
+        (SELECT x_credits FROM members WHERE id = ${memberId}) + ${credits},
+        'purchase', ${reference}, ${amountUsd}
+      WHERE EXISTS (SELECT 1 FROM members WHERE id = ${memberId})
+      ON CONFLICT (reference) DO NOTHING RETURNING id
+    ), updated AS (
+      UPDATE members SET x_credits = x_credits + ${credits}
+      WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged) RETURNING x_credits
+    ) SELECT * FROM updated`) as unknown[];
+  return rows.length > 0;
+}
+
+/**
+ * Deduct 5 credits for one X post. Call this (server-side, before calling
+ * the X API) when X publishing goes live, with a stable per-post reference;
+ * a retry with the same reference never deducts twice. Returns the new
+ * balance, or null when the balance is under 5 (post must not go out).
+ */
+export async function deductXPostCredits(memberId: string, reference: string): Promise<number | null> {
+  const sql = getSql(); if (!sql) return null;
+  await ensureMembersTable(sql);
+  const existing = (await sql`SELECT balance_after FROM x_credit_ledger WHERE reference = ${reference} LIMIT 1`) as Array<Record<string, unknown>>;
+  if (existing[0]) return Number(existing[0].balance_after ?? 0);
+  const rows = (await sql`
+    WITH logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+      SELECT ${crypto.randomUUID()}, ${memberId}, -5, x_credits - 5, 'x_post', ${reference}
+      FROM members WHERE id = ${memberId} AND x_credits >= 5
+      ON CONFLICT (reference) DO NOTHING RETURNING balance_after
+    ), deducted AS (
+      UPDATE members SET x_credits = x_credits - 5
+      WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged) RETURNING x_credits
+    ) SELECT balance_after FROM logged`) as Array<Record<string, unknown>>;
+  return rows[0] ? Number(rows[0].balance_after ?? 0) : null;
 }

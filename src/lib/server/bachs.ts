@@ -148,12 +148,15 @@ export async function ensureBachsProduct(sku: string): Promise<string> {
     name: item.name,
     description: item.description,
     price: { price_type: "fixed", currency: "USD", amount: item.amount },
-    billing_cycle: { interval: item.interval, frequency: 1 },
+    ...(item.interval === "one_time"
+      ? {}
+      : { billing_cycle: { interval: item.interval, frequency: 1 } }),
     metadata: {
       postbeam_sku: item.sku,
       postbeam_plan: item.plan,
       postbeam_period: item.period,
       postbeam_kind: item.kind,
+      ...(item.credits ? { postbeam_credits: String(item.credits) } : {}),
     },
   });
   if (!created.id) throw new Error("Bachs did not return a product id.");
@@ -194,6 +197,7 @@ export interface CreateCheckoutInput {
   plan: string;
   period: string;
   siteUrl: string;
+  metadata?: Record<string, string>;
 }
 
 export interface CheckoutSessionResult {
@@ -216,6 +220,7 @@ export async function createBachsCheckout(
       plan: input.plan,
       period: input.period,
       sku: input.sku,
+      ...(input.metadata ?? {}),
     },
   };
   // Bachs refuses localhost/private redirect URLs, even in sandbox.

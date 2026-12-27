@@ -98,6 +98,7 @@ export const PLANS: PlanInfo[] = [
     features: [
       "All 4 video platforms: YouTube, TikTok, Instagram, Facebook",
       "X & LinkedIn included when they launch (coming soon)",
+      "150 free X credits every 30 days (5 credits per X post)",
       "Unlimited scheduled posts",
       "Unlimited connected accounts",
       "Bulk upload & first comment",

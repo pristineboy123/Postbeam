@@ -43,10 +43,11 @@ export interface CatalogItem {
   description: string;
   /** USD amount as a decimal string, as the Bachs API expects. */
   amount: string;
-  interval: "month" | "year";
+  interval: "month" | "year" | "one_time";
   plan: PaidPlanId;
   period: BillingPeriodId;
-  kind: "standard" | "intro" | "retention";
+  kind: "standard" | "intro" | "retention" | "credits";
+  credits?: number;
 }
 
 export const BACHS_CATALOG: CatalogItem[] = [
@@ -138,6 +139,24 @@ export const BACHS_CATALOG: CatalogItem[] = [
     kind: "standard",
   },
 ];
+
+for (const pack of [
+  { credits: 100, amount: "10.00" },
+  { credits: 200, amount: "20.00" },
+  { credits: 500, amount: "50.00" },
+]) {
+  BACHS_CATALOG.push({
+    sku: `x-credits-${pack.credits}`,
+    name: `Postbeam X credits — ${pack.credits} credits`,
+    description: `${pack.credits} X posting credits for Postbeam Pro (5 credits per X post). One-time purchase, no subscription.`,
+    amount: pack.amount,
+    interval: "one_time",
+    plan: "professional",
+    period: "monthly",
+    kind: "credits",
+    credits: pack.credits,
+  });
+}
 
 export function catalogItem(sku: string): CatalogItem | null {
   return BACHS_CATALOG.find((item) => item.sku === sku) ?? null;

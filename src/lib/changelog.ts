@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "27 December 2026",
+    title: "X credits for Pro",
+    tag: "New",
+    points: [
+      "Your X credit balance now sits on the Dashboard next to Create post. One X post will use 5 credits.",
+      "Pro includes 150 free X credits every 30 days. Need more? Add 100 credits for $10, 200 for $20 or 500 for $50 in Billing — X credits are Pro only, and your credit purchases are listed there too.",
+    ],
+  },
+  {
+    date: "27 December 2026",
     title: "Changelog on the landing page",
     tag: "New",
     points: [
