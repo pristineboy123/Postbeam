@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "27 December 2026",
+    title: "Credits moved in Billing",
+    tag: "Improved",
+    points: [
+      "Your account credits and X credits — balance, credit packs and credit purchases — now sit together in Billing just before the invite-a-creator link box.",
+    ],
+  },
+  {
+    date: "27 December 2026",
     title: "Simpler credits button on Dashboard",
     tag: "Improved",
     points: [
