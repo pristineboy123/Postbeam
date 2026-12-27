@@ -141,15 +141,12 @@ export default function DashboardPage() {
           </div>
         </header>
         <div className="flex flex-wrap items-stretch gap-3">
-          <div className="rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] px-4 py-2.5 dark:border-white/10 dark:bg-white/[0.03]" aria-label="X credits">
-            <p className="text-xs text-zinc-500">𝕏 credits {xCredits && !xCredits.isPro ? "· Pro only" : ""}</p>
-            <p className="text-lg font-semibold leading-tight text-zinc-900 dark:text-white">
-              {xCredits ? xCredits.balance : "—"} <span className="text-xs font-normal text-zinc-500">credits · 5 per X post</span>
-            </p>
-            <Link href="/billing#x-credits" className="text-xs font-medium text-red-600 hover:underline dark:text-red-400">
-              {xCredits?.isPro ? "Add credits →" : "Get Pro + 150 free →"}
-            </Link>
-          </div>
+          <Link
+            href="/billing#x-credits"
+            className="self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500"
+          >
+            {xCredits ? xCredits.balance : "—"} credits
+          </Link>
           <Link
             href="/create"
             className="self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500"

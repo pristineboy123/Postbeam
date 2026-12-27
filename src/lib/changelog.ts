@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "27 December 2026",
+    title: "Simpler credits button on Dashboard",
+    tag: "Improved",
+    points: [
+      "Your credit balance is now a single button next to Create post. Tap it to open Billing and buy more credits.",
+    ],
+  },
+  {
+    date: "27 December 2026",
     title: "Compare plans now shows X credits",
     tag: "Improved",
     points: [
