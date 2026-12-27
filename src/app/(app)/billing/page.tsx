@@ -527,8 +527,49 @@ export default function BillingPage() {
                 </td>
               ))}
             </tr>
+            <tr className="border-t border-zinc-900/10 dark:border-white/10">
+              <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">𝕏 credits included</td>
+              {PLANS.map((plan) => (
+                <td key={plan.id} className="px-4 py-3 text-center text-zinc-700 dark:text-zinc-300">
+                  {plan.id === "professional" ? (
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">150 free / 30 days</span>
+                  ) : (
+                    <span aria-label="Not included" className="text-zinc-400">—</span>
+                  )}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-900/10 dark:border-white/10">
+              <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">Buy extra 𝕏 credits</td>
+              {PLANS.map((plan) => (
+                <td key={plan.id} className="px-4 py-3 text-center text-zinc-700 dark:text-zinc-300">
+                  {plan.id === "professional" ? (
+                    <span className="text-xs leading-relaxed">
+                      100 · {formatMoney(10)}<br />
+                      200 · {formatMoney(20)}<br />
+                      500 · {formatMoney(50)}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-zinc-500">Pro only</span>
+                  )}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-t border-zinc-900/10 dark:border-white/10">
+              <td className="py-3 pr-4 font-medium text-zinc-900 dark:text-white">Custom thumbnail</td>
+              {PLANS.map((plan) => (
+                <td key={plan.id} className="px-4 py-3 text-center">
+                  <span aria-label="Included" className="text-emerald-500">✓</span>
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
+        <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+          One X post uses 5 credits, so Pro&apos;s 150 free credits cover 30 X posts every 30 days.
+          Extra packs are 5 credits for {formatMoney(0.5)} with a 100-credit minimum, Pro only — add them in the 𝕏 credits section above.
+          X posting itself is coming soon; credits are ready in your balance for launch.
+        </p>
       </section>
 
       <section className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-5">

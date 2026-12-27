@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "27 December 2026",
+    title: "Compare plans now shows X credits",
+    tag: "Improved",
+    points: [
+      "The Compare plans table in Billing now shows Pro's 150 free X credits every 30 days, the extra credit packs (100 for $10, 200 for $20, 500 for $50, Pro only) and custom thumbnails on every plan, alongside platforms, features and limits.",
+    ],
+  },
+  {
+    date: "27 December 2026",
     title: "X credits for Pro",
     tag: "New",
     points: [
