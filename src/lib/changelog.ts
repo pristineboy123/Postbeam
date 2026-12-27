@@ -10,10 +10,10 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "27 December 2026",
-    title: "What's new moved to the top-left",
+    title: "What's new at the top-left on phones",
     tag: "Improved",
     points: [
-      "The What's new card on the landing page now sits in the top-left corner, so the latest updates are the first thing you see.",
+      "On phones, the What's new card on the landing page now sits in the top-left corner. On larger screens it stays in the bottom-left.",
     ],
   },
   {
