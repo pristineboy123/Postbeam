@@ -81,7 +81,7 @@ export default function MarketingFooter() {
         <FooterColumn
           title="Company"
           links={[
-            { label: "What's new", href: "/changelog" },
+            { label: "Changelog", href: "/changelog" },
             { label: "Support", href: "/support" },
             { label: "Status", href: "/status" },
             { label: "Preview the dashboard", href: "/dashboard" },

@@ -8,6 +8,7 @@ import { useCurrency } from "@/lib/currency";
 import CurrencySelector from "@/components/CurrencySelector";
 import Avatar from "@/components/Avatar";
 import MarketingFooter from "@/components/MarketingFooter";
+import ChangelogOverlay from "@/components/ChangelogOverlay";
 import ThemeToggle from "@/components/ThemeToggle";
 import PlatformIcon from "@/components/PlatformIcon";
 import PosterVideo from "@/components/PosterVideo";
@@ -596,6 +597,7 @@ export default function LandingPage() {
 
         <MarketingFooter />
       </div>
+      <ChangelogOverlay />
     </div>
   );
 }
