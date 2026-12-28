@@ -245,3 +245,105 @@ export function extractAmount(data: Record<string, unknown>): number | null {
   }
   return null;
 }
+
+/** Credit packs by USD amount, for events that carry amount but no metadata. */
+export function creditsForAmountUsd(amount: number | null): number | null {
+  if (amount == null) return null;
+  for (const item of BACHS_CATALOG) {
+    if (item.kind === "credits" && Math.abs(Number(item.amount) - amount) < 0.005) {
+      return item.credits ?? null;
+    }
+  }
+  return null;
+}
+
+export interface CreditPurchaseEvent {
+  /** True when Bachs says money was actually collected. */
+  paid: boolean;
+  /** True when this event is about an X-credit pack purchase. */
+  isCreditPurchase: boolean;
+  credits: number | null;
+  /** Stable idempotency reference for the ledger grant. */
+  reference: string | null;
+  memberId: string | null;
+  /** Safe diagnostic code for server logs (no PII/secrets). */
+  reason: string;
+}
+
+function obj(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+function str(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+/**
+ * Parse a Bachs checkout/collection event for an X-credit purchase.
+ * Bachs shapes (docs.bachs.io, checked 2026-12-28):
+ * - checkout.completed: data.status="completed", data.payment_status="paid"
+ *   (or "no_payment_required"), data.metadata = checkout metadata,
+ *   data.reference = our reference, data.checkout_id.
+ * - collection.succeeded: data.status="SUCCEEDED"|"ACCEPTED"|"OVERPAID",
+ *   data.checkout_id, data.reference, data.metadata = charge metadata
+ *   (may NOT carry checkout metadata), data.products[] for one-time carts.
+ * Older/alt shapes used payment_status/status "succeeded" — accept all.
+ */
+export function parseCreditPurchaseEvent(
+  type: string,
+  rawData: Record<string, unknown>,
+): CreditPurchaseEvent {
+  // Some envelopes nest the object under data.object / data.checkout.
+  const data = { ...obj(rawData.checkout), ...obj(rawData.object), ...rawData };
+  const metadata = { ...obj(obj(rawData.checkout).metadata), ...obj(data.metadata) };
+  const chargeMetadata = obj(obj(data.charge).metadata);
+  const meta = { ...chargeMetadata, ...metadata };
+
+  const paymentStatus = (str(data.payment_status) ?? "").toLowerCase();
+  const status = (str(data.status) ?? "").toLowerCase();
+  const paid =
+    paymentStatus === "paid" ||
+    paymentStatus === "succeeded" ||
+    status === "succeeded" ||
+    status === "accepted" ||
+    status === "overpaid";
+
+  const reference = str(data.reference);
+  const creditReference = str(meta.credit_reference) ?? (reference?.startsWith("x-credit-purchase-") ? reference : null);
+  const skuItem = catalogItem(str(meta.sku) ?? "");
+  const refCredits = creditReference?.match(/^x-credit-purchase-(\d+)-/)?.[1];
+  const metaCredits = Number(meta.credits ?? 0);
+  const credits =
+    (skuItem?.kind === "credits" ? skuItem.credits ?? null : null) ??
+    (metaCredits > 0 ? metaCredits : null) ??
+    (refCredits ? Number(refCredits) : null) ??
+    creditsForAmountUsd(extractAmount(data));
+
+  const isCreditPurchase =
+    str(meta.kind) === "x_credits" ||
+    skuItem?.kind === "credits" ||
+    Boolean(creditReference);
+
+  const checkoutId = str(data.checkout_id) ?? str(data.checkout_session_id);
+  const grantReference =
+    creditReference ??
+    (checkoutId ? `bachs-checkout-${checkoutId}` : null) ??
+    (reference ? `bachs-checkout-${reference}` : null) ??
+    (str(data.id) ? `bachs-checkout-${str(data.id)}` : null);
+
+  return {
+    paid,
+    isCreditPurchase,
+    credits: credits && [100, 200, 500].includes(credits) ? credits : null,
+    reference: grantReference,
+    memberId: str(meta.member_id),
+    reason: !isCreditPurchase
+      ? "not_credit_purchase"
+      : !paid
+        ? `not_paid:${paymentStatus || status || "unknown"}`
+        : !credits
+          ? "credits_unknown"
+          : "ok",
+  };
+}

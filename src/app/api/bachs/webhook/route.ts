@@ -7,6 +7,7 @@ import {
 import {
   catalogItem,
   extractAmount,
+  parseCreditPurchaseEvent,
   subscriptionGrantsAccess,
   verifyBachsSignature,
 } from "@/lib/server/bachsShared";
@@ -56,7 +57,7 @@ function customerIdOf(data: Json): string | null {
 function customerEmailOf(data: Json): string | null {
   const customer = asObject(data.customer);
   const details = asObject(data.customer_details);
-  return asString(customer.email) ?? asString(details.email);
+  return asString(customer.email) ?? asString(details.email) ?? asString(data.email) ?? asString(asObject(data.charge).customer_email);
 }
 
 function subscriptionIdOf(data: Json): string | null {
@@ -213,41 +214,42 @@ async function handleInvoiceFailed(data: Json) {
   }
 }
 
-async function handleCheckoutCompleted(data: Json) {
-  if (asString(data.payment_status) !== "succeeded" && asString(data.status) !== "succeeded") return;
+async function handleCheckoutCompleted(type: string, data: Json) {
+  const parsed = parseCreditPurchaseEvent(type, data);
+  if (parsed.isCreditPurchase) {
+    if (!parsed.paid || !parsed.credits || !parsed.reference) {
+      console.warn(`[postbeam] Bachs credit event not granted: ${type} ${parsed.reason}`);
+      return;
+    }
+    const member = await findBillingMember({
+      memberId: parsed.memberId,
+      customerId: customerIdOf(data),
+      email: customerEmailOf(data),
+    });
+    if (!member) {
+      console.warn(`[postbeam] Bachs credit event not granted: ${type} member_not_found`);
+      return;
+    }
+    const granted = await addPurchasedXCredits(
+      member.memberId, parsed.credits, parsed.reference,
+      extractAmount(data) ?? parsed.credits / 10,
+    );
+    console.info(`[postbeam] Bachs credit event ${type}: ${granted ? "granted" : "already_granted"} ${parsed.credits} credits`);
+    await recordBillingPayment({
+      id: `x-credits-${parsed.reference}`,
+      memberId: member.memberId, subscriptionId: null,
+      environment: currentBachsEnvironment() ?? "sandbox",
+      kind: "x_credits", status: "paid",
+      amount: extractAmount(data) ?? parsed.credits / 10,
+      currency: asString(data.currency) ?? "USD",
+      plan: "professional", period: null,
+    }).catch(() => undefined);
+    return;
+  }
+  if (!parsed.paid) return;
   const member = await memberFor(data);
   if (!member) return;
   const metadata = asObject(data.metadata);
-  if (asString(metadata.kind) === "x_credits") {
-    const item = catalogItem(asString(metadata.sku) ?? "");
-    const credits = item?.credits ?? Number(metadata.credits ?? 0);
-    if (credits > 0) {
-      // One grant per purchase, even if Bachs sends both
-      // checkout.completed and collection.succeeded with different event
-      // ids: prefer our own credit_reference from checkout metadata, then
-      // the checkout reference/id — never the per-event data.id alone.
-      const creditReference =
-        asString(metadata.credit_reference) ??
-        (asString(data.reference) ? `bachs-checkout-${asString(data.reference)}` : null) ??
-        (asString(data.checkout_id) ? `bachs-checkout-${asString(data.checkout_id)}` : null) ??
-        (asString(data.checkout_session_id) ? `bachs-checkout-${asString(data.checkout_session_id)}` : null) ??
-        `bachs-checkout-${asString(data.id) ?? "unknown"}`;
-      await addPurchasedXCredits(
-        member.memberId, credits, creditReference,
-        extractAmount(data) ?? Number(item?.amount ?? 0),
-      );
-      await recordBillingPayment({
-        id: `x-credits-${asString(data.id) ?? asString(data.checkout_id) ?? Date.now()}`,
-        memberId: member.memberId, subscriptionId: null,
-        environment: currentBachsEnvironment() ?? "sandbox",
-        kind: "x_credits", status: "paid",
-        amount: extractAmount(data) ?? Number(item?.amount ?? 0),
-        currency: asString(data.currency) ?? "USD",
-        plan: "professional", period: null,
-      }).catch(() => undefined);
-    }
-    return;
-  }
   const plan = asString(metadata.plan);
   if (!plan) return;
   await updateBillingState(member.memberId, {
@@ -303,7 +305,8 @@ export async function POST(request: NextRequest) {
   }
   const eventId = asString(envelope.id);
   const type = asString(envelope.type) ?? "";
-  const data = asObject(envelope.data);
+  const rawData = asObject(envelope.data);
+  const data = { ...asObject(rawData.object), ...rawData };
 
   try {
     if (eventId && (await billingEventProcessed(eventId))) {
@@ -325,7 +328,7 @@ export async function POST(request: NextRequest) {
         break;
       case "checkout.completed":
       case "collection.succeeded":
-        await handleCheckoutCompleted(data);
+        await handleCheckoutCompleted(type, data);
         break;
       case "refund.created":
       case "refund.paid":

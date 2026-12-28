@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Credit purchases confirm properly in test mode",
+    tag: "Improved",
+    points: [
+      "Fixed credit-pack purchases staying on \u201cConfirming\u2026\u201d: Postbeam now reads Bachs' payment confirmation correctly and adds your credits exactly once.",
+      "If a Bachs confirmation is delayed, Billing \u201cCheck now\u201d and the return page verify the checkout directly with Bachs on the server and add the credits when payment is confirmed \u2014 still test mode (sandbox) until live payments are approved, so no real money moves yet.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "X credits update in real time",
     tag: "Improved",
     points: [

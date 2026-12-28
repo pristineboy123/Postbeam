@@ -200,6 +200,8 @@ export interface CreateCheckoutInput {
   metadata?: Record<string, string>;
   /** Path under siteUrl for the success redirect (default /billing/success). */
   successPath?: string;
+  /** Our unique reference; returned on checkout/collection webhooks. */
+  reference?: string;
 }
 
 export interface CheckoutSessionResult {
@@ -216,7 +218,7 @@ export async function createBachsCheckout(
     customer: input.bachsCustomerId
       ? { customer_id: input.bachsCustomerId }
       : { email: input.email, name: input.name || undefined },
-    reference: `postbeam-${input.memberId}-${Date.now()}`.slice(0, 128),
+    reference: (input.reference ?? `postbeam-${input.memberId}-${Date.now()}`).slice(0, 128),
     metadata: {
       member_id: input.memberId,
       plan: input.plan,
@@ -344,4 +346,12 @@ export async function getBachsAdminSummary(): Promise<BachsAdminSummary> {
       };
     }),
   };
+}
+
+/** Retrieve a checkout session server-side (reconciliation when a webhook is delayed/missed). */
+export async function getBachsCheckoutSession(checkoutId: string): Promise<Record<string, unknown>> {
+  return bachsRequest<Record<string, unknown>>(
+    "GET",
+    `/v1/checkout-sessions/${encodeURIComponent(checkoutId)}`,
+  );
 }

@@ -23,6 +23,7 @@ export interface XCreditsState {
 export interface PendingCreditPurchase {
   credits: number;
   reference: string | null;
+  checkoutId?: string | null;
   balanceBefore: number | null;
   startedAt: number;
 }
@@ -51,6 +52,7 @@ export function loadPendingCreditPurchase(): PendingCreditPurchase | null {
     return {
       credits: Number(parsed.credits),
       reference: parsed.reference ?? null,
+      checkoutId: parsed.checkoutId ?? null,
       balanceBefore:
         parsed.balanceBefore == null ? null : Number(parsed.balanceBefore),
       startedAt: Number(parsed.startedAt),
@@ -150,4 +152,28 @@ export function recentPurchaseConfirmed(
       entry.delta === credits &&
       now - new Date(entry.createdAt).getTime() < withinMs,
   );
+}
+
+/**
+ * Ask our server to verify this checkout directly with Bachs and grant if
+ * paid (covers a delayed/missed webhook). Returns the server verdict:
+ * "paid" | "pending" | "abandoned" | "unmatched" | "unknown".
+ */
+export async function reconcileCreditPurchase(
+  pending: PendingCreditPurchase | null,
+  checkoutId?: string | null,
+): Promise<string> {
+  const id = checkoutId ?? pending?.checkoutId ?? null;
+  if (!id) return "unknown";
+  try {
+    const res = await fetch("/api/credits/reconcile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checkoutId: id, reference: pending?.reference ?? undefined }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { status?: string };
+    return data.status ?? "unknown";
+  } catch {
+    return "unknown";
+  }
 }

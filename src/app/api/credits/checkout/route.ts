@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   // Stable reference for this exact purchase: carried in checkout metadata
   // so every Bachs success event for it grants once, and returned to the
   // browser so the return page can confirm this grant in the ledger.
-  const creditReference = `x-credit-purchase-${crypto.randomUUID()}`;
+  const creditReference = `x-credit-purchase-${pack.credits}-${crypto.randomUUID()}`;
   try {
     const checkout = await createBachsCheckout({
       sku: pack.sku,
@@ -34,8 +34,9 @@ export async function POST(request: NextRequest) {
       siteUrl: ctx.siteUrl,
       metadata: { kind: "x_credits", credits: String(pack.credits), credit_reference: creditReference },
       successPath: `/billing/success?kind=x_credits&credits=${pack.credits}`,
+      reference: creditReference,
     });
-    return NextResponse.json({ checkoutUrl: checkout.checkoutUrl, creditReference, credits: pack.credits });
+    return NextResponse.json({ checkoutUrl: checkout.checkoutUrl, checkoutId: checkout.checkoutId, creditReference, credits: pack.credits });
   } catch (error) {
     if (error instanceof BachsNotConfiguredError) {
       return NextResponse.json({ error: "Payments are not configured yet — nothing was charged." }, { status: 503 });

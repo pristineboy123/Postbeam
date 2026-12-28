@@ -36,6 +36,7 @@ import {
   clearPendingCreditPurchase,
   loadPendingCreditPurchase,
   purchaseConfirmed,
+  reconcileCreditPurchase,
   savePendingCreditPurchase,
   useXCredits,
   type PendingCreditPurchase,
@@ -91,6 +92,17 @@ export default function BillingPage() {
     setPendingPurchase(loadPendingCreditPurchase());
   }, []);
   useEffect(() => {
+    if (!pendingPurchase?.checkoutId) return;
+    let cancelled = false;
+    void reconcileCreditPurchase(pendingPurchase).then((verdict) => {
+      if (cancelled) return;
+      if (verdict === "abandoned") { clearPendingCreditPurchase(); setPendingPurchase(null); }
+      else void refreshXCredits();
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per pending purchase
+  }, [pendingPurchase?.checkoutId]);
+  useEffect(() => {
     if (pendingPurchase && purchaseConfirmed(xCredits, pendingPurchase)) {
       clearPendingCreditPurchase();
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the server ledger confirming the purchase
@@ -106,7 +118,7 @@ export default function BillingPage() {
         body: JSON.stringify({ credits }),
       });
       const data = (await res.json().catch(() => ({}))) as {
-        checkoutUrl?: string; error?: string; creditReference?: string;
+        checkoutUrl?: string; error?: string; creditReference?: string; checkoutId?: string;
       };
       if (!res.ok || !data.checkoutUrl) throw new Error(data.error ?? "Checkout could not be started.");
       // Remember this exact purchase so the return page and Billing can
@@ -114,6 +126,7 @@ export default function BillingPage() {
       savePendingCreditPurchase({
         credits,
         reference: data.creditReference ?? null,
+        checkoutId: data.checkoutId ?? null,
         balanceBefore: xCredits?.balance ?? null,
         startedAt: Date.now(),
       });
@@ -564,7 +577,7 @@ export default function BillingPage() {
           <p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-800 dark:text-amber-200">
             ⏳ Confirming your {pendingPurchase.credits}-credit purchase with Bachs…
             Your balance updates here automatically the moment it lands — no refresh needed, and please do not pay again.{" "}
-            <button type="button" className="font-semibold underline" onClick={() => void refreshXCredits()}>Check now</button>{" "}
+            <button type="button" className="font-semibold underline" onClick={() => void reconcileCreditPurchase(pendingPurchase).then(() => refreshXCredits())}>Check now</button>{" "}
             <button type="button" className="underline" onClick={() => { clearPendingCreditPurchase(); setPendingPurchase(null); }}>Dismiss</button>
           </p>
         )}

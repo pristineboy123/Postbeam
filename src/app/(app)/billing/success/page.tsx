@@ -8,6 +8,7 @@ import {
   clearPendingCreditPurchase,
   loadPendingCreditPurchase,
   purchaseConfirmed,
+  reconcileCreditPurchase,
   recentPurchaseConfirmed,
   useXCredits,
   type PendingCreditPurchase,
@@ -37,7 +38,9 @@ export default function BillingSuccessPage() {
       const credits = Number(params.get("credits"));
       // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/sessionStorage are browser-only
       setCreditMode({ credits: [100, 200, 500].includes(credits) ? credits : 0 });
-      setPending(loadPendingCreditPurchase());
+      const stored = loadPendingCreditPurchase();
+      const checkoutId = params.get("checkout_id") ?? window.location.href.match(/checkout_id=([^&?]+)/)?.[1] ?? null;
+      setPending(stored ? { ...stored, checkoutId: checkoutId ?? stored.checkoutId ?? null } : checkoutId ? { credits, reference: null, checkoutId, balanceBefore: null, startedAt: Date.now() } : null);
     }
   }, []);
 
@@ -52,6 +55,16 @@ export default function BillingSuccessPage() {
   useEffect(() => {
     if (creditConfirmed) clearPendingCreditPurchase();
   }, [creditConfirmed]);
+  useEffect(() => {
+    if (!creditMode || creditConfirmed || !pending?.checkoutId) return;
+    let cancelled = false;
+    const run = () => void reconcileCreditPurchase(pending).then(() => { if (!cancelled) void refreshXCredits(); });
+    run();
+    const timer = setInterval(run, 6000);
+    const stop = setTimeout(() => clearInterval(timer), 120000);
+    return () => { cancelled = true; clearInterval(timer); clearTimeout(stop); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pending identity is stable for this return
+  }, [creditMode, creditConfirmed, pending?.checkoutId, creditPollCycle]);
 
   useEffect(() => {
     if (!creditMode || creditConfirmed) return;
