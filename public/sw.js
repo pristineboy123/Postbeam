@@ -15,9 +15,9 @@
  * Registered by src/components/PwaPrompt.tsx, production only.
  */
 
-const CACHE_NAME = "postbeam-v2";
+const CACHE_NAME = "postbeam-v1";
 const OFFLINE_URL = "/offline";
-const PRECACHE = [OFFLINE_URL, "/postbeam-logo.jpg", "/icons/icon-any-192-v2.png"];
+const PRECACHE = [OFFLINE_URL, "/postbeam-logo.jpg", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

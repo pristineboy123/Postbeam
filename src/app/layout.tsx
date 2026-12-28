@@ -4,7 +4,6 @@ import ChatWidget from "@/components/ChatWidget";
 import ReferralCapture from "@/components/ReferralCapture";
 import CookieConsent from "@/components/CookieConsent";
 import PwaPrompt from "@/components/PwaPrompt";
-import LaunchSplash from "@/components/LaunchSplash";
 import { ToastProvider } from "@/components/Toasts";
 import { UpgradeProvider } from "@/components/UpgradeModal";
 import "./globals.css";
@@ -44,7 +43,6 @@ export const metadata: Metadata = {
   description:
     "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
   applicationName: "Postbeam",
-  manifest: "/manifest.webmanifest?v=2",
   appleWebApp: {
     capable: true,
     title: "Postbeam",
@@ -54,9 +52,9 @@ export const metadata: Metadata = {
     "mobile-web-app-capable": "yes",
   },
   icons: {
-    icon: [{ url: "/icons/favicon-v2.png", type: "image/png", sizes: "64x64" }],
-    shortcut: ["/icons/favicon-v2.png"],
-    apple: [{ url: "/icons/apple-touch-icon-v2.png", type: "image/png", sizes: "180x180" }],
+    icon: [{ url: "/postbeam-logo.jpg", type: "image/jpeg" }],
+    shortcut: ["/postbeam-logo.jpg"],
+    apple: [{ url: "/postbeam-logo.jpg", type: "image/jpeg" }],
   },
   openGraph: {
     title: "Postbeam — Beam your videos to every platform",
@@ -105,7 +103,6 @@ export default function RootLayout({
         <ToastProvider>
           <UpgradeProvider>{children}</UpgradeProvider>
         </ToastProvider>
-        <LaunchSplash />
         <ReferralCapture />
         <ChatWidget />
         <PwaPrompt />
