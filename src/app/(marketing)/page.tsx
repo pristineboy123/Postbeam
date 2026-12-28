@@ -114,7 +114,7 @@ function PosterCard({
 }) {
   return (
     <article
-      className={`fade-up group relative aspect-[3/4] w-full overflow-hidden rounded-[2rem] bg-gradient-to-b ${poster.gradient} p-6 shadow-2xl shadow-black/60 sm:p-7 ring-1 ring-white/15 transition duration-300 hover:-translate-y-2 hover:rotate-0 ${poster.tilt} ${"comingSoon" in poster && poster.comingSoon ? "" : ""}`}
+      className={`fade-up group relative aspect-[3/4] w-full overflow-hidden rounded-[2rem] bg-gradient-to-b ${poster.gradient} p-4 shadow-2xl shadow-black/60 sm:p-7 ring-1 ring-white/15 transition duration-300 hover:-translate-y-2 hover:rotate-0 ${poster.tilt} ${"comingSoon" in poster && poster.comingSoon ? "" : ""}`}
       style={{ animationDelay: `${0.35 + index * 0.1}s` }}
     >
       <PosterVideo src={poster.video} poster={poster.videoPoster} title={poster.videoTitle} />
@@ -122,16 +122,16 @@ function PosterCard({
       <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/80 to-transparent" aria-hidden />
 
       <div className="relative flex h-full flex-col">
-        <div className="flex items-start justify-between">
-          <span className="drop-shadow-lg">
-            <PlatformIcon id={poster.id} size={44} />
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 drop-shadow-lg">
+            <PlatformIcon id={poster.id} size={28} />
           </span>
           {"comingSoon" in poster && poster.comingSoon ? (
-            <span className="rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-zinc-950 ring-1 ring-amber-200">
+            <span className="whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold leading-none text-zinc-950 ring-1 ring-amber-200">
               Coming soon
             </span>
           ) : (
-            <span className="rounded-full bg-black/40 px-3 py-1.5 text-xs font-medium text-white/90 ring-1 ring-white/20">
+            <span className="whitespace-nowrap rounded-full bg-black/40 px-2.5 py-1 text-[11px] font-medium leading-none text-white/90 ring-1 ring-white/20">
               {poster.views}
             </span>
           )}
@@ -139,10 +139,9 @@ function PosterCard({
 
         <div className="flex-1" />
 
-        <div>
-          <p className="text-sm font-medium text-white/80">{poster.videoTitle}</p>
-          <h3 className="mt-1 text-3xl font-bold tracking-tight text-white">{poster.name}</h3>
-          <p className="mt-1 text-base text-white/85">{poster.benefit}</p>
+        <div className="min-w-0">
+          <p className="truncate whitespace-nowrap text-sm font-semibold text-white drop-shadow" title={poster.videoTitle}>{poster.videoTitle}</p>
+          <p className="mt-1 truncate whitespace-nowrap text-sm text-white/85 drop-shadow">{poster.benefit}</p>
           <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/25">
             <div className="h-full w-2/3 rounded-full bg-white" />
           </div>

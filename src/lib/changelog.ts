@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Cleaner platform cards on the landing page",
+    tag: "Improved",
+    points: [
+      "Each platform card now has a smaller logo at the top-left with the views beside it, the video title on one straight line, and the write-up under it on one straight line. The platform name text is gone — the logo says it.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "What's new shrinks after 3 seconds",
     tag: "Improved",
     points: [
