@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "More space on Dashboard phones",
+    tag: "Improved",
+    points: [
+      "On phones, there is now clear space between the + Create post / credits buttons and the Scheduled and Posted boxes below them. Larger screens are unchanged.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Create post first on Dashboard phones",
     tag: "Improved",
     points: [
