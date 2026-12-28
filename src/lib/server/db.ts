@@ -5,6 +5,7 @@ import { normalizePlan, PLAN_RANK, type PlanId } from "../features";
 import type { PostbeamSession } from "./auth";
 import { creditPurchasePriceUsd } from "../xCredits";
 import { normalizeBachsAmountUsd } from "./bachsShared";
+import { computeGrantExpiry, grantIsActive, resolveEffectivePlan, type PlanSource } from "../planGrant";
 
 export interface MemberRow {
   id: string;
@@ -22,6 +23,12 @@ export interface MemberRow {
   referralCode: string | null;
   rewardPlan: string | null;
   rewardUntil: string | null;
+  grantedPlan: string | null;
+  grantUntil: string | null;
+  grantGrantedAt: string | null;
+  grantGrantedBy: string | null;
+  planSource: PlanSource;
+  planUntil: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -80,6 +87,10 @@ async function ensureMembersTable(
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS members_referral_code_idx ON members (referral_code) WHERE referral_code IS NOT NULL`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS reward_plan TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS reward_until TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS granted_plan TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_until TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_granted_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_granted_by TEXT`;
       await sql`
         CREATE TABLE IF NOT EXISTS referrals (
           id TEXT PRIMARY KEY,
@@ -264,20 +275,25 @@ export async function upsertMember(
   return (await upsertMemberDetailed(session)).ok;
 }
 
-export function effectivePlanOf(row: {
+export function effectivePlanDetailsOf(row: {
   plan?: unknown; reward_plan?: unknown; reward_until?: unknown;
   rewardPlan?: unknown; rewardUntil?: unknown;
-}): PlanId {
-  const paid = normalizePlan(row.plan);
-  const rewardRaw = row.reward_plan ?? row.rewardPlan;
-  const untilRaw = row.reward_until ?? row.rewardUntil;
-  const until = untilRaw instanceof Date ? untilRaw.getTime()
-    : untilRaw ? new Date(String(untilRaw)).getTime() : 0;
-  if (rewardRaw && until > Date.now()) {
-    const reward = normalizePlan(rewardRaw);
-    return PLAN_RANK[reward] > PLAN_RANK[paid] ? reward : paid;
-  }
-  return paid;
+  granted_plan?: unknown; grant_until?: unknown;
+  grantedPlan?: unknown; grantUntil?: unknown; email?: unknown;
+}): { plan: PlanId; source: PlanSource; until: string | null } {
+  const resolved = resolveEffectivePlan({
+    paidPlan: row.plan,
+    rewardPlan: row.reward_plan ?? row.rewardPlan,
+    rewardUntil: row.reward_until ?? row.rewardUntil,
+    grantedPlan: row.granted_plan ?? row.grantedPlan,
+    grantUntil: row.grant_until ?? row.grantUntil,
+    isOwner: String(row.email ?? "").toLowerCase() === OWNER_EMAIL.toLowerCase(),
+  });
+  return { plan: resolved.plan as PlanId, source: resolved.source, until: resolved.until };
+}
+
+export function effectivePlanOf(row: Parameters<typeof effectivePlanDetailsOf>[0]): PlanId {
+  return effectivePlanDetailsOf(row).plan;
 }
 
 export async function listMembers(): Promise<MemberRow[]> {
@@ -285,39 +301,10 @@ export async function listMembers(): Promise<MemberRow[]> {
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
-    id: String(row.id),
-    email: String(row.email),
-    name: String(row.name ?? ""),
-    avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
-    plan: effectivePlanOf(row),
-    paidPlan: String(row.plan ?? "free"),
-    referralCode: row.referral_code ? String(row.referral_code) : null,
-    rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
-    rewardUntil: row.reward_until instanceof Date ? row.reward_until.toISOString() : row.reward_until ? String(row.reward_until) : null,
-    status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
-    role: row.role === "admin" ? "admin" : "member",
-    blocked: Boolean(row.blocked),
-    blockReason: row.block_reason ? String(row.block_reason) : null,
-    credits: Number(row.credits ?? 0),
-    xCredits: Number(row.x_credits ?? 0),
-    connectionsResetAt: row.connections_reset_at instanceof Date
-      ? row.connections_reset_at.toISOString()
-      : row.connections_reset_at ? String(row.connections_reset_at) : null,
-    createdAt:
-      row.created_at instanceof Date
-        ? row.created_at.toISOString()
-        : String(row.created_at ?? ""),
-    lastSeenAt:
-      row.last_seen_at instanceof Date
-        ? row.last_seen_at.toISOString()
-        : row.last_seen_at
-          ? String(row.last_seen_at)
-          : null,
-  }));
+  return rows.map(mapMember);
 }
 
 export async function deleteMember(id: string, email: string): Promise<boolean> {
@@ -342,6 +329,12 @@ function mapMember(row: Record<string, unknown>): MemberRow {
     referralCode: row.referral_code ? String(row.referral_code) : null,
     rewardPlan: row.reward_plan ? String(row.reward_plan) : null,
     rewardUntil: row.reward_until instanceof Date ? row.reward_until.toISOString() : row.reward_until ? String(row.reward_until) : null,
+    grantedPlan: row.granted_plan ? String(row.granted_plan) : null,
+    grantUntil: iso(row.grant_until),
+    grantGrantedAt: iso(row.grant_granted_at),
+    grantGrantedBy: row.grant_granted_by ? String(row.grant_granted_by) : null,
+    planSource: effectivePlanDetailsOf(row).source,
+    planUntil: effectivePlanDetailsOf(row).until,
     status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
     role: row.role === "admin" ? "admin" : "member",
     blocked: Boolean(row.blocked),
@@ -356,14 +349,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -377,10 +370,11 @@ export async function isAdminSession(session: PostbeamSession | null, ownerEmail
 export type MemberAction =
   | "set-plan" | "block" | "unblock" | "delete" | "grant-admin"
   | "revoke-admin" | "reset-connections" | "send-notice"
-  | "adjust-x-credits" | "refund-record";
+  | "adjust-x-credits" | "refund-record" | "remove-plan-grant";
 
 export async function applyMemberAction(
   memberId: string | null, action: MemberAction, value: Record<string, unknown>,
+  actorEmail?: string | null,
 ): Promise<{ ok: boolean; error: string | null }> {
   const sql = getSql();
   if (!sql) return { ok: false, error: "DATABASE_URL is not set on the server." };
@@ -398,11 +392,39 @@ export async function applyMemberAction(
     }
     switch (action) {
       case "set-plan": {
+        // Owner plan grant: a layer above the paid/referral plan with an
+        // optional duration. It never overwrites members.plan (the Bachs
+        // paid plan), so expiry falls back automatically on read.
         const plan = String(value.plan ?? "");
         if (!["free", "basic", "creator", "professional"].includes(plan)) return { ok: false, error: "Unknown plan." };
-        await sql`UPDATE members SET plan = ${plan} WHERE id = ${memberId}`;
-        await evaluateReferralsForInvitee(memberId).catch(() => null); break;
+        if (plan === "free") {
+          await sql`UPDATE members SET granted_plan = NULL, grant_until = NULL, grant_granted_at = NULL, grant_granted_by = NULL WHERE id = ${memberId}`;
+          break;
+        }
+        const paid = normalizePlan(target.paidPlan);
+        if (PLAN_RANK[plan as PlanId] < PLAN_RANK[paid]) {
+          return { ok: false, error: `They already pay for a higher plan (${paid}). A grant cannot lower them below their paid plan — remove the grant or pick a higher plan.` };
+        }
+        const extending = value.extend === true;
+        if (extending && grantIsActive(target.grantedPlan, target.grantUntil) && !target.grantUntil) {
+          return { ok: false, error: "Their current grant has no expiry, so there is nothing to extend." };
+        }
+        const expiry = computeGrantExpiry({
+          permanent: value.permanent,
+          durationDays: value.durationDays,
+          expiresAt: value.expiresAt,
+          extendFrom: extending ? target.grantUntil : null,
+        });
+        if (!expiry.ok) return { ok: false, error: expiry.error };
+        await sql`
+          UPDATE members SET granted_plan = ${plan}, grant_until = ${expiry.until},
+            grant_granted_at = now(), grant_granted_by = ${actorEmail?.toLowerCase() ?? OWNER_EMAIL.toLowerCase()}
+          WHERE id = ${memberId}`;
+        break;
       }
+      case "remove-plan-grant":
+        await sql`UPDATE members SET granted_plan = NULL, grant_until = NULL, grant_granted_at = NULL, grant_granted_by = NULL WHERE id = ${memberId}`;
+        break;
       case "block":
         await sql`UPDATE members SET blocked = true, block_reason = ${String(value.reason ?? "") || null}, status = 'Blocked' WHERE id = ${memberId}`; break;
       case "unblock":
@@ -1438,6 +1460,8 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
       inv.name AS inviter_name, inv.email AS inviter_email, inv.avatar_url AS inviter_avatar_url,
       inv.plan AS inviter_paid_plan, inv.reward_plan AS inviter_reward_plan,
       inv.reward_until AS inviter_reward_until,
+      inv.granted_plan AS inviter_granted_plan, inv.grant_until AS inviter_grant_until,
+      inv.email AS inviter_email_for_plan,
       COALESCE(m.name, '') AS invitee_name, m.avatar_url AS invitee_avatar_url, COALESCE(m.plan, 'free') AS invitee_current_plan
     FROM referrals r
     JOIN members inv ON inv.id = r.inviter_id
@@ -1464,6 +1488,9 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
           plan: row.inviter_paid_plan,
           reward_plan: row.inviter_reward_plan,
           reward_until: row.inviter_reward_until,
+          granted_plan: row.inviter_granted_plan,
+          grant_until: row.inviter_grant_until,
+          email: row.inviter_email_for_plan,
         }),
         paidPlan: String(row.inviter_paid_plan ?? "free"),
       };

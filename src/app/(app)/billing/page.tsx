@@ -27,6 +27,7 @@ import {
 import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
 import { useSession } from "@/lib/useSession";
+import { grantCountdown } from "@/lib/planGrant";
 import { PLATFORMS } from "@/lib/types";
 import { useCurrency } from "@/lib/currency";
 import CurrencySelector from "@/components/CurrencySelector";
@@ -149,7 +150,13 @@ export default function BillingPage() {
       .catch(() => undefined);
   }, []);
 
-  const isPaid = current.pricePerMonth > 0;
+  const paidPlanId = (session?.paidPlan && session.paidPlan !== "free" ? session.paidPlan : "free") as PlanId;
+  const hasPaidPlan = paidPlanId !== "free";
+  const isPaid = hasPaidPlan;
+  const grantedUntil = session?.planSource === "granted" ? session.grantUntil : null;
+  const planUntilLabel = session?.planUntil
+    ? new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+    : null;
   const showRetention = billing?.retentionEligible === true && !retentionOffer;
 
   function startCancel() {
@@ -263,7 +270,13 @@ export default function BillingPage() {
             <span className="ml-2 text-sm font-normal text-zinc-500">
               {isOwner
                 ? "Every platform and Pro feature, free for the creator account"
-                : current.pricePerMonth === 0
+                : session?.planSource === "granted"
+                  ? grantedUntil
+                    ? `Included until ${planUntilLabel} (${grantCountdown(grantedUntil)}) — no charge for this plan`
+                    : "Included for you — no charge for this plan"
+                  : session?.planSource === "referral" && planUntilLabel
+                    ? `Free referral reward until ${planUntilLabel}`
+                    : current.pricePerMonth === 0
                   ? `${formatMoney(0)} / month`
                   : currentPeriod === "yearly"
                     ? `${formatMoney(yearlyPrice(current))} / year (${formatMoney(yearlyMonthlyEquivalent(current))}/month, billed yearly)`
@@ -294,12 +307,12 @@ export default function BillingPage() {
               Manage subscription
             </h2>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {current.name} · {currentPeriod} billing. Cancel anytime —
+              {planInfo(paidPlanId).name} · {currentPeriod} billing. Cancel anytime —
               you keep the plan until the end of the paid period.
             </p>
             {billing?.cancelAtPeriodEnd && (
               <p className="mt-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-300">
-                Cancellation scheduled — you keep {current.name} until{" "}
+                Cancellation scheduled — you keep {planInfo(paidPlanId).name} until{" "}
                 {billing.currentPeriodEnd
                   ? new Date(billing.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
                   : "the end of the paid period"}

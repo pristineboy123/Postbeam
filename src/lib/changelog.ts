@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Plans can be given for a limited time",
+    tag: "New",
+    points: [
+      "Postbeam can now give a member Starter, Creator or Pro for a set time — 1 week, 2 weeks, 1, 2, 3 or 6 months, 1 year, a custom number of days or date, or with no expiry. The grant can be extended, changed or removed at any time.",
+      "Admin member details no longer show Account credits — only X credits remain there.",
+      "When the time runs out, the member automatically returns to their previous paid, referral or Free plan. A granted plan never replaces or cancels a paid subscription, and members see honestly in Billing and on the Dashboard which plan they are on and until when.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Simpler credits in Billing",
     tag: "Improved",
     points: [

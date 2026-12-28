@@ -14,6 +14,10 @@ export interface SessionState {
   paidPlan?: string | null;
   rewardPlan?: string | null;
   rewardUntil?: string | null;
+  grantedPlan?: string | null;
+  grantUntil?: string | null;
+  planSource?: string | null;
+  planUntil?: string | null;
   referralCode?: string | null;
   billingPeriod?: string | null;
   paymentsCount?: number;

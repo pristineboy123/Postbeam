@@ -20,6 +20,8 @@ import { fetchSupportTickets, postSupportTicketAction, type SupportTicket, type 
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
+import { GRANT_DURATION_PRESETS, grantCountdown, grantIsActive } from "@/lib/planGrant";
+import { PLAN_RANK } from "@/lib/features";
 
 interface AdminMember {
   id: string;
@@ -36,6 +38,12 @@ interface AdminMember {
   paidPlan?: string;
   rewardPlan?: string | null;
   rewardUntil?: string | null;
+  grantedPlan?: string | null;
+  grantUntil?: string | null;
+  grantGrantedAt?: string | null;
+  grantGrantedBy?: string | null;
+  planSource?: string;
+  planUntil?: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -203,6 +211,10 @@ export default function AdminPage() {
   const [referralsLoading, setReferralsLoading] = useState(true);
   const [referralsUpdatedAt, setReferralsUpdatedAt] = useState<string | null>(null);
   const [openReferralId, setOpenReferralId] = useState<string | null>(null);
+  const [grantPlan, setGrantPlan] = useState<PlanId>("professional");
+  const [grantDuration, setGrantDuration] = useState<string>("1-month");
+  const [grantCustomDays, setGrantCustomDays] = useState<string>("45");
+  const [grantCustomDate, setGrantCustomDate] = useState<string>("");
 
   const refreshReferrals = useCallback(async () => {
     try {
@@ -248,6 +260,15 @@ export default function AdminPage() {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [isAdmin, refreshMembers]);
+
+  useEffect(() => {
+    const member = (membersData?.members ?? []).find((m) => m.id === selectedId);
+    if (member?.grantedPlan && member.grantedPlan !== "free") {
+      setGrantPlan(member.grantedPlan as PlanId);
+    }
+    // Only when the selected member changes, not on every refresh.
+    // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  }, [selectedId]);
 
   const refreshTickets = useCallback(async () => {
     try {
@@ -723,6 +744,12 @@ export default function AdminPage() {
                     </td>
                     <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
                       {planName}
+                      {member.planSource && member.planSource !== "free" && (
+                        <span className="block text-xs text-zinc-500">
+                          {member.planSource === "owner" ? "owner" : member.planSource}
+                          {member.planUntil ? ` · until ${new Date(member.planUntil).toLocaleDateString()} (${grantCountdown(member.planUntil)})` : member.planSource === "granted" ? " · no expiry" : ""}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
                       {joined}
@@ -763,12 +790,13 @@ export default function AdminPage() {
               {[
                 ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
                 ["Paid plan", PLANS.find((pl) => pl.id === (selectedMember.paidPlan ?? selectedMember.plan))?.name ?? selectedMember.plan],
+                ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? "Paid (Bachs)" : "Free"],
+                ["Granted plan", selectedMember.grantedPlan ? grantIsActive(selectedMember.grantedPlan, selectedMember.grantUntil) ? `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan}${selectedMember.grantUntil ? ` until ${new Date(selectedMember.grantUntil).toLocaleDateString()} (${grantCountdown(selectedMember.grantUntil)})` : " — no expiry"}` : `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan} — expired ${selectedMember.grantUntil ? new Date(selectedMember.grantUntil).toLocaleDateString() : ""}` : "None"],
                 ["Referral reward", selectedMember.rewardPlan && selectedMember.rewardUntil && new Date(selectedMember.rewardUntil).getTime() > Date.now() ? `Free ${PLANS.find((pl) => pl.id === selectedMember.rewardPlan)?.name ?? selectedMember.rewardPlan} until ${new Date(selectedMember.rewardUntil).toLocaleDateString()}` : "None"],
                 ["Role", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.role],
                 ["Status", selectedMember.blocked ? `Blocked${selectedMember.blockReason ? ` — ${selectedMember.blockReason}` : ""}` : selectedMember.status],
                 ["Joined", selectedMember.createdAt ? new Date(selectedMember.createdAt).toLocaleDateString() : "—"],
                 ["Last seen", selectedMember.lastSeenAt ? new Date(selectedMember.lastSeenAt).toLocaleString() : "—"],
-                ["Account credits", formatMoney(selectedMember.credits)],
                 ["X credits", `${selectedMember.xCredits ?? 0} credits`],
               ].map(([k, v]) => (
                 <div key={k}>
@@ -780,15 +808,91 @@ export default function AdminPage() {
             {actionMsg && <p className="mt-3 rounded-lg bg-zinc-900/[0.04] px-3 py-2 text-sm dark:bg-white/[0.06]" role="status">{actionMsg}</p>}
             {isOwner && selectedMember.email.toLowerCase() !== ownerEmail ? (
               <div className="mt-5 space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Plan</span>
-                  {PLANS.map((pl) => (
-                    <button key={pl.id} type="button" disabled={actionBusy || selectedMember.plan === pl.id}
-                      onClick={() => void runAction("set-plan", { plan: pl.id }, `Set ${selectedMember.email} to ${pl.name}?`)}
-                      className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-white/15">
-                      {pl.name}
+                <div className="rounded-xl border border-zinc-900/10 p-3 dark:border-white/10">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Give a plan (with a time limit)</p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                    A granted plan sits on top of what they pay for. When the time runs out they automatically return to their paid/referral/Free plan — no action needed. It never cancels or replaces a Bachs subscription.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-end gap-2">
+                    <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      Plan
+                      <select value={grantPlan} onChange={(e) => setGrantPlan(e.target.value as PlanId)}
+                        className="mt-1 block rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15">
+                        {PLANS.filter((pl) => pl.id !== "free").map((pl) => (
+                          <option key={pl.id} value={pl.id} disabled={PLAN_RANK[pl.id] < PLAN_RANK[(selectedMember.paidPlan ?? "free") as PlanId]}>
+                            {pl.name}{PLAN_RANK[pl.id] < PLAN_RANK[(selectedMember.paidPlan ?? "free") as PlanId] ? " (below their paid plan)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      For how long
+                      <select value={grantDuration} onChange={(e) => setGrantDuration(e.target.value)}
+                        className="mt-1 block rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15">
+                        {GRANT_DURATION_PRESETS.map((d) => (
+                          <option key={d.id} value={d.id}>{d.label}</option>
+                        ))}
+                        <option value="custom-days">Custom days…</option>
+                        <option value="custom-date">Until a date…</option>
+                        <option value="permanent">No expiry (permanent)</option>
+                      </select>
+                    </label>
+                    {grantDuration === "custom-days" && (
+                      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        Days
+                        <input type="number" min={1} max={3650} value={grantCustomDays}
+                          onChange={(e) => setGrantCustomDays(e.target.value)}
+                          className="mt-1 block w-24 rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+                      </label>
+                    )}
+                    {grantDuration === "custom-date" && (
+                      <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                        Expiry date
+                        <input type="date" value={grantCustomDate}
+                          onChange={(e) => setGrantCustomDate(e.target.value)}
+                          className="mt-1 block rounded-lg border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+                      </label>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" disabled={actionBusy}
+                      onClick={() => {
+                        const preset = GRANT_DURATION_PRESETS.find((d) => d.id === grantDuration);
+                        const value: Record<string, unknown> = { plan: grantPlan };
+                        let howLong = "";
+                        if (grantDuration === "permanent") { value.permanent = true; howLong = "with no expiry"; }
+                        else if (grantDuration === "custom-days") { value.durationDays = Number(grantCustomDays); howLong = `for ${grantCustomDays} days from today`; }
+                        else if (grantDuration === "custom-date") {
+                          if (!grantCustomDate) { setActionMsg("Pick an expiry date first."); return; }
+                          value.expiresAt = new Date(`${grantCustomDate}T23:59:59`).toISOString();
+                          howLong = `until ${new Date(`${grantCustomDate}T12:00:00`).toLocaleDateString()}`;
+                        } else if (preset) { value.durationDays = preset.days; howLong = `for ${preset.label} from today`; }
+                        void runAction("set-plan", value, `Give ${selectedMember.email} ${PLANS.find((pl) => pl.id === grantPlan)?.name} ${howLong}? After that they return to their previous plan automatically.`);
+                      }}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+                      Grant / change plan
                     </button>
-                  ))}
+                    {grantIsActive(selectedMember.grantedPlan, selectedMember.grantUntil) && selectedMember.grantUntil && grantDuration !== "permanent" && grantDuration !== "custom-date" && (
+                      <button type="button" disabled={actionBusy}
+                        onClick={() => {
+                          const preset = GRANT_DURATION_PRESETS.find((d) => d.id === grantDuration);
+                          const days = grantDuration === "custom-days" ? Number(grantCustomDays) : preset?.days;
+                          if (!days) return;
+                          void runAction("set-plan", { plan: grantPlan, durationDays: days, extend: true },
+                            `Extend ${selectedMember.email}'s ${PLANS.find((pl) => pl.id === grantPlan)?.name} grant by ${days} days from its current expiry (${new Date(selectedMember.grantUntil as string).toLocaleDateString()})?`);
+                        }}
+                        className="rounded-lg border border-red-500/40 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50 dark:text-red-300">
+                        Extend current grant
+                      </button>
+                    )}
+                    {selectedMember.grantedPlan && (
+                      <button type="button" disabled={actionBusy}
+                        onClick={() => void runAction("remove-plan-grant", {}, `Remove the granted plan from ${selectedMember.email}? They keep their paid/referral/Free plan.`)}
+                        className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">
+                        Remove grant
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {selectedMember.blocked ? (

@@ -3,7 +3,7 @@ import { getGoogleAuthConfig, isOwnerSession, readSession } from "@/lib/server/a
 import { applyMemberAction, type MemberAction } from "@/lib/server/db";
 import { assertSameOrigin } from "@/lib/server/youtube";
 
-const ACTIONS: MemberAction[] = ["set-plan","block","unblock","delete","grant-admin","revoke-admin","reset-connections","send-notice","adjust-x-credits","refund-record"];
+const ACTIONS: MemberAction[] = ["set-plan","block","unblock","delete","grant-admin","revoke-admin","reset-connections","send-notice","adjust-x-credits","refund-record","remove-plan-grant"];
 
 export async function POST(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unknown action." }, { status: 400 });
   }
   const result = await applyMemberAction(
-    body.memberId ?? null, body.action as MemberAction, body.value ?? {},
+    body.memberId ?? null, body.action as MemberAction, body.value ?? {}, session?.email ?? null,
   );
   return NextResponse.json(result, { status: result.ok ? 200 : 400, headers: { "Cache-Control": "no-store" } });
 }
