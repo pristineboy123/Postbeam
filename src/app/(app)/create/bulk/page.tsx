@@ -18,6 +18,7 @@ import {
   unconnectedSelected,
 } from "@/lib/platformConnections";
 import { useFacebookPageLabel } from "@/lib/useFacebookPage";
+import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
@@ -69,6 +70,7 @@ export default function BulkCreatePage() {
 
   const [items, setItems] = useState<BulkItem[]>([]);
   const facebookPageLabel = useFacebookPageLabel();
+  const linkedinConfigured = useLinkedInConfigured();
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
@@ -152,6 +154,10 @@ export default function BulkCreatePage() {
   });
 
   function togglePlatform(id: PlatformId) {
+    if (id === "linkedin" && !linkedinConfigured && !platforms.includes(id)) {
+      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+      return;
+    }
     if (promptIfLocked(id, platforms.includes(id))) return;
     setPlatforms((current) =>
       current.includes(id)
@@ -422,7 +428,7 @@ export default function BulkCreatePage() {
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon);
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (

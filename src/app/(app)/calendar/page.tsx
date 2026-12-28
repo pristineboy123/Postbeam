@@ -10,6 +10,7 @@ import { deletePost, savePosts, updatePost } from "@/lib/store";
 import { PLATFORMS, type PlatformId, type ScheduledPost } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
+import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { isPartiallyPosted, PlatformBadge, PublishResultsList, StatusBadge } from "@/components/ui";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
@@ -22,6 +23,7 @@ export default function CalendarPage() {
   const profile = useProfile();
   const { toast } = useToasts();
   const planId = usePlan();
+  const linkedinConfigured = useLinkedInConfigured();
   const { promptIfLocked } = useUpgradePrompt();
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -183,6 +185,7 @@ export default function CalendarPage() {
   }
 
   function toggleEditPlatform(id: PlatformId) {
+    if (id === "linkedin" && !linkedinConfigured && !editPlatforms.includes(id)) return;
     if (promptIfLocked(id, editPlatforms.includes(id))) return;
     setEditPlatforms((cur) =>
       cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
@@ -586,7 +589,7 @@ export default function CalendarPage() {
                             </p>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
                               {PLATFORMS.map((platform) => {
-                                const comingSoon = Boolean(platform.comingSoon);
+                                const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
                                 const selected =
                                   !comingSoon && editPlatforms.includes(platform.id);
                                 const locked =

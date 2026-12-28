@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "LinkedIn personal-profile posting built for Pro",
+    tag: "New",
+    points: [
+      "LinkedIn is built into Postbeam for Pro members: connect your personal profile in Accounts, then post now, schedule, or bulk-schedule videos to your profile alongside the other platforms, with each platform's result shown separately. Company Page posting is not included — that needs separate LinkedIn approval.",
+      "Connect opens as soon as the LinkedIn developer app keys are added on the server; until then the LinkedIn card honestly shows the setup step and LinkedIn cannot be selected in Create. LinkedIn access lasts about 60 days, so Postbeam warns you to reconnect before it expires.",
+      "X stays coming soon and on hold.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Plans can be given for a limited time",
     tag: "New",
     points: [

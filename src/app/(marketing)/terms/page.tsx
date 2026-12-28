@@ -23,7 +23,7 @@ export default function TermsPage() {
         </>
       }
       summary={[
-        "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon.",
+        "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram, Facebook and LinkedIn. X is coming soon.",
         "You sign in with Google (Apple sign-in is coming soon) — there are no Postbeam passwords.",
         "Plans: Free, Starter $8/month ($1 for your first month), Creator $21/month, Pro $50/month. Yearly billing is 40% off. Cancel anytime.",
         "Your videos are yours. You give us permission to publish them only where and when you tell us to.",
@@ -45,11 +45,12 @@ export default function TermsPage() {
                 connected — shows your posts&apos; analytics in one dashboard.
               </p>
               <p>
-                The live platforms are <strong>YouTube, TikTok, Instagram and
-                Facebook</strong>. <strong>X and LinkedIn are coming
-                soon</strong>: they are shown in the app with a &ldquo;coming
-                soon&rdquo; badge, cannot be posted to yet, and are not part of
-                any plan until they launch (Pro will include them at
+                The live platforms are <strong>YouTube, TikTok, Instagram,
+                Facebook and LinkedIn</strong> (LinkedIn posts to your
+                personal profile and is included in Pro). <strong>X is coming
+                soon</strong>: it is shown in the app with a &ldquo;coming
+                soon&rdquo; badge, cannot be posted to yet, and is not part of
+                any plan until it launches (Pro will include it at
                 launch).
               </p>
               <p>
@@ -107,8 +108,8 @@ export default function TermsPage() {
                 </li>
                 <li>
                   <strong>Pro</strong> — $50/month. All 4 video
-                  platforms plus pro features; X and LinkedIn included when
-                  they launch.
+                  platforms plus LinkedIn personal-profile posting and pro
+                  features; X included when it launches.
                 </li>
               </ul>
               <p>
@@ -304,7 +305,7 @@ export default function TermsPage() {
           body: (
             <p>
               We will update these terms as Postbeam launches new pieces
-              (platform connections, billing, X and LinkedIn) and change
+              (platform connections, billing, X) and change
               the effective date at the top. For significant changes we will
               announce them in the app or by email, and continuing to use
               Postbeam after a change means you accept the updated terms.

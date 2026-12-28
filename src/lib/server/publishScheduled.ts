@@ -34,6 +34,12 @@ import {
   type InstagramConnection,
 } from "./instagram";
 import { publishInstagramFromBlob } from "./instagramBlob";
+import {
+  ensureFreshLinkedInConnection,
+  getLinkedInConfig,
+  type LinkedInConnection,
+} from "./linkedin";
+import { publishLinkedInFromBlob } from "./linkedinBlob";
 import { planTikTokChunkRanges } from "../tiktokChunks";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -319,11 +325,33 @@ async function publishInstagram(request: NextRequest, post: ScheduledPostRow): P
     : base;
 }
 
+async function publishLinkedIn(request: NextRequest, post: ScheduledPostRow): Promise<string> {
+  const config = getLinkedInConfig(request);
+  if (!config.configured) throw new Error("LinkedIn is not configured on Postbeam yet — the owner still needs to add the LinkedIn developer app keys.");
+  const stored = await loadPlatformConnection<LinkedInConnection>(post.memberId, "linkedin");
+  if (!stored) throw new Error("LinkedIn is not connected for scheduled posting. Open Accounts and reconnect LinkedIn once.");
+  const { connection, changed } = await ensureFreshLinkedInConnection(config, stored);
+  if (changed) await savePlatformConnection(post.memberId, "linkedin", connection, connection.user.name);
+  const size = post.videoSize ?? 0;
+  if (!size || !post.videoPathname) throw new Error("The scheduled video is missing. Please schedule it again.");
+  const commentary = post.caption ? `${post.title}\n\n${post.caption}` : post.title;
+  const url = await publishLinkedInFromBlob(config, connection, {
+    title: post.title,
+    commentary: commentary.slice(0, 3000),
+    videoPathname: post.videoPathname,
+    fileSize: size,
+  });
+  return post.thumbnailPathname
+    ? `${url} · thumbnail not set (LinkedIn cover comes from the video — no uploaded-cover option)`
+    : url;
+}
+
 const PUBLISHERS: Partial<Record<PlatformId, (r: NextRequest, p: ScheduledPostRow) => Promise<string>>> = {
   youtube: publishYouTube,
   tiktok: publishTikTok,
   facebook: publishFacebook,
   instagram: publishInstagram,
+  linkedin: publishLinkedIn,
 };
 
 export interface SchedulerSummary {

@@ -1,11 +1,12 @@
 import type { PlatformId } from "@/lib/types";
 
-/** Platforms a member can actually link today (X / LinkedIn are coming soon). */
+/** Platforms a member can actually link today (X is coming soon). */
 export const CONNECTABLE_PLATFORMS: PlatformId[] = [
   "youtube",
   "tiktok",
   "instagram",
   "facebook",
+  "linkedin",
 ];
 
 /** Direct connect flow per platform (same links the Accounts page uses). */
@@ -14,6 +15,7 @@ export const CONNECT_HREFS: Partial<Record<PlatformId, string>> = {
   tiktok: "/api/auth/tiktok/start",
   facebook: "/api/auth/meta/start?platform=facebook",
   instagram: "/api/auth/instagram/start",
+  linkedin: "/api/auth/linkedin/start",
 };
 
 export type ConnectionMap = Partial<Record<PlatformId, boolean>>;
@@ -43,11 +45,12 @@ async function fetchStatus(url: string): Promise<StatusResponse | null> {
  * "not connected" popup.
  */
 export async function fetchPlatformConnections(): Promise<ConnectionMap> {
-  const [youtube, tiktok, meta, instagram] = await Promise.all([
+  const [youtube, tiktok, meta, instagram, linkedin] = await Promise.all([
     fetchStatus("/api/auth/youtube/status"),
     fetchStatus("/api/auth/tiktok/status"),
     fetchStatus("/api/auth/meta/status"),
     fetchStatus("/api/auth/instagram/status"),
+    fetchStatus("/api/auth/linkedin/status"),
   ]);
 
   const map: ConnectionMap = {};
@@ -66,6 +69,7 @@ export async function fetchPlatformConnections(): Promise<ConnectionMap> {
     map.instagram =
       instagram.connected === true && Boolean(instagram.instagram);
   }
+  if (linkedin) map.linkedin = linkedin.connected === true;
   return map;
 }
 

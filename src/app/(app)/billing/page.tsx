@@ -60,7 +60,7 @@ export default function BillingPage() {
   const [lockedPlatform, setLockedPlatform] = useState<PlatformId | null>(null);
   useEffect(() => {
     const locked = new URLSearchParams(window.location.search).get("locked");
-    if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook") {
+    if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook" || locked === "linkedin") {
       setLockedPlatform(locked);
     }
   }, []);
@@ -414,8 +414,8 @@ export default function BillingPage() {
       <p className="mt-4 text-center text-xs text-zinc-500">
         Prices convert automatically to your region&apos;s currency —
         change it with the selector above. Yearly saves 40%, billed once
-        a year. X and LinkedIn are coming soon and will be included in
-        Pro at launch. Cancel anytime — you keep the plan until
+        a year. LinkedIn personal-profile posting is included in Pro;
+        X is coming soon and will be included in Pro at launch. Cancel anytime — you keep the plan until
         the end of the paid period.
       </p>
 

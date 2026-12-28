@@ -83,7 +83,8 @@ function tokenMaterial(providerSecret: string): string {
     providerSecret ||
     cleanEnv(process.env.YOUTUBE_CLIENT_SECRET) ||
     cleanEnv(process.env.META_APP_SECRET) ||
-    cleanEnv(process.env.TIKTOK_CLIENT_SECRET)
+    cleanEnv(process.env.TIKTOK_CLIENT_SECRET) ||
+    cleanEnv(process.env.LINKEDIN_CLIENT_SECRET)
   );
 }
 

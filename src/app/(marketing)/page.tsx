@@ -13,6 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import PlatformIcon from "@/components/PlatformIcon";
 import PosterVideo from "@/components/PosterVideo";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
+import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { GOOGLE_SIGN_IN_URL, signOut, useSession } from "@/lib/useSession";
 
 function GoogleIcon() {
@@ -112,9 +113,11 @@ function PosterCard({
   poster: (typeof POSTERS)[number];
   index: number;
 }) {
+  const linkedinConfigured = useLinkedInConfigured();
+  const comingSoon = "comingSoon" in poster && poster.comingSoon && !(poster.id === "linkedin" && linkedinConfigured);
   return (
     <article
-      className={`fade-up group relative aspect-[3/4] w-full overflow-hidden rounded-[2rem] bg-gradient-to-b ${poster.gradient} p-4 shadow-2xl shadow-black/60 sm:p-7 ring-1 ring-white/15 transition duration-300 hover:-translate-y-2 hover:rotate-0 ${poster.tilt} ${"comingSoon" in poster && poster.comingSoon ? "" : ""}`}
+      className={`fade-up group relative aspect-[3/4] w-full overflow-hidden rounded-[2rem] bg-gradient-to-b ${poster.gradient} p-4 shadow-2xl shadow-black/60 sm:p-7 ring-1 ring-white/15 transition duration-300 hover:-translate-y-2 hover:rotate-0 ${poster.tilt} ${comingSoon ? "" : ""}`}
       style={{ animationDelay: `${0.35 + index * 0.1}s` }}
     >
       <PosterVideo src={poster.video} poster={poster.videoPoster} title={poster.videoTitle} />
@@ -126,7 +129,7 @@ function PosterCard({
           <span className="shrink-0 drop-shadow-lg">
             <PlatformIcon id={poster.id} size={28} />
           </span>
-          {"comingSoon" in poster && poster.comingSoon ? (
+          {comingSoon ? (
             <span className="whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold leading-none text-zinc-950 ring-1 ring-amber-200">
               Coming soon
             </span>
@@ -164,7 +167,7 @@ const FEATURES = [
   },
   {
     title: "One calendar for everything",
-    text: "See your whole week across YouTube, TikTok, Instagram and Facebook in a single view — X and LinkedIn coming soon.",
+    text: "See your whole week across YouTube, TikTok, Instagram, Facebook and LinkedIn in a single view — X coming soon.",
     icon: "▦",
   },
 ];
@@ -251,7 +254,7 @@ function AuthBanner() {
 const BENEFITS = [
   {
     title: "4 platforms, one upload",
-    text: "YouTube, TikTok, Instagram and Facebook from a single video, title and caption — instead of re-uploading the same Short four times. X and LinkedIn are coming soon.",
+    text: "YouTube, TikTok, Instagram, Facebook and LinkedIn from a single video, title and caption — instead of re-uploading the same Short five times. X is coming soon.",
     icon: "✦",
   },
   {
@@ -279,7 +282,7 @@ const FAQS = [
   {
     question: "Which platforms can I post to?",
     answer:
-      "YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon — they appear in the app with a “coming soon” badge and cannot be posted to yet. Connect each one from Accounts through its official sign-in; publishing approvals from Google, TikTok and Meta are in progress, so a platform may limit posts until its review approves Postbeam.",
+      "YouTube, TikTok, Instagram, Facebook and LinkedIn (personal profile, included in Pro). X is coming soon — it appears in the app with a “coming soon” badge and cannot be posted to yet. Connect each one from Accounts through its official sign-in; publishing approvals from Google, TikTok and Meta are in progress, so a platform may limit posts until its review approves Postbeam.",
   },
   {
     question: "How does scheduling work?",
@@ -292,9 +295,9 @@ const FAQS = [
       "With Google — there are no Postbeam passwords to create, remember or leak. Click Continue with Google, pick your account, and you land on your dashboard. Apple sign-in is coming soon.",
   },
   {
-    question: "When are X and LinkedIn launching?",
+    question: "When is X launching, and what about LinkedIn?",
     answer:
-      "They are coming soon. X charges per post through its API, so we are pausing it until we can price it fairly, and LinkedIn needs developer approval for posting permissions. When they launch, Pro will include both.",
+      "LinkedIn personal-profile posting is included in Pro — connect your profile in Accounts. X is coming soon: X charges per post through its API, so we are pausing it until we can price it fairly. When X launches, Pro will include it.",
   },
   {
     question: "Can I cancel anytime?",
@@ -306,7 +309,7 @@ const FAQS = [
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { fmt } = useCurrency();
-  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Starter is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Pro is ${fmt(50)}/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Bachs secure checkout (test mode while account verification completes).` } : f);
+  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Starter is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Pro is ${fmt(50)}/month with pro features (LinkedIn included; X included when it launches). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Bachs secure checkout (test mode while account verification completes).` } : f);
 
   return (
     <div className="mx-auto mt-8 max-w-3xl divide-y divide-zinc-900/[0.06] overflow-hidden rounded-3xl border border-zinc-900/10 bg-white/60 dark:divide-white/[0.06] dark:border-white/10 dark:bg-white/[0.03]">
@@ -398,7 +401,7 @@ export default function LandingPage() {
             style={{ animationDelay: "0.15s" }}
           >
             One upload, scheduled or posted instantly to YouTube, TikTok,
-            Instagram and Facebook. X and LinkedIn coming soon.
+            Instagram, Facebook and LinkedIn. X coming soon.
           </p>
 
           <div

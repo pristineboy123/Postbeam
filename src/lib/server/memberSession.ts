@@ -6,6 +6,7 @@ import { getYouTubeConfig, readConnection } from "./youtube";
 import { getTikTokConfig, isTikTokConnectionCurrent, readTikTokConnection } from "./tiktok";
 import { getMetaConfig, readMetaConnection } from "./meta";
 import { getInstagramConfig, readInstagramConnection } from "./instagram";
+import { getLinkedInConfig, readLinkedInConnection } from "./linkedin";
 
 export async function requireMember(
   request: NextRequest,
@@ -62,6 +63,15 @@ export async function backfillConnectionsFromCookies(
       const conn = await readInstagramConnection(request, igConfig);
       if (conn && (await savePlatformConnection(memberId, "instagram", conn, conn.user.username ? `@${conn.user.username}` : conn.user.name ?? "Instagram"))) {
         saved.push("instagram");
+      }
+    }
+  } catch { /* best effort */ }
+  try {
+    const liConfig = getLinkedInConfig(request);
+    if (liConfig.configured) {
+      const conn = await readLinkedInConnection(request, liConfig);
+      if (conn && (await savePlatformConnection(memberId, "linkedin", conn, conn.user.name))) {
+        saved.push("linkedin");
       }
     }
   } catch { /* best effort */ }

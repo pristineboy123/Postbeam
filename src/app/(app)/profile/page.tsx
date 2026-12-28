@@ -14,6 +14,7 @@ import PlatformIcon from "@/components/PlatformIcon";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { loadPosts } from "@/lib/store";
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
+import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
@@ -426,6 +427,7 @@ function AccountSettingsSection({
   update: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
 }) {
   const planId = usePlan();
+  const linkedinConfigured = useLinkedInConfigured();
   const session = useSession();
   const { promptIfLocked } = useUpgradePrompt();
   const { toast } = useToasts();
@@ -438,6 +440,10 @@ function AccountSettingsSection({
 
   function toggleDefaultPlatform(id: PlatformId) {
     const has = form.defaultPlatforms.includes(id);
+    if (id === "linkedin" && !linkedinConfigured && !has) {
+      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+      return;
+    }
     if (promptIfLocked(id, has)) return;
     update(
       "defaultPlatforms",
@@ -571,17 +577,18 @@ function AccountSettingsSection({
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {PLATFORMS.map((platform) => {
-            const active = !platform.comingSoon && form.defaultPlatforms.includes(platform.id);
-            const locked = !platform.comingSoon && !planIncludes(planId, platform.id);
+            const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
+            const active = !comingSoon && form.defaultPlatforms.includes(platform.id);
+            const locked = !comingSoon && !planIncludes(planId, platform.id);
             return (
               <button
                 key={platform.id}
                 type="button"
-                title={platform.comingSoon ? `${platform.name} is coming soon` : locked ? `Needs the ${planNeededFor(platform.id).name} plan` : undefined}
+                title={comingSoon ? `${platform.name} is coming soon` : locked ? `Needs the ${planNeededFor(platform.id).name} plan` : undefined}
                 aria-pressed={active}
                 onClick={() => toggleDefaultPlatform(platform.id)}
                 className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition ${
-                  platform.comingSoon
+                  comingSoon
                     ? "border-zinc-900/10 dark:border-white/10 text-zinc-400 opacity-70 grayscale hover:opacity-100"
                     : active
                     ? "border-red-600/50 bg-red-600/10 text-zinc-900 dark:text-white"
@@ -590,7 +597,7 @@ function AccountSettingsSection({
               >
                 <PlatformIcon id={platform.id} size={20} />
                 {platform.name}
-                {platform.comingSoon && (
+                {comingSoon && (
                   <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                     Coming soon
                   </span>

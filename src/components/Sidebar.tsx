@@ -201,7 +201,7 @@ export default function Sidebar() {
         <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">Postbeam</p>
         <p className="mt-1 text-xs leading-relaxed text-zinc-500">
           Post now or schedule to YouTube, TikTok and Facebook.
-          Instagram publishing and X/LinkedIn are coming soon.
+          Instagram publishing approvals are in progress and X is coming soon.
         </p>
       </div>
     </aside>

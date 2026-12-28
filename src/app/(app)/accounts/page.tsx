@@ -80,6 +80,19 @@ interface InstagramStatus {
   message?: string;
 }
 
+interface LinkedInStatus {
+  configured: boolean;
+  connected: boolean;
+  missing?: string[];
+  redirectUri?: string;
+  connectedAt?: string | null;
+  user?: { sub: string; name: string; pictureUrl: string | null } | null;
+  accessTokenExpiresAt?: number;
+  expiringSoon?: boolean;
+  reconnectRequired?: boolean;
+  message?: string;
+}
+
 interface TikTokStatus {
   configured: boolean;
   connected: boolean;
@@ -164,6 +177,9 @@ export default function AccountsPage() {
   const [tiktokStatus, setTiktokStatus] = useState<TikTokStatus | null>(null);
   const [tiktokChecking, setTiktokChecking] = useState(true);
   const [tiktokDisconnecting, setTiktokDisconnecting] = useState(false);
+  const [linkedinStatus, setLinkedinStatus] = useState<LinkedInStatus | null>(null);
+  const [linkedinChecking, setLinkedinChecking] = useState(true);
+  const [linkedinDisconnecting, setLinkedinDisconnecting] = useState(false);
 
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState("");
@@ -276,6 +292,25 @@ export default function AccountsPage() {
     }
   }, []);
 
+  const refreshLinkedInStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/linkedin/status", { cache: "no-store" });
+      const data = (await res.json()) as LinkedInStatus;
+      setLinkedinStatus(data);
+      setConnections(
+        saveConnection("linkedin", {
+          connected: data.connected === true,
+          handle: data.user?.name ?? null,
+          connectedAt: data.connectedAt ?? null,
+        }),
+      );
+    } catch {
+      setLinkedinStatus({ configured: false, connected: false, message: "Couldn't reach the LinkedIn connection service. Is the app server running?" });
+    } finally {
+      setLinkedinChecking(false);
+    }
+  }, []);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is browser-only
     setConnections(loadConnections());
@@ -286,6 +321,7 @@ export default function AccountsPage() {
       ["meta", platformBanners("Facebook", "the Meta developer console")],
       ["instagram", platformBanners("Instagram", "the Meta developer console (Instagram Unified Login settings)")],
       ["tiktok", platformBanners("TikTok", "the TikTok developer console")],
+      ["linkedin", platformBanners("LinkedIn", "the LinkedIn developer console")],
     ];
     for (const [key, banners] of bannerSets) {
       const result = params.get(key);
@@ -308,7 +344,8 @@ export default function AccountsPage() {
     void refreshMetaStatus();
     void refreshInstagramStatus();
     void refreshTikTokStatus();
-  }, [refreshYouTubeStatus, refreshMetaStatus, refreshInstagramStatus, refreshTikTokStatus]);
+    void refreshLinkedInStatus();
+  }, [refreshYouTubeStatus, refreshMetaStatus, refreshInstagramStatus, refreshTikTokStatus, refreshLinkedInStatus]);
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -372,6 +409,20 @@ export default function AccountsPage() {
       setBanner({ kind: "error", text: "Couldn't disconnect TikTok just now. Please try again." });
     } finally {
       setTiktokDisconnecting(false);
+    }
+  }
+
+  async function handleLinkedInDisconnect() {
+    setLinkedinDisconnecting(true);
+    try {
+      const res = await fetch("/api/auth/linkedin/disconnect", { method: "POST" });
+      if (!res.ok) throw new Error("disconnect failed");
+      setBanner({ kind: "info", text: "LinkedIn disconnected. Postbeam can no longer post to your profile until you reconnect." });
+      await refreshLinkedInStatus();
+    } catch {
+      setBanner({ kind: "error", text: "Couldn't disconnect LinkedIn just now. Please try again." });
+    } finally {
+      setLinkedinDisconnecting(false);
     }
   }
 
@@ -578,6 +629,7 @@ export default function AccountsPage() {
   const ytChannel = ytStatus?.channel ?? null;
   const metaConnected = metaStatus?.connected === true;
   const tiktokConnected = tiktokStatus?.connected === true;
+  const linkedinConnected = linkedinStatus?.connected === true;
 
   return (
     <div>
@@ -611,7 +663,7 @@ export default function AccountsPage() {
 
       <div className="mb-8 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-5">
         <h2 className="font-medium text-emerald-800 dark:text-emerald-200">
-          YouTube, Facebook, Instagram and TikTok connect for real
+          YouTube, Facebook, Instagram, TikTok and LinkedIn connect for real
         </h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
           Click <strong>Connect</strong> on a card below and approve access
@@ -621,8 +673,9 @@ export default function AccountsPage() {
           Meta Unified Login — connect either one alone. Honest limit: until
           Meta App Review and TikTok&apos;s audit approve Postbeam, only
           app admins/testers can connect those, and TikTok posts made
-          through the API may stay private. X and LinkedIn are coming
-          soon and are included in Pro at launch.
+          through the API may stay private. LinkedIn posts to your
+          personal profile and is included in Pro. X is coming soon and
+          will be included in Pro at launch.
         </p>
       </div>
 
@@ -631,7 +684,8 @@ export default function AccountsPage() {
           const isYouTube = platform.id === "youtube";
           const isMeta = platform.id === "facebook" || platform.id === "instagram";
           const isTikTok = platform.id === "tiktok";
-          const checking = isYouTube ? ytChecking : platform.id === "instagram" ? igChecking : isMeta ? metaChecking : isTikTok ? tiktokChecking : false;
+          const isLinkedIn = platform.id === "linkedin";
+          const checking = isYouTube ? ytChecking : platform.id === "instagram" ? igChecking : isMeta ? metaChecking : isTikTok ? tiktokChecking : isLinkedIn ? linkedinChecking : false;
           const connected = isYouTube
             ? ytConnected
             : platform.id === "facebook"
@@ -640,7 +694,9 @@ export default function AccountsPage() {
                 ? igStatus?.connected === true
                 : isTikTok
                   ? tiktokConnected
-                  : connections[platform.id].connected;
+                  : isLinkedIn
+                    ? linkedinConnected
+                    : connections[platform.id].connected;
           const connectedLabel =
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
@@ -650,7 +706,9 @@ export default function AccountsPage() {
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
                     ? tiktokStatus.user.displayName
-                    : connections[platform.id].handle;
+                    : isLinkedIn && linkedinStatus?.user?.name
+                      ? linkedinStatus.user.name
+                      : connections[platform.id].handle;
           return (
             <section
               key={platform.id}
@@ -750,6 +808,13 @@ export default function AccountsPage() {
                   onDisconnect={() => void handleMetaDisconnect(platform.id as "facebook" | "instagram")}
                   onPageSelected={() => void refreshMetaStatus()}
                 />
+              ) : isLinkedIn ? (
+                <LinkedInCardBody
+                  status={linkedinStatus}
+                  checking={linkedinChecking}
+                  disconnecting={linkedinDisconnecting}
+                  onDisconnect={handleLinkedInDisconnect}
+                />
               ) : isTikTok ? (
                 <TikTokCardBody
                   status={tiktokStatus}
@@ -795,10 +860,10 @@ export default function AccountsPage() {
             private.
           </li>
           <li>
-            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — LinkedIn
-            developer app + approval for posting to your profile or a
-            Company Page you manage. Paused for now; included in
-            Pro at launch.
+            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn — connect above (Pro).</strong>{" "}
+            Posts go to your personal profile. Company Page posting needs
+            separate LinkedIn approval and is not included. LinkedIn
+            access lasts about 60 days, then you reconnect.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">X (coming soon)</strong> — paused
@@ -1651,6 +1716,99 @@ function TikTokCardBody({
             — Postbeam never sees your password. Until TikTok audits
             Postbeam, only app admins/testers can connect and API posts may
             stay private.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function LinkedInCardBody({
+  status, checking, disconnecting, onDisconnect,
+}: {
+  status: LinkedInStatus | null;
+  checking: boolean;
+  disconnecting: boolean;
+  onDisconnect: () => void;
+}) {
+  const [opening, setOpening] = useState(false);
+  if (checking || !status) {
+    return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your LinkedIn connection…</p>;
+  }
+  if (!status.configured) {
+    return (
+      <SetupNeeded
+        name="LinkedIn"
+        envLines={"LINKEDIN_CLIENT_ID=your-linkedin-client-id\nLINKEDIN_CLIENT_SECRET=your-linkedin-client-secret"}
+        missing={status.missing}
+        redirectUri={status.redirectUri}
+        consoleName="the LinkedIn developer app (Auth tab — Authorized redirect URLs)"
+        message={status.message}
+      />
+    );
+  }
+  const expiresLabel = status.accessTokenExpiresAt
+    ? new Date(status.accessTokenExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+    : null;
+  return (
+    <div className="mt-4">
+      {status.reconnectRequired && (
+        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
+          ⚠️ Your LinkedIn access expired (it lasts about 60 days)
+          {status.message ? ` — ${status.message}` : ""}. Click{" "}
+          <strong>Reconnect LinkedIn</strong> below to sign in again.
+        </div>
+      )}
+      {status.connected && status.user ? (
+        <>
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+            {status.user.pictureUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- avatar from LinkedIn
+              <img src={status.user.pictureUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40" />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sky-600/15 text-xl font-bold text-sky-700 dark:text-sky-300">
+                {status.user.name.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-zinc-900 dark:text-white">{status.user.name}</p>
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                Personal profile{expiresLabel ? ` · reconnect by ${expiresLabel}` : ""}
+              </p>
+            </div>
+          </div>
+          {status.expiringSoon && (
+            <p className="mt-3 rounded-lg bg-amber-400/[0.08] px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+              ⚠️ LinkedIn access expires soon{expiresLabel ? ` (${expiresLabel})` : ""}. Reconnect now so scheduled posts do not fail.
+            </p>
+          )}
+          <ConnectedActions
+            startHref="/api/auth/linkedin/start"
+            reconnectLabel="Reconnect / switch account"
+            disconnecting={disconnecting}
+            onDisconnect={onDisconnect}
+          />
+        </>
+      ) : (
+        <>
+          {status.message && !status.reconnectRequired && (
+            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
+          )}
+          <a
+            href="/api/auth/linkedin/start"
+            onClick={() => setOpening(true)}
+            aria-disabled={opening}
+            className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+          >
+            {opening ? "Opening LinkedIn…" : status.reconnectRequired ? "Reconnect LinkedIn" : "Connect LinkedIn"}
+          </a>
+          {opening && (
+            <p className="mt-2 text-xs text-zinc-500">Taking you to LinkedIn to approve access — if LinkedIn is slow, give it a few seconds.</p>
+          )}
+          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+            You&apos;ll sign in on LinkedIn&apos;s own page and approve access
+            — Postbeam never sees your password. Posts go to your personal
+            profile, not a Company Page.
           </p>
         </>
       )}

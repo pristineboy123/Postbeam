@@ -3,7 +3,7 @@ import type { PlatformId, PostStatus, ScheduledPost } from "../types";
 import { parseTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
 import { sealPayload, unsealPayload } from "./oauthShared";
 
-export type ConnectionPlatform = "youtube" | "tiktok" | "meta" | "instagram";
+export type ConnectionPlatform = "youtube" | "tiktok" | "meta" | "instagram" | "linkedin";
 
 export interface ScheduledPostRow {
   id: string;

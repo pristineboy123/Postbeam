@@ -90,6 +90,6 @@ export function planHasFeature(plan: PlanId, feature: FeatureId): boolean {
 
 export function platformsForPlan(plan: PlanId): PlatformId[] {
   return (Object.keys(PLATFORM_MIN_PLAN) as PlatformId[]).filter(
-    (p) => p !== "x" && p !== "linkedin" && planHasPlatform(plan, p),
+    (p) => p !== "x" && planHasPlatform(plan, p),
   );
 }

@@ -18,7 +18,7 @@ import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
-import { publishToFacebook, publishToInstagram, publishToTikTok, publishToYouTube } from "@/lib/publish";
+import { publishToFacebook, publishToInstagram, publishToLinkedIn, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
 import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
@@ -28,6 +28,7 @@ import {
   unconnectedSelected,
 } from "@/lib/platformConnections";
 import { useFacebookPageLabel } from "@/lib/useFacebookPage";
+import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { platformInfo } from "@/lib/types";
 import { schedulePostOnServer } from "@/lib/schedule";
 import {
@@ -74,6 +75,7 @@ export default function CreatePostPage() {
   const { promptIfLocked } = useUpgradePrompt();
 
   const facebookPageLabel = useFacebookPageLabel();
+  const linkedinConfigured = useLinkedInConfigured();
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
@@ -177,6 +179,10 @@ export default function CreatePostPage() {
   });
 
   function togglePlatform(id: PlatformId) {
+    if (id === "linkedin" && !linkedinConfigured && !platforms.includes(id)) {
+      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+      return;
+    }
     if (promptIfLocked(id, platforms.includes(id))) return;
     setPlatforms((current) =>
       current.includes(id)
@@ -320,6 +326,10 @@ export default function CreatePostPage() {
         if (platforms.includes("instagram")) {
           try { const url = await publishToInstagram(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Instagram ✓ ${url}`); record("instagram", true, url); }
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Instagram: ${msg}`); record("instagram", false, msg); }
+        }
+        if (platforms.includes("linkedin")) {
+          try { const url = await publishToLinkedIn(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`LinkedIn ✓ ${url}`); record("linkedin", true, url); }
+          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`LinkedIn: ${msg}`); record("linkedin", false, msg); }
         }
         if (platforms.includes("facebook")) {
           try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); record("facebook", true, page); }
@@ -743,7 +753,7 @@ export default function CreatePostPage() {
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">3. Post to</h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon);
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
