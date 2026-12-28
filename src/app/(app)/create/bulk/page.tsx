@@ -559,8 +559,8 @@ export default function BulkCreatePage() {
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             Each video uploads to Postbeam storage and publishes
-            automatically to your connected YouTube, TikTok and Facebook
-            Page at its scheduled time — even while you are offline.
+            automatically to your connected YouTube, TikTok, Instagram,
+            Facebook Page and LinkedIn profile (Pro) at its scheduled time — even while you are offline.
           </p>
         </section>
       </div>

@@ -708,7 +708,7 @@ export default function CreatePostPage() {
             )}
           </div>
           <label className="mb-1 mt-4 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="caption">
-            Caption (used on TikTok, Instagram and Facebook)
+            Caption (used on TikTok, Instagram, Facebook and LinkedIn)
           </label>
           <textarea
             id="caption"
@@ -944,7 +944,7 @@ export default function CreatePostPage() {
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             “Post now” really uploads to your connected YouTube, TikTok,
-            Instagram and Facebook Page. Scheduled posts upload the video
+            Instagram, Facebook Page and LinkedIn profile (Pro). Scheduled posts upload the video
             to Postbeam storage and publish automatically at your chosen
             time — even while you are offline.
           </p>
