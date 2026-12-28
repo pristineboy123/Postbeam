@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { planInfo, type PlanId } from "@/lib/plan";
+import {
+  clearPendingCreditPurchase,
+  loadPendingCreditPurchase,
+  purchaseConfirmed,
+  recentPurchaseConfirmed,
+  useXCredits,
+  type PendingCreditPurchase,
+} from "@/lib/useXCredits";
 
 interface BillingStatus {
   plan?: string;
@@ -16,6 +24,40 @@ interface BillingStatus {
 export default function BillingSuccessPage() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [checks, setChecks] = useState(0);
+  const [creditMode, setCreditMode] = useState<{ credits: number } | null>(null);
+  const [pending, setPending] = useState<PendingCreditPurchase | null>(null);
+  const [creditTimedOut, setCreditTimedOut] = useState(false);
+  const [creditPollCycle, setCreditPollCycle] = useState(0);
+  // Fast live polling while confirming a credit purchase.
+  const { xCredits, refreshXCredits } = useXCredits(creditMode ? 2500 : 30000);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("kind") === "x_credits") {
+      const credits = Number(params.get("credits"));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/sessionStorage are browser-only
+      setCreditMode({ credits: [100, 200, 500].includes(credits) ? credits : 0 });
+      setPending(loadPendingCreditPurchase());
+    }
+  }, []);
+
+  const creditConfirmed = creditMode
+    ? pending
+      ? purchaseConfirmed(xCredits, pending)
+      : // Returned in a different browser/session: only claim success when
+        // the server ledger shows a matching purchase in the last 15 min.
+        recentPurchaseConfirmed(xCredits, creditMode.credits)
+    : false;
+
+  useEffect(() => {
+    if (creditConfirmed) clearPendingCreditPurchase();
+  }, [creditConfirmed]);
+
+  useEffect(() => {
+    if (!creditMode || creditConfirmed) return;
+    const stop = setTimeout(() => setCreditTimedOut(true), 90000);
+    return () => clearTimeout(stop);
+  }, [creditMode, creditConfirmed, creditPollCycle]);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +80,73 @@ export default function BillingSuccessPage() {
       clearTimeout(stop);
     };
   }, []);
+
+  if (creditMode) {
+    return (
+      <div>
+        <PageHeader
+          title={
+            creditConfirmed
+              ? `${creditMode.credits} X credits added 🎉`
+              : "Confirming your credits…"
+          }
+          subtitle={
+            creditConfirmed
+              ? `Payment confirmed. Your new balance is ${xCredits?.balance ?? "—"} credits.`
+              : "Thanks — Bachs is confirming your payment. Your credits appear automatically the moment the confirmation lands; this page checks live, so no refresh is needed."
+          }
+        />
+        <section className="rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5">
+          {creditConfirmed ? (
+            <p className="text-sm text-zinc-700 dark:text-zinc-300">
+              Balance: <strong>{xCredits?.balance} credits</strong>. The
+              purchase is listed under Credit purchases &amp; activity in
+              Billing, and the Dashboard credits button already shows the
+              new balance.
+            </p>
+          ) : (
+            <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
+              {creditTimedOut
+                ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, open a support ticket."
+                : `Waiting for payment confirmation from Bachs… Current balance: ${xCredits ? xCredits.balance : "—"} credits.`}
+            </p>
+          )}
+          {xCredits?.environment === "sandbox" && (
+            <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+              Test mode (Bachs sandbox) — no real money moved.
+            </p>
+          )}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {!creditConfirmed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCreditTimedOut(false);
+                  setCreditPollCycle((c) => c + 1);
+                  void refreshXCredits();
+                }}
+                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+              >
+                Check again
+              </button>
+            )}
+            <Link
+              href="/billing#x-credits"
+              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
+            >
+              View credits in Billing
+            </Link>
+            <Link
+              href="/dashboard"
+              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
+            >
+              Dashboard
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   const active =
     status?.plan && status.plan !== "free" &&

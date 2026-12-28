@@ -85,7 +85,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#000000",
     logo: "/platforms/x.png",
     apiNote:
-      "Coming soon. We are pausing X while we work out its API costs — X charges per post (more for posts with links), and we want pricing to stay fair before switching it on. The connection code is already installed for launch."
+      "Coming soon. X posting is not connected yet — it needs an X developer app and prepaid API credits first. X charges per post, so Pro posting will use credits (5 per post, 150 free every 30 days) and you are only charged when a post actually goes out."
   },
   {
     id: "linkedin",
@@ -94,7 +94,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#0a66c2",
     logo: "/platforms/linkedin.png",
     apiNote:
-      "Coming soon. LinkedIn needs a developer app and approval for posting permissions before Postbeam may post to your profile or a Company Page you manage. The connection code is already installed for launch."
+      "Coming soon. LinkedIn is not connected yet — it needs a LinkedIn Company Page and developer app first. Personal-profile posting can then launch free; Company Page posting needs separate LinkedIn approval."
   },
 ];
 

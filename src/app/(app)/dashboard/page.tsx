@@ -10,6 +10,7 @@ import { useProfile } from "@/lib/useProfile";
 import { usePlan } from "@/lib/usePlan";
 import { useToasts } from "@/components/Toasts";
 import { useSession } from "@/lib/useSession";
+import { useXCredits } from "@/lib/useXCredits";
 import {
   connectedCount,
   DEFAULT_CONNECTIONS,
@@ -29,13 +30,9 @@ export default function DashboardPage() {
   const { toast } = useToasts();
   const session = useSession();
   const [dismissedNotices, setDismissedNotices] = useState<string[]>([]);
-  const [xCredits, setXCredits] = useState<{ balance: number; isPro: boolean } | null>(null);
-  useEffect(() => {
-    fetch("/api/credits", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { if (data) setXCredits(data); })
-      .catch(() => undefined);
-  }, []);
+  // Live balance: polls while visible + refreshes on focus/return, so a
+  // purchase or admin adjustment shows without a hard refresh.
+  const { xCredits } = useXCredits();
   const notices = (session?.notices ?? []).filter((n) => !dismissedNotices.includes(n.id));
   const dismissNotice = (id: string) => {
     setDismissedNotices((prev) => [...prev, id]);

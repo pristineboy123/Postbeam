@@ -422,16 +422,18 @@ export async function applyMemberAction(
         if (!Number.isInteger(amount) || amount === 0) return { ok: false, error: "Enter a whole number of X credits, e.g. 100 to add or -50 to remove." };
         const reference = `admin-x-credit-${memberId}-${crypto.randomUUID()}`;
         const rows = (await sql`
-          WITH logged AS (
-            INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
-            SELECT ${crypto.randomUUID()}, ${memberId}, ${amount}, x_credits + ${amount}, 'admin_adjustment', ${reference}
-            FROM members WHERE id = ${memberId} AND x_credits + ${amount} >= 0
-            RETURNING balance_after
+          WITH locked AS MATERIALIZED (
+            SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
           ), updated AS (
             UPDATE members SET x_credits = x_credits + ${amount}
-            WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged)
+            WHERE id = ${memberId} AND x_credits + ${amount} >= 0
+              AND EXISTS (SELECT 1 FROM locked)
             RETURNING x_credits
-          ) SELECT x_credits FROM updated`) as unknown[];
+          ), logged AS (
+            INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+            SELECT ${crypto.randomUUID()}, ${memberId}, ${amount}, x_credits, 'admin_adjustment', ${reference}
+            FROM updated RETURNING id
+          ) SELECT x_credits FROM updated WHERE EXISTS (SELECT 1 FROM logged)`) as unknown[];
         if (rows.length === 0) return { ok: false, error: "That would take their X credit balance below zero." };
         break;
       }
@@ -1476,7 +1478,7 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
 export interface XCreditState {
   balance: number;
   freeUntil: string | null;
-  history: Array<{ id: string; delta: number; balanceAfter: number; kind: string; amountUsd: number | null; createdAt: string }>;
+  history: Array<{ id: string; delta: number; balanceAfter: number; kind: string; reference: string; amountUsd: number | null; createdAt: string }>;
 }
 
 export async function getXCreditState(memberId: string): Promise<XCreditState> {
@@ -1484,12 +1486,12 @@ export async function getXCreditState(memberId: string): Promise<XCreditState> {
   if (!sql) return { balance: 0, freeUntil: null, history: [] };
   await ensureMembersTable(sql);
   const rows = (await sql`SELECT x_credits, x_credits_free_until FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
-  const ledger = (await sql`SELECT id, delta, balance_after, kind, amount_usd, created_at FROM x_credit_ledger WHERE member_id = ${memberId} ORDER BY created_at DESC LIMIT 24`) as Array<Record<string, unknown>>;
+  const ledger = (await sql`SELECT id, delta, balance_after, kind, reference, amount_usd, created_at FROM x_credit_ledger WHERE member_id = ${memberId} ORDER BY created_at DESC LIMIT 24`) as Array<Record<string, unknown>>;
   const iso = (v: unknown) => v instanceof Date ? v.toISOString() : v ? String(v) : null;
   return {
     balance: Number(rows[0]?.x_credits ?? 0),
     freeUntil: iso(rows[0]?.x_credits_free_until),
-    history: ledger.map((r) => ({ id: String(r.id), delta: Number(r.delta ?? 0), balanceAfter: Number(r.balance_after ?? 0), kind: String(r.kind ?? ""), amountUsd: r.amount_usd == null ? null : Number(r.amount_usd), createdAt: iso(r.created_at) ?? "" })),
+    history: ledger.map((r) => ({ id: String(r.id), delta: Number(r.delta ?? 0), balanceAfter: Number(r.balance_after ?? 0), kind: String(r.kind ?? ""), reference: String(r.reference ?? ""), amountUsd: r.amount_usd == null ? null : Number(r.amount_usd), createdAt: iso(r.created_at) ?? "" })),
   };
 }
 
@@ -1499,10 +1501,13 @@ export async function ensureProFreeXCredits(memberId: string): Promise<boolean> 
   await ensureMembersTable(sql);
   const ref = `pro-free-${memberId}-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID()}`;
   const rows = (await sql`
-    WITH granted AS (
+    WITH locked AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
+    ), granted AS (
       UPDATE members SET x_credits = x_credits + 150,
         x_credits_free_until = now() + interval '30 days'
       WHERE id = ${memberId} AND (x_credits_free_until IS NULL OR x_credits_free_until <= now())
+        AND EXISTS (SELECT 1 FROM locked)
       RETURNING x_credits
     ), logged AS (
       INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
@@ -1514,43 +1519,102 @@ export async function ensureProFreeXCredits(memberId: string): Promise<boolean> 
 
 /** Add purchased credits once per checkout reference (webhook-safe). */
 export async function addPurchasedXCredits(memberId: string, credits: number, reference: string, amountUsd: number): Promise<boolean> {
-  const sql = getSql(); if (!sql || credits <= 0) return false;
+  const sql = getSql(); if (!sql || credits <= 0 || !Number.isInteger(credits)) return false;
   await ensureMembersTable(sql);
+  // Per-member advisory lock serializes every credit change for this member
+  // inside the single statement, so balance_after is always exact and a
+  // duplicate webhook event (same reference) can never grant twice.
   const rows = (await sql`
-    WITH logged AS (
-      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference, amount_usd)
-      SELECT ${crypto.randomUUID()}, ${memberId}, ${credits},
-        (SELECT x_credits FROM members WHERE id = ${memberId}) + ${credits},
-        'purchase', ${reference}, ${amountUsd}
-      WHERE EXISTS (SELECT 1 FROM members WHERE id = ${memberId})
-      ON CONFLICT (reference) DO NOTHING RETURNING id
+    WITH locked AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
+    ), existing AS MATERIALIZED (
+      SELECT id FROM x_credit_ledger, locked
+      WHERE reference = ${reference} AND member_id = ${memberId}
     ), updated AS (
       UPDATE members SET x_credits = x_credits + ${credits}
-      WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged) RETURNING x_credits
-    ) SELECT * FROM updated`) as unknown[];
+      WHERE id = ${memberId} AND NOT EXISTS (SELECT 1 FROM existing)
+      RETURNING x_credits
+    ), logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference, amount_usd)
+      SELECT ${crypto.randomUUID()}, ${memberId}, ${credits}, x_credits, 'purchase', ${reference}, ${amountUsd}
+      FROM updated ON CONFLICT (reference) DO NOTHING RETURNING id
+    ) SELECT id FROM logged`) as unknown[];
   return rows.length > 0;
 }
 
 /**
- * Deduct 5 credits for one X post. Call this (server-side, before calling
- * the X API) when X publishing goes live, with a stable per-post reference;
- * a retry with the same reference never deducts twice. Returns the new
- * balance, or null when the balance is under 5 (post must not go out).
+ * Deduct 5 credits for one real X post. X publishing is not connected yet,
+ * so nothing calls this today — never deduct without a real X post.
+ * When X goes live: check balance, call the X API, and deduct with a
+ * stable per-post reference once X confirms the post (or deduct as a
+ * reservation and call refundXPostCredits if X rejects it). A retry with
+ * the same reference never deducts twice. Returns the new balance, or
+ * null when the balance is under 5.
  */
 export async function deductXPostCredits(memberId: string, reference: string): Promise<number | null> {
-  const sql = getSql(); if (!sql) return null;
+  const sql = getSql(); if (!sql || !reference) return null;
   await ensureMembersTable(sql);
-  const existing = (await sql`SELECT balance_after FROM x_credit_ledger WHERE reference = ${reference} LIMIT 1`) as Array<Record<string, unknown>>;
-  if (existing[0]) return Number(existing[0].balance_after ?? 0);
+  // Scope the idempotency reference to this member so one member's post
+  // reference can never collide with another's.
+  const scopedReference = `x-post:${memberId}:${reference}`;
+  // Advisory lock + update-first: concurrent posts can never take the
+  // balance below zero, balance_after is exact, and a retry with the same
+  // reference returns the original result without deducting again.
   const rows = (await sql`
-    WITH logged AS (
-      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
-      SELECT ${crypto.randomUUID()}, ${memberId}, -5, x_credits - 5, 'x_post', ${reference}
-      FROM members WHERE id = ${memberId} AND x_credits >= 5
-      ON CONFLICT (reference) DO NOTHING RETURNING balance_after
-    ), deducted AS (
+    WITH locked AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
+    ), existing AS MATERIALIZED (
+      SELECT balance_after FROM x_credit_ledger, locked
+      WHERE reference = ${scopedReference} AND member_id = ${memberId}
+    ), updated AS (
       UPDATE members SET x_credits = x_credits - 5
-      WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged) RETURNING x_credits
-    ) SELECT balance_after FROM logged`) as Array<Record<string, unknown>>;
+      WHERE id = ${memberId} AND x_credits >= 5
+        AND NOT EXISTS (SELECT 1 FROM existing)
+      RETURNING x_credits
+    ), logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+      SELECT ${crypto.randomUUID()}, ${memberId}, -5, x_credits, 'x_post', ${scopedReference}
+      FROM updated ON CONFLICT (reference) DO NOTHING RETURNING balance_after
+    )
+    SELECT balance_after FROM logged
+    UNION ALL SELECT balance_after FROM existing
+    LIMIT 1`) as Array<Record<string, unknown>>;
+  return rows[0] ? Number(rows[0].balance_after ?? 0) : null;
+}
+
+/**
+ * Give back the 5 credits for an X post that was deducted but did not go
+ * out. Idempotent: only refunds when the original deduction exists, and
+ * only once per post reference. Returns the new balance, or null when
+ * there was nothing to refund.
+ */
+export async function refundXPostCredits(memberId: string, reference: string): Promise<number | null> {
+  const sql = getSql(); if (!sql || !reference) return null;
+  await ensureMembersTable(sql);
+  const deductionReference = `x-post:${memberId}:${reference}`;
+  const refundReference = `x-post-refund:${memberId}:${reference}`;
+  const rows = (await sql`
+    WITH locked AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
+    ), original AS MATERIALIZED (
+      SELECT id FROM x_credit_ledger, locked
+      WHERE reference = ${deductionReference} AND member_id = ${memberId} AND kind = 'x_post'
+    ), existing AS MATERIALIZED (
+      SELECT balance_after FROM x_credit_ledger, locked
+      WHERE reference = ${refundReference} AND member_id = ${memberId}
+    ), updated AS (
+      UPDATE members SET x_credits = x_credits + 5
+      WHERE id = ${memberId}
+        AND EXISTS (SELECT 1 FROM original)
+        AND NOT EXISTS (SELECT 1 FROM existing)
+      RETURNING x_credits
+    ), logged AS (
+      INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+      SELECT ${crypto.randomUUID()}, ${memberId}, 5, x_credits, 'x_post_refund', ${refundReference}
+      FROM updated ON CONFLICT (reference) DO NOTHING RETURNING balance_after
+    )
+    SELECT balance_after FROM logged
+    UNION ALL SELECT balance_after FROM existing
+    LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? Number(rows[0].balance_after ?? 0) : null;
 }

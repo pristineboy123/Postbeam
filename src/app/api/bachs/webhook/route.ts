@@ -222,9 +222,18 @@ async function handleCheckoutCompleted(data: Json) {
     const item = catalogItem(asString(metadata.sku) ?? "");
     const credits = item?.credits ?? Number(metadata.credits ?? 0);
     if (credits > 0) {
+      // One grant per purchase, even if Bachs sends both
+      // checkout.completed and collection.succeeded with different event
+      // ids: prefer our own credit_reference from checkout metadata, then
+      // the checkout reference/id — never the per-event data.id alone.
+      const creditReference =
+        asString(metadata.credit_reference) ??
+        (asString(data.reference) ? `bachs-checkout-${asString(data.reference)}` : null) ??
+        (asString(data.checkout_id) ? `bachs-checkout-${asString(data.checkout_id)}` : null) ??
+        (asString(data.checkout_session_id) ? `bachs-checkout-${asString(data.checkout_session_id)}` : null) ??
+        `bachs-checkout-${asString(data.id) ?? "unknown"}`;
       await addPurchasedXCredits(
-        member.memberId, credits,
-        `bachs-checkout-${asString(data.id) ?? asString(data.checkout_id) ?? asString(data.reference) ?? "unknown"}`,
+        member.memberId, credits, creditReference,
         extractAmount(data) ?? Number(item?.amount ?? 0),
       );
       await recordBillingPayment({

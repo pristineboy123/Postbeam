@@ -198,6 +198,8 @@ export interface CreateCheckoutInput {
   period: string;
   siteUrl: string;
   metadata?: Record<string, string>;
+  /** Path under siteUrl for the success redirect (default /billing/success). */
+  successPath?: string;
 }
 
 export interface CheckoutSessionResult {
@@ -225,7 +227,7 @@ export async function createBachsCheckout(
   };
   // Bachs refuses localhost/private redirect URLs, even in sandbox.
   if (/^https:\/\//.test(input.siteUrl)) {
-    body.success_url = `${input.siteUrl}/billing/success`;
+    body.success_url = `${input.siteUrl}${input.successPath ?? "/billing/success"}`;
     body.cancel_url = `${input.siteUrl}/billing/cancelled`;
   }
   const session = await bachsRequest<{

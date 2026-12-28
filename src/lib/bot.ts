@@ -97,13 +97,13 @@ const RULES: BotRule[] = [
   {
     keywords: ["twitter", "tweet", "x account", "post on x", "connect x"],
     reply:
-      "X (formerly Twitter) is coming soon. We paused it while we work out API costs — X charges per post (more for posts with links), and we want pricing to stay fair before switching it on. When X launches it will be included in the Pro plan ($50/month or $360/year). The connection code is already installed, so it can switch on without a rebuild.",
+      "X (formerly Twitter) is coming soon and is not connected yet — it needs an X developer app and prepaid API credits first. When X launches it will be included in the Pro plan ($50/month or $360/year) and posting will use credits: 5 credits per post, charged only when a post actually goes out, with 150 free credits every 30 days and extra packs in Billing. Your credit balance updates live on the Dashboard and in Billing.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["linkedin"],
     reply:
-      "LinkedIn is coming soon. It needs a LinkedIn developer app and approval for posting permissions before Postbeam may post to your profile or a Company Page you manage. When LinkedIn launches it will be included in the Pro plan ($50/month or $360/year). The connection code is already installed — and Beam already knows LinkedIn's best times are Tue–Thu business hours.",
+      "LinkedIn is coming soon and is not connected yet — it needs a LinkedIn Company Page and developer app first. Personal-profile posting can then launch free; Company Page posting needs separate LinkedIn approval. When LinkedIn launches it will be included in the Pro plan ($50/month or $360/year).",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {

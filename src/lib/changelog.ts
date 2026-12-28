@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "X credits update in real time",
+    tag: "Improved",
+    points: [
+      "Your X credit balance on the Dashboard and in Billing now updates live — after a purchase, an adjustment from Postbeam support, or (once X posting launches) a post — with no hard refresh needed. It also refreshes the moment you return to the tab.",
+      "After checkout, the confirmation page and Billing check live until Bachs confirms and your credits land, and say honestly while they are still confirming. Credits are only charged when an X post actually goes out (5 credits per post); X posting itself is still coming soon.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Cleaner platform cards on the landing page",
     tag: "Improved",
     points: [

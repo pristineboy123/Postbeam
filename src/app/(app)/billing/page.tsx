@@ -32,6 +32,14 @@ import { useCurrency } from "@/lib/currency";
 import CurrencySelector from "@/components/CurrencySelector";
 import { FEATURES, PLAN_LIMITS, planHasFeature, planHasPlatform } from "@/lib/features";
 import { platformInfo, type PlatformId } from "@/lib/types";
+import {
+  clearPendingCreditPurchase,
+  loadPendingCreditPurchase,
+  purchaseConfirmed,
+  savePendingCreditPurchase,
+  useXCredits,
+  type PendingCreditPurchase,
+} from "@/lib/useXCredits";
 
 export default function BillingPage() {
   const { toast } = useToasts();
@@ -73,17 +81,23 @@ export default function BillingPage() {
     }>;
   } | null>(null);
   const [referral, setReferral] = useState<{ link: string | null; invitedCount: number; earnedCount: number } | null>(null);
-  const [xCredits, setXCredits] = useState<{
-    balance: number; isPro: boolean; freeUntil: string | null;
-    history: Array<{ id: string; delta: number; kind: string; amountUsd: number | null; createdAt: string }>;
-  } | null>(null);
   const [buyingCredits, setBuyingCredits] = useState<number | null>(null);
+  const [pendingPurchase, setPendingPurchase] = useState<PendingCreditPurchase | null>(null);
+  // Live balance/history: gentle polling while visible + refresh on
+  // focus/return; faster while a checkout grant is being confirmed.
+  const { xCredits, refreshXCredits } = useXCredits(pendingPurchase ? 3000 : 8000);
   useEffect(() => {
-    fetch("/api/credits", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => { if (data) setXCredits(data); })
-      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is browser-only
+    setPendingPurchase(loadPendingCreditPurchase());
   }, []);
+  useEffect(() => {
+    if (pendingPurchase && purchaseConfirmed(xCredits, pendingPurchase)) {
+      clearPendingCreditPurchase();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the server ledger confirming the purchase
+      setPendingPurchase(null);
+      toast(`${pendingPurchase.credits} X credits added — new balance ${xCredits?.balance ?? ""}`.trim());
+    }
+  }, [pendingPurchase, xCredits, toast]);
   async function buyCredits(credits: number) {
     setBuyingCredits(credits);
     try {
@@ -91,8 +105,18 @@ export default function BillingPage() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ credits }),
       });
-      const data = (await res.json().catch(() => ({}))) as { checkoutUrl?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        checkoutUrl?: string; error?: string; creditReference?: string;
+      };
       if (!res.ok || !data.checkoutUrl) throw new Error(data.error ?? "Checkout could not be started.");
+      // Remember this exact purchase so the return page and Billing can
+      // confirm the webhook grant in the ledger — never guessed client-side.
+      savePendingCreditPurchase({
+        credits,
+        reference: data.creditReference ?? null,
+        balanceBefore: xCredits?.balance ?? null,
+        startedAt: Date.now(),
+      });
       window.location.href = data.checkoutUrl;
     } catch (e) {
       toast(e instanceof Error ? e.message : "Checkout could not be started.", "error");
@@ -536,6 +560,14 @@ export default function BillingPage() {
             )}
           </div>
         </div>
+        {pendingPurchase && (
+          <p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-800 dark:text-amber-200">
+            ⏳ Confirming your {pendingPurchase.credits}-credit purchase with Bachs…
+            Your balance updates here automatically the moment it lands — no refresh needed, and please do not pay again.{" "}
+            <button type="button" className="font-semibold underline" onClick={() => void refreshXCredits()}>Check now</button>{" "}
+            <button type="button" className="underline" onClick={() => { clearPendingCreditPurchase(); setPendingPurchase(null); }}>Dismiss</button>
+          </p>
+        )}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {[{ credits: 100, price: 10 }, { credits: 200, price: 20 }, { credits: 500, price: 50 }].map((pack) => (
             <div key={pack.credits} className="rounded-xl border border-zinc-900/10 p-4 dark:border-white/10">
@@ -552,13 +584,13 @@ export default function BillingPage() {
         {!xCredits?.isPro && (
           <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">Upgrade to Pro above to use X credits and get 150 free every 30 days.</p>
         )}
-        <h3 className="mt-5 text-sm font-semibold text-zinc-900 dark:text-white">Credit purchases</h3>
+        <h3 className="mt-5 text-sm font-semibold text-zinc-900 dark:text-white">Credit purchases &amp; activity</h3>
         {xCredits && xCredits.history.length > 0 ? (
           <ul className="mt-2 divide-y divide-zinc-900/5 text-sm dark:divide-white/5">
             {xCredits.history.map((h) => (
               <li key={h.id} className="flex flex-wrap justify-between gap-2 py-2">
                 <span className="text-zinc-600 dark:text-zinc-400">
-                  {h.kind === "purchase" ? "Credit purchase" : h.kind === "pro_free" ? "Pro free credits" : h.kind === "x_post" ? "X post" : h.kind}
+                  {h.kind === "purchase" ? "Credit purchase" : h.kind === "pro_free" ? "Pro free credits" : h.kind === "x_post" ? "X post" : h.kind === "admin_adjustment" ? "Postbeam adjustment" : h.kind}
                   {" · "}{new Date(h.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
                   {h.amountUsd ? ` · ${formatMoney(h.amountUsd)}` : ""}
                 </span>
@@ -569,7 +601,7 @@ export default function BillingPage() {
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-zinc-500">No credit purchases yet.</p>
+          <p className="mt-2 text-sm text-zinc-500">No credit activity yet.</p>
         )}
       </section>
       <section className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.04] p-5">

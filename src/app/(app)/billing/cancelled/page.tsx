@@ -1,9 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { clearPendingCreditPurchase } from "@/lib/useXCredits";
 import { PageHeader } from "@/components/ui";
 
 export default function BillingCancelledPage() {
+  useEffect(() => {
+    clearPendingCreditPurchase();
+  }, []);
   return (
     <div>
       <PageHeader
