@@ -140,16 +140,16 @@ export default function DashboardPage() {
             </p>
           </div>
         </header>
-        <div className="flex flex-wrap items-stretch gap-3">
+        <div className="-mt-3 flex w-full flex-wrap items-stretch justify-center gap-3 sm:mt-0 sm:w-auto sm:justify-start">
           <Link
             href="/billing#x-credits"
-            className="self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500"
+            className="order-2 self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500 sm:order-1"
           >
             {xCredits ? xCredits.balance : "—"} credits
           </Link>
           <Link
             href="/create"
-            className="self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500"
+            className="order-1 self-start rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500 sm:order-2"
           >
             + Create post
           </Link>

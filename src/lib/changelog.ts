@@ -9,6 +9,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "28 December 2026",
+    title: "Create post first on Dashboard phones",
+    tag: "Improved",
+    points: [
+      "On phones, the Dashboard now puts + Create post before your credits button, with both buttons shifted up a little and centred. Larger screens are unchanged.",
+    ],
+  },
+  {
     date: "27 December 2026",
     title: "What's new at the top-left on phones",
     tag: "Improved",
