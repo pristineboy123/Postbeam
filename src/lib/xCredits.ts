@@ -15,3 +15,25 @@ export type XCreditPack = (typeof X_CREDIT_PACKS)[number];
 export function xCreditPack(credits: unknown): XCreditPack | null {
   return X_CREDIT_PACKS.find((p) => p.credits === Number(credits)) ?? null;
 }
+
+/**
+ * Canonical USD price of a credit-pack purchase. Bachs collection events can
+ * report a local-currency settlement amount (e.g. ₦30,447.50 for the $20
+ * pack); that figure must never be stored/displayed as USD. For a known
+ * pack the pack price always wins over any reported/stored amount, which
+ * also repairs historical ledger rows in display without rewriting the DB.
+ */
+export function creditPurchasePriceUsd(credits: number, storedAmountUsd?: number | null): number {
+  const pack = xCreditPack(credits);
+  if (pack) return pack.priceUsd;
+  if (storedAmountUsd != null && Number.isFinite(storedAmountUsd) && storedAmountUsd > 0) return storedAmountUsd;
+  return credits > 0 ? credits / 10 : 0;
+}
+
+/** Credits encoded in a purchase reference/id, e.g. x-credit-purchase-200-… */
+export function creditsFromPurchaseReference(reference: string | null | undefined): number | null {
+  const match = String(reference ?? "").match(/x-credit-purchase-(\d+)-/);
+  if (!match) return null;
+  const credits = Number(match[1]);
+  return xCreditPack(credits) ? credits : null;
+}

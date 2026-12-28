@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Credit purchase amounts convert accurately",
+    tag: "Improved",
+    points: [
+      "Fixed Credit purchases & activity showing a wrong amount in some currencies (for example a 200-credit pack appearing as \u20ac28,011.70): purchase amounts now convert from the real pack price, so 100/200/500 credits show \u20ac9.20 / \u20ac18.40 / \u20ac46.00 in euros and \u20a615,500 / \u20a631,000 / \u20a677,500 in naira, updating accurately when you change currency. Billing history amounts convert the same way.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Currency dropdown readable in dark mode",
     tag: "Improved",
     points: [

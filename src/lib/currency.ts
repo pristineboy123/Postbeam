@@ -1,18 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-export interface Currency { code: string; symbol: string; rate: number; label: string; decimals: number }
-export const CURRENCIES: Currency[] = [
-  { code: "USD", symbol: "$", rate: 1, label: "US Dollar", decimals: 2 },
-  { code: "NGN", symbol: "₦", rate: 1550, label: "Nigerian Naira", decimals: 0 },
-  { code: "GBP", symbol: "£", rate: 0.79, label: "British Pound", decimals: 2 },
-  { code: "EUR", symbol: "€", rate: 0.92, label: "Euro", decimals: 2 },
-  { code: "GHS", symbol: "GH₵", rate: 15.5, label: "Ghanaian Cedi", decimals: 2 },
-  { code: "KES", symbol: "KSh", rate: 129, label: "Kenyan Shilling", decimals: 0 },
-  { code: "ZAR", symbol: "R", rate: 18.2, label: "South African Rand", decimals: 2 },
-  { code: "INR", symbol: "₹", rate: 84, label: "Indian Rupee", decimals: 0 },
-  { code: "CAD", symbol: "CA$", rate: 1.36, label: "Canadian Dollar", decimals: 2 },
-  { code: "AUD", symbol: "A$", rate: 1.52, label: "Australian Dollar", decimals: 2 },
-];
+import { CURRENCIES, formatUsdInCurrency, type Currency } from "./currencyRates";
+export { CURRENCIES, type Currency };
 const KEY = "postbeam-currency-v1";
 export const CURRENCY_CHANGED_EVENT = "postbeam-currency-changed";
 const COUNTRY_CURRENCY: Record<string, string> = {
@@ -64,10 +53,11 @@ export function useCurrency() {
     window.dispatchEvent(new Event(CURRENCY_CHANGED_EVENT));
   }
   function fmt(usd: number): string {
-    const v = usd * currency.rate;
-    const rounded = currency.decimals === 0 ? Math.round(v / 100) * 100 : Math.round(v * 100) / 100;
-    const text = rounded.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(rounded) ? 0 : currency.decimals, maximumFractionDigits: currency.decimals });
-    return `${currency.symbol}${text}`;
+    return formatUsdInCurrency(usd, currency.code);
   }
-  return { currency, setCurrency, fmt };
+  /** Exact conversion for purchase/payment history (no price-card rounding). */
+  function fmtPrecise(usd: number): string {
+    return formatUsdInCurrency(usd, currency.code, true);
+  }
+  return { currency, setCurrency, fmt, fmtPrecise };
 }

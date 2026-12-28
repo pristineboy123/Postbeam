@@ -3,6 +3,8 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import { OWNER_EMAIL } from "../owner";
 import { normalizePlan, PLAN_RANK, type PlanId } from "../features";
 import type { PostbeamSession } from "./auth";
+import { creditPurchasePriceUsd } from "../xCredits";
+import { normalizeBachsAmountUsd } from "./bachsShared";
 
 export interface MemberRow {
   id: string;
@@ -1015,19 +1017,27 @@ export async function recordBillingPayment(
   const sql = getSql();
   if (!sql) throw new Error("DATABASE_URL is not set on the server.");
   await ensureMembersTable(sql);
+  // Canonical semantics: amount is always USD. Bachs collection events may
+  // report a local-currency settlement figure; normalize before storing so
+  // display conversion never relabels e.g. a naira amount as euros/dollars.
+  const amountUsd = normalizeBachsAmountUsd({
+    amount: payment.amount, currency: payment.currency,
+    kind: payment.kind, reference: payment.id,
+  });
   await sql`
     INSERT INTO billing_payments
       (id, member_id, subscription_id, environment, kind, status, amount,
        currency, plan, period, paid_at)
     VALUES (${payment.id}, ${payment.memberId}, ${payment.subscriptionId},
       ${payment.environment}, ${payment.kind}, ${payment.status},
-      ${payment.amount}, ${payment.currency}, ${payment.plan},
+      ${amountUsd}, ${"USD"}, ${payment.plan},
       ${payment.period},
       COALESCE(${payment.paidAt ?? null}::timestamptz, now()))
     ON CONFLICT (id) DO UPDATE SET
       member_id = COALESCE(EXCLUDED.member_id, billing_payments.member_id),
       status = EXCLUDED.status,
-      amount = EXCLUDED.amount`;
+      amount = EXCLUDED.amount,
+      currency = EXCLUDED.currency`;
   if (payment.memberId) {
     // payments_count is always derived from real paid invoices.
     await sql`
@@ -1074,11 +1084,14 @@ export async function paidAmountsForMember(
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT amount FROM billing_payments
+    SELECT id, kind, amount, currency FROM billing_payments
     WHERE member_id = ${memberId} AND kind = 'invoice'
       AND status = 'paid' AND amount > 0
     ORDER BY paid_at ASC`) as Array<Record<string, unknown>>;
-  return rows.map((row) => Number(row.amount ?? 0));
+  return rows.map((row) => normalizeBachsAmountUsd({
+    amount: Number(row.amount ?? 0), currency: String(row.currency ?? "USD"),
+    kind: String(row.kind ?? "invoice"), reference: String(row.id ?? ""),
+  }));
 }
 
 export interface BillingSummary {
@@ -1114,21 +1127,24 @@ export async function getBillingSummary(): Promise<BillingSummary> {
     const amount = Number(row.subscription_amount ?? 0);
     mrr += row.billing_period === "yearly" ? amount / 12 : amount;
   }
-  const totals = (await sql`
-    SELECT environment,
-      COALESCE(SUM(CASE WHEN status = 'paid' THEN amount
-                        WHEN status = 'refund' THEN -ABS(amount)
-                        ELSE 0 END), 0) AS collected,
-      COUNT(*) FILTER (WHERE kind = 'invoice' AND status = 'paid')::int AS paid_count
-    FROM billing_payments GROUP BY environment`) as Array<
-    Record<string, unknown>
-  >;
+  // Normalize each row to USD in JS: historical rows may hold a
+  // local-currency settlement figure in amount (see recordBillingPayment).
+  const paymentRows = (await sql`
+    SELECT id, environment, kind, status, amount, currency
+    FROM billing_payments`) as Array<Record<string, unknown>>;
   const summary = { ...empty, mrr: Math.round(mrr * 100) / 100, activeSubscriptions: subs.length };
-  for (const row of totals) {
-    if (row.environment === "live") summary.collectedLive = Number(row.collected ?? 0);
-    else summary.collectedSandbox = Number(row.collected ?? 0);
-    summary.paymentsCount += Number(row.paid_count ?? 0);
+  for (const row of paymentRows) {
+    const usd = normalizeBachsAmountUsd({
+      amount: Number(row.amount ?? 0), currency: String(row.currency ?? "USD"),
+      kind: String(row.kind ?? ""), reference: String(row.id ?? ""),
+    });
+    const signed = row.status === "paid" ? usd : row.status === "refund" ? -Math.abs(usd) : 0;
+    if (row.environment === "live") summary.collectedLive += signed;
+    else summary.collectedSandbox += signed;
+    if (row.kind === "invoice" && row.status === "paid") summary.paymentsCount += 1;
   }
+  summary.collectedLive = Math.round(summary.collectedLive * 100) / 100;
+  summary.collectedSandbox = Math.round(summary.collectedSandbox * 100) / 100;
   return summary;
 }
 
@@ -1491,7 +1507,15 @@ export async function getXCreditState(memberId: string): Promise<XCreditState> {
   return {
     balance: Number(rows[0]?.x_credits ?? 0),
     freeUntil: iso(rows[0]?.x_credits_free_until),
-    history: ledger.map((r) => ({ id: String(r.id), delta: Number(r.delta ?? 0), balanceAfter: Number(r.balance_after ?? 0), kind: String(r.kind ?? ""), reference: String(r.reference ?? ""), amountUsd: r.amount_usd == null ? null : Number(r.amount_usd), createdAt: iso(r.created_at) ?? "" })),
+    // Purchase rows always show the canonical pack USD price, repairing
+    // historical rows where a local-currency settlement amount was stored
+    // in amount_usd (e.g. 30447.50 for the $20 / 200-credit pack).
+    history: ledger.map((r) => {
+      const delta = Number(r.delta ?? 0);
+      const kind = String(r.kind ?? "");
+      const stored = r.amount_usd == null ? null : Number(r.amount_usd);
+      return { id: String(r.id), delta, balanceAfter: Number(r.balance_after ?? 0), kind, reference: String(r.reference ?? ""), amountUsd: kind === "purchase" ? creditPurchasePriceUsd(delta, stored) : stored, createdAt: iso(r.created_at) ?? "" };
+    }),
   };
 }
 
@@ -1520,6 +1544,8 @@ export async function ensureProFreeXCredits(memberId: string): Promise<boolean> 
 /** Add purchased credits once per checkout reference (webhook-safe). */
 export async function addPurchasedXCredits(memberId: string, credits: number, reference: string, amountUsd: number): Promise<boolean> {
   const sql = getSql(); if (!sql || credits <= 0 || !Number.isInteger(credits)) return false;
+  // Never trust a Bachs-reported settlement amount as USD for a known pack.
+  amountUsd = creditPurchasePriceUsd(credits, amountUsd);
   await ensureMembersTable(sql);
   // Per-member advisory lock serializes every credit change for this member
   // inside the single statement, so balance_after is always exact and a

@@ -67,13 +67,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ status: "unmatched", error: "This checkout does not match your account." }, { status: 409 });
   }
   const grantReference = parsed.reference ?? reference;
-  const granted = await addPurchasedXCredits(ctx.state.memberId, credits, grantReference, amount ?? credits / 10);
+  const granted = await addPurchasedXCredits(ctx.state.memberId, credits, grantReference, credits / 10);
   await recordBillingPayment({
     id: `x-credits-${grantReference}`,
     memberId: ctx.state.memberId, subscriptionId: null,
     environment: currentBachsEnvironment() ?? "sandbox",
     kind: "x_credits", status: "paid",
-    amount: amount ?? credits / 10, currency: "USD",
+    amount: credits / 10, currency: "USD",
     plan: "professional", period: null,
   }).catch(() => undefined);
   const state = await getXCreditState(ctx.state.memberId).catch(() => null);

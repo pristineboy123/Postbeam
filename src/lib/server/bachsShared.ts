@@ -347,3 +347,42 @@ export function parseCreditPurchaseEvent(
           : "ok",
   };
 }
+
+/**
+ * Canonical USD amount for a Bachs-reported payment.
+ * - X-credit packs: always the pack USD price (100/$10, 200/$20, 500/$50),
+ *   whatever settlement amount/currency Bachs reported.
+ * - Known non-USD currency: convert back to USD at the display rate.
+ * - Labelled USD but far above every Postbeam price (max $360 yearly Pro):
+ *   a local-currency (NGN) settlement figure mislabelled as USD — convert
+ *   from NGN rather than storing e.g. 30447.50 as dollars.
+ */
+// Keep in sync with src/lib/currencyRates.ts (duplicated so this module
+// stays import-free for direct Node unit tests).
+const DISPLAY_RATES: Record<string, number> = {
+  USD: 1, NGN: 1550, GBP: 0.79, EUR: 0.92, GHS: 15.5, KES: 129,
+  ZAR: 18.2, INR: 84, CAD: 1.36, AUD: 1.52,
+};
+
+export function normalizeBachsAmountUsd(input: {
+  amount: number;
+  currency?: string | null;
+  kind?: string | null;
+  reference?: string | null;
+  credits?: number | null;
+}): number {
+  const refCredits = Number(String(input.reference ?? "").match(/x-credit-purchase-(\d+)-/)?.[1] ?? 0) || null;
+  const credits = input.credits ?? refCredits;
+  const packItem = credits ? BACHS_CATALOG.find((i) => i.kind === "credits" && i.credits === credits) : undefined;
+  if (packItem) return Number(packItem.amount);
+  const code = String(input.currency ?? "USD").toUpperCase();
+  if (input.kind === "x_credits") {
+    const converted = code !== "USD" ? input.amount / (DISPLAY_RATES[code] ?? 1)
+      : input.amount > 1000 ? input.amount / DISPLAY_RATES.NGN : input.amount;
+    const pack = [10, 20, 50].find((price) => Math.abs(converted - price) / price < 0.15);
+    return pack ?? converted;
+  }
+  if (code !== "USD") return input.amount / (DISPLAY_RATES[code] ?? 1);
+  if (input.amount > 1000) return input.amount / DISPLAY_RATES.NGN;
+  return input.amount;
+}

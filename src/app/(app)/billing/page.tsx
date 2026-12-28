@@ -44,7 +44,7 @@ import {
 
 export default function BillingPage() {
   const { toast } = useToasts();
-  const { fmt: formatMoney } = useCurrency();
+  const { fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
@@ -77,7 +77,7 @@ export default function BillingPage() {
     currentPeriodEnd: string | null;
     payments: Array<{
       id: string; kind: string; status: string; amount: number;
-      currency: string; plan: string | null; period: string | null;
+      currency: string; amountUsd?: number; plan: string | null; period: string | null;
       environment: string; paidAt: string;
     }>;
   } | null>(null);
@@ -605,7 +605,7 @@ export default function BillingPage() {
                 <span className="text-zinc-600 dark:text-zinc-400">
                   {h.kind === "purchase" ? "Credit purchase" : h.kind === "pro_free" ? "Pro free credits" : h.kind === "x_post" ? "X post" : h.kind === "admin_adjustment" ? "Postbeam adjustment" : h.kind}
                   {" · "}{new Date(h.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
-                  {h.amountUsd ? ` · ${formatMoney(h.amountUsd)}` : ""}
+                  {h.amountUsd ? ` · ${formatMoneyPrecise(h.amountUsd)}` : ""}
                 </span>
                 <span className={h.delta >= 0 ? "font-medium text-emerald-600 dark:text-emerald-400" : "font-medium text-zinc-700 dark:text-zinc-300"}>
                   {h.delta >= 0 ? "+" : ""}{h.delta} credits
@@ -700,7 +700,7 @@ export default function BillingPage() {
             {billing.payments.map((payment) => (
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="text-zinc-700 dark:text-zinc-300">
-                  {payment.kind === "refund" ? "Refund" : "Invoice"}
+                  {payment.kind === "refund" ? "Refund" : payment.kind === "x_credits" ? "X credits" : "Invoice"}
                   {payment.plan ? ` · ${planInfo(payment.plan as PlanId).name}` : ""}
                   {payment.period ? ` (${payment.period})` : ""}
                   <span className="ml-2 text-xs text-zinc-500">
@@ -711,7 +711,7 @@ export default function BillingPage() {
                   )}
                 </span>
                 <span className={payment.status === "paid" ? "font-semibold text-emerald-600 dark:text-emerald-400" : payment.status === "refund" ? "font-semibold text-zinc-500" : "font-semibold text-red-600 dark:text-red-400"}>
-                  {payment.kind === "refund" ? "−" : ""}${payment.amount.toFixed(2)} {payment.currency}
+                  {payment.kind === "refund" ? "−" : ""}{formatMoneyPrecise(payment.amountUsd ?? payment.amount)}
                   {payment.status === "failed" ? " · failed" : ""}
                 </span>
               </li>

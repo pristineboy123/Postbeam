@@ -9,11 +9,14 @@ import {
   bachsEnvironment,
   catalogItem,
   extractAmount,
+  normalizeBachsAmountUsd,
   parseCreditPurchaseEvent,
   standardSku,
   subscriptionGrantsAccess,
   verifyBachsSignature,
 } from "../src/lib/server/bachsShared.ts";
+import { amountToUsd, formatUsdInCurrency } from "../src/lib/currencyRates.ts";
+import { creditPurchasePriceUsd } from "../src/lib/xCredits.ts";
 
 let passed = 0;
 function check(name, fn) {
@@ -179,6 +182,30 @@ check("subscription checkout is not a credit purchase", () => {
     metadata: { plan: "professional", sku: "professional-monthly" },
   });
   assert.equal(r.isCreditPurchase, false);
+});
+
+check("credit activity converts accurately per selected currency", () => {
+  // Canonical pack USD prices: 100/$10, 200/$20, 500/$50.
+  assert.equal(formatUsdInCurrency(10, "EUR", true), "€9.20");
+  assert.equal(formatUsdInCurrency(20, "EUR", true), "€18.40");
+  assert.equal(formatUsdInCurrency(50, "EUR", true), "€46.00");
+  assert.equal(formatUsdInCurrency(10, "NGN", true), "₦15,500");
+  assert.equal(formatUsdInCurrency(20, "NGN", true), "₦31,000");
+  assert.equal(formatUsdInCurrency(50, "NGN", true), "₦77,500");
+  assert.equal(formatUsdInCurrency(20, "USD", true), "$20.00");
+});
+
+check("local-currency settlement amount never stored/shown as USD", () => {
+  // Screenshot bug: 200-credit pack stored 30447.50 (naira settlement),
+  // displayed as €28,011.70. Canonical pack price must win.
+  assert.equal(creditPurchasePriceUsd(200, 30447.5), 20);
+  assert.equal(creditPurchasePriceUsd(100, 10), 10);
+  assert.equal(creditPurchasePriceUsd(500, 50), 50);
+  assert.equal(normalizeBachsAmountUsd({ amount: 30447.5, currency: "NGN", kind: "x_credits", reference: "x-credits-x-credit-purchase-200-abc" }), 20);
+  assert.equal(normalizeBachsAmountUsd({ amount: 30447.5, currency: "USD", kind: "x_credits", credits: 200 }), 20);
+  assert.equal(amountToUsd(31000, "NGN"), 20);
+  assert.equal(normalizeBachsAmountUsd({ amount: 12400, currency: "NGN", kind: "invoice" }), 8);
+  assert.equal(normalizeBachsAmountUsd({ amount: 8, currency: "USD", kind: "invoice" }), 8);
 });
 
 console.log(`\n${passed} Bachs helper tests passed.`);

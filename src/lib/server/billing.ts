@@ -8,7 +8,7 @@ import {
   type BillingState,
 } from "./db";
 import { bachsConfigured, currentBachsEnvironment } from "./bachs";
-import { subscriptionGrantsAccess } from "./bachsShared";
+import { normalizeBachsAmountUsd, subscriptionGrantsAccess } from "./bachsShared";
 
 export interface BillingContext {
   session: PostbeamSession;
@@ -82,6 +82,11 @@ export async function billingStatusPayload(state: BillingState) {
       status: p.status,
       amount: p.amount,
       currency: p.currency,
+      // Canonical USD for display conversion; repairs historical rows that
+      // stored a local-currency settlement figure as if it were dollars.
+      amountUsd: normalizeBachsAmountUsd({
+        amount: p.amount, currency: p.currency, kind: p.kind, reference: p.id,
+      }),
       plan: p.plan,
       period: p.period,
       environment: p.environment,

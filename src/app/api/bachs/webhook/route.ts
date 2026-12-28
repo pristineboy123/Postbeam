@@ -7,6 +7,7 @@ import {
 import {
   catalogItem,
   extractAmount,
+  normalizeBachsAmountUsd,
   parseCreditPurchaseEvent,
   subscriptionGrantsAccess,
   verifyBachsSignature,
@@ -112,7 +113,12 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
     ? "canceled"
     : (asString(data.status) ?? member.subscriptionStatus ?? "active");
   const grants = !deleted && subscriptionGrantsAccess(status);
-  const amount = extractAmount(data);
+  // Catalog price is canonical USD; a reported settlement amount may be
+  // local currency and must not be stored as dollars.
+  const reported = extractAmount(data);
+  const amount = item ? Number(item.amount)
+    : reported == null ? null
+    : normalizeBachsAmountUsd({ amount: reported, currency: asString(data.currency) });
 
   await updateBillingState(member.memberId, {
     plan: grants ? plan : "free",
@@ -150,7 +156,9 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
 
 async function handleInvoicePaid(data: Json) {
   const member = await memberFor(data);
-  const amount = extractAmount(data) ?? 0;
+  const amount = normalizeBachsAmountUsd({
+    amount: extractAmount(data) ?? 0, currency: asString(data.currency), kind: "invoice",
+  });
   const environment = currentBachsEnvironment() ?? "sandbox";
   const metadata = asObject(data.metadata);
   await recordBillingPayment({
@@ -160,8 +168,7 @@ async function handleInvoicePaid(data: Json) {
     environment,
     kind: "invoice",
     status: "paid",
-    amount,
-    currency: asString(data.currency) ?? "USD",
+    amount, currency: "USD",
     plan: asString(metadata.plan) ?? member?.plan ?? null,
     period: asString(metadata.period) ?? member?.period ?? null,
     paidAt:
@@ -232,7 +239,7 @@ async function handleCheckoutCompleted(type: string, data: Json) {
     }
     const granted = await addPurchasedXCredits(
       member.memberId, parsed.credits, parsed.reference,
-      extractAmount(data) ?? parsed.credits / 10,
+      parsed.credits / 10, // canonical pack USD price, never settlement amount
     );
     console.info(`[postbeam] Bachs credit event ${type}: ${granted ? "granted" : "already_granted"} ${parsed.credits} credits`);
     await recordBillingPayment({
@@ -240,8 +247,7 @@ async function handleCheckoutCompleted(type: string, data: Json) {
       memberId: member.memberId, subscriptionId: null,
       environment: currentBachsEnvironment() ?? "sandbox",
       kind: "x_credits", status: "paid",
-      amount: extractAmount(data) ?? parsed.credits / 10,
-      currency: asString(data.currency) ?? "USD",
+      amount: parsed.credits / 10, currency: "USD",
       plan: "professional", period: null,
     }).catch(() => undefined);
     return;
