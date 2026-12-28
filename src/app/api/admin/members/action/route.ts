@@ -3,7 +3,7 @@ import { getGoogleAuthConfig, isOwnerSession, readSession } from "@/lib/server/a
 import { applyMemberAction, type MemberAction } from "@/lib/server/db";
 import { assertSameOrigin } from "@/lib/server/youtube";
 
-const ACTIONS: MemberAction[] = ["set-plan","block","unblock","delete","grant-admin","revoke-admin","reset-connections","send-notice","add-credit","refund-record"];
+const ACTIONS: MemberAction[] = ["set-plan","block","unblock","delete","grant-admin","revoke-admin","reset-connections","send-notice","adjust-x-credits","refund-record"];
 
 export async function POST(request: NextRequest) {
   const config = getGoogleAuthConfig(request);

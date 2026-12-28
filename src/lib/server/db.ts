@@ -15,6 +15,7 @@ export interface MemberRow {
   blocked: boolean;
   blockReason: string | null;
   credits: number;
+  xCredits: number;
   paidPlan: string;
   referralCode: string | null;
   rewardPlan: string | null;
@@ -282,7 +283,7 @@ export async function listMembers(): Promise<MemberRow[]> {
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
   return rows.map((row) => ({
@@ -300,6 +301,7 @@ export async function listMembers(): Promise<MemberRow[]> {
     blocked: Boolean(row.blocked),
     blockReason: row.block_reason ? String(row.block_reason) : null,
     credits: Number(row.credits ?? 0),
+    xCredits: Number(row.x_credits ?? 0),
     connectionsResetAt: row.connections_reset_at instanceof Date
       ? row.connections_reset_at.toISOString()
       : row.connections_reset_at ? String(row.connections_reset_at) : null,
@@ -343,6 +345,7 @@ function mapMember(row: Record<string, unknown>): MemberRow {
     blocked: Boolean(row.blocked),
     blockReason: row.block_reason ? String(row.block_reason) : null,
     credits: Number(row.credits ?? 0),
+    xCredits: Number(row.x_credits ?? 0),
     connectionsResetAt: iso(row.connections_reset_at),
     createdAt: iso(row.created_at) ?? "", lastSeenAt: iso(row.last_seen_at),
   };
@@ -351,14 +354,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -372,7 +375,7 @@ export async function isAdminSession(session: PostbeamSession | null, ownerEmail
 export type MemberAction =
   | "set-plan" | "block" | "unblock" | "delete" | "grant-admin"
   | "revoke-admin" | "reset-connections" | "send-notice"
-  | "add-credit" | "refund-record";
+  | "adjust-x-credits" | "refund-record";
 
 export async function applyMemberAction(
   memberId: string | null, action: MemberAction, value: Record<string, unknown>,
@@ -414,10 +417,23 @@ export async function applyMemberAction(
         await sql`UPDATE members SET connections_reset_at = now() WHERE id = ${memberId}`; break;
       case "send-notice":
         await sql`INSERT INTO notices (id, member_id, title, body) VALUES (${crypto.randomUUID()}, ${memberId}, ${String(value.title ?? "Notice")}, ${String(value.body ?? "")})`; break;
-      case "add-credit": {
+      case "adjust-x-credits": {
         const amount = Number(value.amount);
-        if (!Number.isFinite(amount) || amount === 0) return { ok: false, error: "Enter a credit amount." };
-        await sql`UPDATE members SET credits = credits + ${amount} WHERE id = ${memberId}`; break;
+        if (!Number.isInteger(amount) || amount === 0) return { ok: false, error: "Enter a whole number of X credits, e.g. 100 to add or -50 to remove." };
+        const reference = `admin-x-credit-${memberId}-${crypto.randomUUID()}`;
+        const rows = (await sql`
+          WITH logged AS (
+            INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
+            SELECT ${crypto.randomUUID()}, ${memberId}, ${amount}, x_credits + ${amount}, 'admin_adjustment', ${reference}
+            FROM members WHERE id = ${memberId} AND x_credits + ${amount} >= 0
+            RETURNING balance_after
+          ), updated AS (
+            UPDATE members SET x_credits = x_credits + ${amount}
+            WHERE id = ${memberId} AND EXISTS (SELECT 1 FROM logged)
+            RETURNING x_credits
+          ) SELECT x_credits FROM updated`) as unknown[];
+        if (rows.length === 0) return { ok: false, error: "That would take their X credit balance below zero." };
+        break;
       }
       case "refund-record": {
         const amount = Number(value.amount);

@@ -32,6 +32,7 @@ interface AdminMember {
   blocked: boolean;
   blockReason: string | null;
   credits: number;
+  xCredits: number;
   paidPlan?: string;
   rewardPlan?: string | null;
   rewardUntil?: string | null;
@@ -767,7 +768,8 @@ export default function AdminPage() {
                 ["Status", selectedMember.blocked ? `Blocked${selectedMember.blockReason ? ` — ${selectedMember.blockReason}` : ""}` : selectedMember.status],
                 ["Joined", selectedMember.createdAt ? new Date(selectedMember.createdAt).toLocaleDateString() : "—"],
                 ["Last seen", selectedMember.lastSeenAt ? new Date(selectedMember.lastSeenAt).toLocaleString() : "—"],
-                ["Credits", formatMoney(selectedMember.credits)],
+                ["Account credits", formatMoney(selectedMember.credits)],
+                ["X credits", `${selectedMember.xCredits ?? 0} credits`],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{k}</dt>
@@ -807,8 +809,8 @@ export default function AdminPage() {
                   <button type="button" disabled={actionBusy} onClick={() => void runAction("reset-connections", {}, `Force-disconnect all platforms for ${selectedMember.email} on their next visit?`)}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Reset connections</button>
                   <button type="button" disabled={actionBusy}
-                    onClick={() => { const a = window.prompt("Credit amount in $ (e.g. 8):", ""); if (a) void runAction("add-credit", { amount: Number(a) }, `Add $${a} credit to ${selectedMember.email}?`); }}
-                    className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Add credit</button>
+                    onClick={() => { const a = window.prompt("X credits to add or remove (e.g. 100 to add, -50 to remove). This only changes X posting credits, not account credits:", ""); if (a) { const amount = Number(a); void runAction("adjust-x-credits", { amount }, `${amount < 0 ? "Remove" : "Add"} ${Math.abs(amount)} X credits ${amount < 0 ? "from" : "to"} ${selectedMember.email}?`); } }}
+                    className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Add / remove X credits</button>
                   <button type="button" disabled={actionBusy}
                     onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit; refund the card in the Bachs dashboard):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? This records credit only — refund the actual payment in Bachs.`); }}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Record refund</button>

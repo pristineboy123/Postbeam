@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Admin can adjust X credits",
+    tag: "Improved",
+    points: [
+      "In Admin, each member now shows account credits and X credits separately, and the owner can add or remove X posting credits for a member without changing their account credits.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "More space on Dashboard phones",
     tag: "Improved",
     points: [
