@@ -62,7 +62,7 @@ export default function LaunchSplash() {
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/icon-512.png"
+        src="/icons/icon-any-512-v2.png"
         alt=""
         width={112}
         height={112}

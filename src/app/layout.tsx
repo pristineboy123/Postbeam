@@ -44,6 +44,7 @@ export const metadata: Metadata = {
   description:
     "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
   applicationName: "Postbeam",
+  manifest: "/manifest.webmanifest?v=2",
   appleWebApp: {
     capable: true,
     title: "Postbeam",
@@ -53,9 +54,9 @@ export const metadata: Metadata = {
     "mobile-web-app-capable": "yes",
   },
   icons: {
-    icon: [{ url: "/icon-192.png", type: "image/png" }],
-    shortcut: ["/icon-192.png"],
-    apple: [{ url: "/icon-512.png", type: "image/png" }],
+    icon: [{ url: "/icons/favicon-v2.png", type: "image/png", sizes: "64x64" }],
+    shortcut: ["/icons/favicon-v2.png"],
+    apple: [{ url: "/icons/apple-touch-icon-v2.png", type: "image/png", sizes: "180x180" }],
   },
   openGraph: {
     title: "Postbeam — Beam your videos to every platform",
