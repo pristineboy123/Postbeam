@@ -7,8 +7,10 @@ import { CHANGELOG_ENTRIES } from "@/lib/changelog";
 const DISMISS_KEY = "postbeam-changelog-dismissed";
 
 /**
- * Floating "What's new" overlay on the landing page, top-left on phones, bottom-left on larger screens. Shows the latest changelog entries;
- * closing it leaves a small pill to reopen. Dismissal is remembered
+ * Floating "What's new" overlay on the landing page, top-left on phones, bottom-left on larger screens. Like the Beam
+ * support button, the card shrinks into its corner pill after 3 seconds
+ * (pausing while hovered or focused); tapping the pill reopens it and
+ * then it stays open until closed. Closing it with the × is remembered
  * per latest entry, so a new update brings the card back.
  */
 export default function ChangelogOverlay() {
@@ -16,6 +18,9 @@ export default function ChangelogOverlay() {
   const latestKey = latest[0] ? `${latest[0].date}-${latest[0].title}` : "";
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [shrinking, setShrinking] = useState(false);
+  const [autoShrink, setAutoShrink] = useState(true);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     let dismissed = false;
@@ -24,12 +29,30 @@ export default function ChangelogOverlay() {
     } catch {
       dismissed = false;
     }
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const timer = window.setTimeout(() => {
-      setOpen(!dismissed);
+      setOpen(!dismissed && !reducedMotion);
       setReady(true);
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [latestKey]);
+
+  // Shrink into the corner pill 3 seconds after the card appears.
+  useEffect(() => {
+    if (!open || !autoShrink || paused) return;
+    if (shrinking) {
+      const timer = window.setTimeout(() => {
+        setOpen(false);
+        setShrinking(false);
+        setAutoShrink(false);
+      }, 500);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => setShrinking(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [open, autoShrink, paused, shrinking]);
 
   if (!ready || latest.length === 0) return null;
 
@@ -37,8 +60,11 @@ export default function ChangelogOverlay() {
     return (
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="fixed top-5 left-5 z-40 sm:top-auto sm:bottom-5 inline-flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_14px_36px_rgba(0,0,0,0.35)] ring-1 ring-white/15 dark:bg-white dark:text-zinc-900"
+        onClick={() => {
+          setAutoShrink(false);
+          setOpen(true);
+        }}
+        className="beam-pop fixed top-5 left-5 z-40 origin-top-left sm:top-auto sm:bottom-5 sm:origin-bottom-left inline-flex items-center gap-2 rounded-full bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-[0_14px_36px_rgba(0,0,0,0.35)] ring-1 ring-white/15 dark:bg-white dark:text-zinc-900"
       >
         <span aria-hidden className="h-2 w-2 rounded-full bg-red-600" />
         What&apos;s new
@@ -49,7 +75,16 @@ export default function ChangelogOverlay() {
   return (
     <aside
       aria-label="Latest Postbeam updates"
-      className="fixed top-5 left-5 z-40 sm:top-auto sm:bottom-5 w-[min(340px,calc(100vw-2.5rem))] rounded-3xl border border-zinc-900/10 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
+      aria-hidden={shrinking || undefined}
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setPaused(false);
+        }
+      }}
+      className={`fixed top-5 left-5 z-40 origin-top-left sm:top-auto sm:bottom-5 sm:origin-bottom-left w-[min(340px,calc(100vw-2.5rem))] rounded-3xl border border-zinc-900/10 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none dark:border-white/10 dark:bg-zinc-950 ${shrinking ? "pointer-events-none scale-[0.25] opacity-0" : "scale-100 opacity-100"}`}
     >
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white">
@@ -59,6 +94,8 @@ export default function ChangelogOverlay() {
           type="button"
           aria-label="Close what's new"
           onClick={() => {
+            setAutoShrink(false);
+            setShrinking(false);
             setOpen(false);
             try {
               window.localStorage.setItem(DISMISS_KEY, latestKey);

@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "What's new shrinks after 3 seconds",
+    tag: "Improved",
+    points: [
+      "Like the Beam support button, the What's new card on the landing page now shrinks into a small pill after 3 seconds — top-left on phones, bottom-left on larger screens. Tap the pill to reopen it.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Admin can adjust X credits",
     tag: "Improved",
     points: [
