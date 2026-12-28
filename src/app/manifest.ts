@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Postbeam — Beam your videos to every platform",
+    name: "Postbeam",
     short_name: "Postbeam",
     description:
       "Beam your videos to every platform — schedule or post instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     lang: "en",
     categories: ["productivity", "social", "entertainment"],
-    background_color: "#09090b",
-    theme_color: "#e11d2e",
+    background_color: "#000000",
+    theme_color: "#000000",
     icons: [
       {
         src: "/icon-192.png",
@@ -27,6 +27,12 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
+      },
+      {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
       },
       {
         src: "/icon-maskable-512.png",

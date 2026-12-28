@@ -4,6 +4,7 @@ import ChatWidget from "@/components/ChatWidget";
 import ReferralCapture from "@/components/ReferralCapture";
 import CookieConsent from "@/components/CookieConsent";
 import PwaPrompt from "@/components/PwaPrompt";
+import LaunchSplash from "@/components/LaunchSplash";
 import { ToastProvider } from "@/components/Toasts";
 import { UpgradeProvider } from "@/components/UpgradeModal";
 import "./globals.css";
@@ -52,9 +53,9 @@ export const metadata: Metadata = {
     "mobile-web-app-capable": "yes",
   },
   icons: {
-    icon: [{ url: "/postbeam-logo.jpg", type: "image/jpeg" }],
-    shortcut: ["/postbeam-logo.jpg"],
-    apple: [{ url: "/postbeam-logo.jpg", type: "image/jpeg" }],
+    icon: [{ url: "/icon-192.png", type: "image/png" }],
+    shortcut: ["/icon-192.png"],
+    apple: [{ url: "/icon-512.png", type: "image/png" }],
   },
   openGraph: {
     title: "Postbeam — Beam your videos to every platform",
@@ -103,6 +104,7 @@ export default function RootLayout({
         <ToastProvider>
           <UpgradeProvider>{children}</UpgradeProvider>
         </ToastProvider>
+        <LaunchSplash />
         <ReferralCapture />
         <ChatWidget />
         <PwaPrompt />

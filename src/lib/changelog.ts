@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Cleaner app launch screen",
+    tag: "Improved",
+    points: [
+      "The installed Postbeam app now opens with the logo, \u201cPostbeam\u201d directly under it, and \u201cBeam Your Videos To Every Platform\u201d under the name \u2014 centred on black, with no dash. The app name in the manifest is now simply Postbeam, matching the black icon background so the launch screen no longer frames the logo in a white square.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Plans can be given for a limited time",
     tag: "New",
     points: [
