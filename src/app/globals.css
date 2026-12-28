@@ -5,6 +5,14 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
 body {
   background: #fafafa;
   color: #18181b;
@@ -14,11 +22,41 @@ body {
   background: #09090b;
   color: #f4f4f5;
 }
-input[type="datetime-local"] {
+input[type="datetime-local"],
+select {
   color-scheme: light;
 }
-.dark input[type="datetime-local"] {
+.dark input[type="datetime-local"],
+.dark select {
   color-scheme: dark;
+}
+
+/*
+ * Native dropdown popups do not inherit the page background. Without an
+ * explicit option background, some browsers pair a dark popup with the
+ * option's dark text in dark mode, making every unhighlighted row invisible.
+ * Style the options themselves (not just the closed select) in both modes;
+ * this covers the currency selector and every other native select.
+ */
+select option,
+select optgroup {
+  background-color: #ffffff;
+  color: #18181b;
+}
+.dark select option,
+.dark select optgroup {
+  background-color: #18181b;
+  color: #f4f4f5;
+}
+select option:disabled {
+  color: #71717a;
+}
+.dark select option:disabled {
+  color: #a1a1aa;
+}
+select:focus-visible {
+  outline: 2px solid rgba(225, 29, 46, 0.65);
+  outline-offset: 2px;
 }
 .landing-bg {
   background:

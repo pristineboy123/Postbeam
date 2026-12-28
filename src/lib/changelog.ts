@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Currency dropdown readable in dark mode",
+    tag: "Improved",
+    points: [
+      "Fixed the currency selector's dropdown list showing dark, unreadable options in dark mode — every currency now shows clearly in both dark and light mode, and the same fix covers Postbeam's other dropdowns.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Credit purchases confirm properly in test mode",
     tag: "Improved",
     points: [
