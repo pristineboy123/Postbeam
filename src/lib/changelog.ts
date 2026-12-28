@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "28 December 2026",
+    title: "Simpler credits in Billing",
+    tag: "Improved",
+    points: [
+      "Removed the Account credits box from Billing — plans can be granted directly, so Billing now shows only your X credits, credit packs and credit purchase activity before the invite-a-creator box.",
+    ],
+  },
+  {
+    date: "28 December 2026",
     title: "Credit purchase amounts convert accurately",
     tag: "Improved",
     points: [
