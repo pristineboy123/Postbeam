@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Dashboard now requires sign-in",
+    tag: "Improved",
+    points: [
+      "Removed the dashboard preview link. Dashboard, Create, Bulk, Accounts, Calendar, Posts, Billing, Analytics, Referrals, Support and Profile now redirect signed-out visitors to sign in first — no app preview without an account. Public pages like the landing page, changelog, status, privacy and terms stay open.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Copyright line in the footer",
     tag: "Improved",
     points: [

@@ -85,7 +85,6 @@ export default function MarketingFooter() {
             { label: "Changelog", href: "/changelog" },
             { label: "Support", href: "/support" },
             { label: "Status", href: "/status" },
-            { label: "Preview the dashboard", href: "/dashboard" },
           ]}
         />
         <FooterColumn

@@ -211,6 +211,7 @@ function AuthBanner() {
   const deleted = searchParams.get("deleted");
   const blocked = searchParams.get("blocked");
   const messages: Record<string, string> = {
+    required: "Sign in first to view your dashboard and app pages.",
     cancelled: "Google sign-in was cancelled — no account was created.",
     error: "Google sign-in did not finish. Please try again.",
     "invalid-state":

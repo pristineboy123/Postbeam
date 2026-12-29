@@ -127,7 +127,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["sign in", "login", "log in", "password", "google", "apple", "account access", "forgot"],
     reply:
-      "Postbeam has no passwords at all — sign-in is with your Google account or your Apple account, so there's no password to forget or change. The sign-in buttons are being wired up next (Google first; Apple needs an Apple Developer account). Until then, use \"Preview the dashboard\" on the landing page to enter the app.",
+      "Postbeam has no passwords at all — sign in with your Google account (Apple sign-in is coming soon), so there's no password to forget or change. The dashboard and app pages open only after you sign in.",
   },
   {
     keywords: ["profile", "picture", "photo", "avatar", "name", "username"],
