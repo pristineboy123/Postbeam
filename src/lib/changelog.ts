@@ -10,6 +10,17 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Large YouTube uploads no longer die on a dropped connection",
+    tag: "Improved",
+    points: [
+      "A big video (like 443 MB) could fail on YouTube with a bare \u201cterminated\u201d error when one upload chunk\u2019s connection dropped. Postbeam now asks YouTube how many bytes it actually received, resends only the missing part, and retries with backoff — for Post now and scheduled posts.",
+      "If YouTube still refuses after several retries, the error now says where it stopped and why, instead of just \u201cterminated\u201d.",
+      "A post that landed on some platforms no longer shows Failed while another platform retries or Facebook waits for its manual share — it shows Partially posted or Ready to share, with the exact result per platform.",
+      "Scheduled posts now publish in the background the moment they are due, even with Postbeam closed: the wake-up ping returns instantly and publishing continues server-side, platforms upload in parallel, and a second free wake-up runs every 5 minutes as backup.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Balanced account cards on Accounts",
     tag: "Improved",
     points: [

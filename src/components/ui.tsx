@@ -5,6 +5,7 @@ import PlatformIcon from "@/components/PlatformIcon";
 import FacebookManualShare from "@/components/FacebookManualShare";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { formatMetric, postMetricList, summarizeMetrics } from "@/lib/analytics";
+import { isPartialResult } from "@/lib/postStatus";
 
 export function MetricRow({ post }: { post: ScheduledPost }) {
   const list = postMetricList(post);
@@ -40,9 +41,7 @@ export function PlatformBadge({ id }: { id: PlatformId }) {
 
 /** Posted on some platforms but failed on others. */
 export function isPartiallyPosted(post: ScheduledPost): boolean {
-  if (post.status !== "posted" || !post.publishResults) return false;
-  const entries = Object.values(post.publishResults);
-  return entries.some((r) => r.ok) && entries.some((r) => !r.ok && !r.manual);
+  return isPartialResult(post.publishResults);
 }
 
 export function isManualPending(post: ScheduledPost): boolean {
@@ -106,9 +105,9 @@ export function StatusBadge({ status, partial = false }: { status: PostStatus; p
   };
   return (
     <span
-      className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${partial ? "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20" : styles[status]}`}
+      className={`inline-flex shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${partial && status !== "manual" ? "bg-amber-400/10 text-amber-700 dark:text-amber-300 border-amber-400/20" : styles[status]}`}
     >
-      {partial ? "Partially posted" : labels[status]}
+      {partial && status !== "manual" ? "Partially posted" : labels[status]}
     </span>
   );
 }

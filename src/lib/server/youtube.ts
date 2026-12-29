@@ -91,8 +91,17 @@ interface YouTubeChannelResponse {
 export class YouTubeApiError extends Error {
   status: number;
   code: string;
+  /** Raw HTTP status from Google, when the failure came from a response. */
+  httpStatus: number | null;
+  /** True for dropped connections and Google 429/5xx — safe to retry. */
+  retryable: boolean;
 
-  constructor(message: string, status = 502, code = "youtube_api_error") {
+  constructor(
+    message: string,
+    status = 502,
+    code = "youtube_api_error",
+    options: { httpStatus?: number | null; retryable?: boolean } = {},
+  ) {
     super(
       /exceeded the number of videos they may upload/i.test(message)
         ? "YouTube says this channel has hit its upload limit for now. This is a YouTube limit on the channel, not a Postbeam limit — admin or not. Wait a few hours (limits reset daily) or upload directly on youtube.com, then try Postbeam again."
@@ -101,7 +110,39 @@ export class YouTubeApiError extends Error {
     this.name = "YouTubeApiError";
     this.status = status;
     this.code = code;
+    this.httpStatus = options.httpStatus ?? null;
+    this.retryable = options.retryable ?? false;
   }
+}
+
+/** Plain-English detail for a dropped fetch (undici says only "terminated"). */
+export function describeFetchFailure(error: unknown): string {
+  if (error instanceof Error) {
+    const cause = (error as { cause?: { code?: string; message?: string } }).cause;
+    const detail = [error.message, cause?.code, cause?.message]
+      .filter(Boolean)
+      .filter((part, i, all) => all.indexOf(part) === i)
+      .join(" · ");
+    if (/terminated|fetch failed|network|socket|ECONNRESET|ETIMEDOUT|aborted/i.test(detail)) {
+      return `connection dropped (${detail})`;
+    }
+    return detail || error.name;
+  }
+  return String(error);
+}
+
+const RETRYABLE_HTTP = new Set([408, 429, 500, 502, 503, 504]);
+
+export function isRetryableYouTubeError(error: unknown): boolean {
+  if (error instanceof YouTubeApiError) return error.retryable;
+  // A raw fetch throw here is a network-level drop (terminated/reset/timeout).
+  return error instanceof Error;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function retryBackoffMs(attempt: number): number {
+  return Math.min(1000 * 2 ** attempt, 15000) + Math.floor(Math.random() * 500);
 }
 
 function cleanEnv(value: string | undefined): string {
@@ -598,7 +639,7 @@ export type YouTubeChunkResult =
   | { complete: false; receivedBytes: number }
   | { complete: true; video: YouTubeUploadResult };
 
-export async function startResumableUpload(
+async function startResumableUploadOnce(
   accessToken: string,
   input: YouTubeUploadInput,
 ): Promise<string> {
@@ -629,6 +670,7 @@ export async function startResumableUpload(
     },
     body: JSON.stringify(metadata),
     cache: "no-store",
+    signal: AbortSignal.timeout(60_000),
   });
   const sessionUrl = startResponse.headers.get("location");
   if (!startResponse.ok || !sessionUrl) {
@@ -640,9 +682,37 @@ export async function startResumableUpload(
         "YouTube would not start the upload. Check the connection and try again.",
       startResponse.status === 401 ? 401 : 502,
       "youtube_upload_start_error",
+      {
+        httpStatus: startResponse.status,
+        retryable: RETRYABLE_HTTP.has(startResponse.status),
+      },
     );
   }
   return sessionUrl;
+}
+
+/** Start a resumable session, retrying dropped connections / Google 5xx. */
+export async function startResumableUpload(
+  accessToken: string,
+  input: YouTubeUploadInput,
+): Promise<string> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await startResumableUploadOnce(accessToken, input);
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableYouTubeError(error) || attempt === 3) break;
+      await sleep(retryBackoffMs(attempt));
+    }
+  }
+  if (lastError instanceof YouTubeApiError) throw lastError;
+  throw new YouTubeApiError(
+    `YouTube upload could not start — ${describeFetchFailure(lastError)}. Check your connection and try again.`,
+    502,
+    "youtube_upload_start_error",
+    { retryable: true },
+  );
 }
 
 function parseRangeHeader(range: string | null): number {
@@ -668,9 +738,13 @@ async function readChunkResponse(
   if (!response.ok || !uploaded.id) {
     throw new YouTubeApiError(
       uploaded.error?.message ||
-        "YouTube did not finish receiving the video. Please try the upload again.",
+        `YouTube did not finish receiving the video (HTTP ${response.status}). Please try the upload again.`,
       response.status === 401 ? 401 : 502,
       "youtube_upload_error",
+      {
+        httpStatus: response.status,
+        retryable: RETRYABLE_HTTP.has(response.status),
+      },
     );
   }
   return {
@@ -684,7 +758,7 @@ async function readChunkResponse(
   };
 }
 
-export async function uploadChunk(
+async function putChunkOnce(
   accessToken: string,
   session: YouTubeUploadSession,
   chunk: ArrayBuffer,
@@ -701,11 +775,12 @@ export async function uploadChunk(
     },
     body: chunk,
     cache: "no-store",
+    signal: AbortSignal.timeout(180_000),
   });
   return readChunkResponse(response, session);
 }
 
-export async function uploadStatus(
+async function queryUploadStatusOnce(
   accessToken: string,
   session: YouTubeUploadSession,
 ): Promise<YouTubeChunkResult> {
@@ -717,8 +792,102 @@ export async function uploadStatus(
       "Content-Range": `bytes */${session.totalBytes}`,
     },
     cache: "no-store",
+    signal: AbortSignal.timeout(60_000),
   });
   return readChunkResponse(response, session);
+}
+
+/** Ask Google how many bytes it actually holds (resume point). */
+export async function uploadStatus(
+  accessToken: string,
+  session: YouTubeUploadSession,
+): Promise<YouTubeChunkResult> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await queryUploadStatusOnce(accessToken, session);
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableYouTubeError(error) || attempt === 3) break;
+      await sleep(retryBackoffMs(attempt));
+    }
+  }
+  if (lastError instanceof YouTubeApiError) throw lastError;
+  throw new YouTubeApiError(
+    `Could not check the YouTube upload progress — ${describeFetchFailure(lastError)}.`,
+    502,
+    "youtube_upload_error",
+    { retryable: true },
+  );
+}
+
+/**
+ * Upload one chunk with resume. A dropped connection ("terminated") or a
+ * Google 5xx no longer kills a large upload: we ask Google how many bytes
+ * it holds, resend only the missing tail of this chunk, and back off
+ * between tries. Only a non-retryable Google refusal (or exhausting the
+ * tries) surfaces, with the real cause in the message.
+ */
+export async function uploadChunk(
+  accessToken: string,
+  session: YouTubeUploadSession,
+  chunk: ArrayBuffer,
+  offset: number,
+): Promise<YouTubeChunkResult> {
+  const chunkEnd = offset + chunk.byteLength;
+  let sendFrom = offset;
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      const part =
+        sendFrom === offset ? chunk : chunk.slice(sendFrom - offset);
+      const result = await putChunkOnce(accessToken, session, part, sendFrom);
+      if (result.complete) return result;
+      if (result.receivedBytes >= chunkEnd) return result;
+      // Google holds less than this chunk (partial accept): send the rest.
+      if (result.receivedBytes > sendFrom) {
+        sendFrom = result.receivedBytes;
+        continue;
+      }
+      throw new YouTubeApiError(
+        "YouTube accepted no new bytes for this chunk.",
+        502,
+        "youtube_upload_error",
+        { retryable: true },
+      );
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableYouTubeError(error) || attempt === 5) break;
+      await sleep(retryBackoffMs(attempt));
+      // Before resending, learn Google's true offset — the chunk may have
+      // landed even though the response was dropped.
+      try {
+        const status = await queryUploadStatusOnce(accessToken, session);
+        if (status.complete) return status;
+        if (status.receivedBytes >= chunkEnd) return status;
+        if (status.receivedBytes > sendFrom) sendFrom = status.receivedBytes;
+      } catch {
+        // Status check dropped too; resend from the last known offset.
+      }
+    }
+  }
+  if (lastError instanceof YouTubeApiError && !lastError.retryable) {
+    throw lastError;
+  }
+  const pct =
+    session.totalBytes > 0
+      ? Math.round((sendFrom / session.totalBytes) * 100)
+      : 0;
+  const cause =
+    lastError instanceof YouTubeApiError
+      ? lastError.message
+      : describeFetchFailure(lastError);
+  throw new YouTubeApiError(
+    `YouTube upload stopped at ${pct}% after several retries — ${cause}. Your other platforms are unaffected; post again with only YouTube ticked to retry without duplicates.`,
+    502,
+    "youtube_upload_error",
+    { retryable: true },
+  );
 }
 
 /** Set a custom thumbnail on an uploaded video (thumbnails.set). */

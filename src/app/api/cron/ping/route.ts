@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
 import { hasDuePosts, tryAcquireSchedulerSlot } from "@/lib/server/scheduled";
 
@@ -15,8 +15,18 @@ async function run(request: NextRequest) {
   if (!(await tryAcquireSchedulerSlot(45).catch(() => false))) {
     return NextResponse.json({ ok: true, skipped: "cooldown" });
   }
-  const summary = await processDueScheduledPosts(request, 3);
-  return NextResponse.json({ ok: true, ...summary });
+  if (request.nextUrl.searchParams.get("wait") === "1") {
+    const summary = await processDueScheduledPosts(request, 3);
+    return NextResponse.json({ ok: true, ...summary });
+  }
+  // Publish in the background after responding: a large multi-platform
+  // video takes minutes, and the pinger hanging up (its old 50s timeout)
+  // must not abort the publish halfway. after() keeps the function alive
+  // up to maxDuration on Vercel.
+  after(async () => {
+    await processDueScheduledPosts(request, 3).catch(() => undefined);
+  });
+  return NextResponse.json({ ok: true, started: true });
 }
 
 export async function GET(request: NextRequest) {

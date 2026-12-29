@@ -20,6 +20,8 @@ import { requireMember } from "@/lib/server/memberSession";
 import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
 import type { YouTubeConnection } from "@/lib/server/youtube";
 
+export const maxDuration = 60;
+
 export const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024; 
 
 interface UploadInitBody {

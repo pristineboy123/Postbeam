@@ -47,7 +47,7 @@ import { planTikTokChunkRanges } from "../tiktokChunks";
 import { resolveYouTubeUpload } from "../youtubeOptions";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 5;
 
 /** Read a private blob as exact-size chunks without loading the whole video into memory. */
 async function* blobChunks(pathname: string, chunkBytes: number): AsyncGenerator<Uint8Array> {
@@ -163,7 +163,7 @@ async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Pro
       }
       return res.video.url;
     }
-    offset = Math.max(offset + chunk.byteLength, res.receivedBytes);
+    offset = res.receivedBytes; // uploadChunk guarantees the whole chunk landed or throws
   }
   throw new Error("YouTube upload finished without a video link.");
 }
@@ -397,9 +397,12 @@ export async function processDueScheduledPosts(
     const results: ScheduledPostRow["results"] = { ...post.results };
     const errors: string[] = [];
     let anyOk = Object.values(results).some((r) => r.ok);
-    for (const platform of post.platforms) {
-      if (results[platform]?.ok) continue; // already posted there on an earlier attempt
-      if (platform === "facebook" && results.facebook?.manual === "pending") continue;
+    // Platforms in parallel: a 443MB video to YouTube+TikTok+Instagram
+    // sequentially can outlive the function's maxDuration; in parallel
+    // the whole post fits, and one platform failing never blocks others.
+    await Promise.all(post.platforms.map(async (platform) => {
+      if (results[platform]?.ok) return; // already posted there on an earlier attempt
+      if (platform === "facebook" && results.facebook?.manual === "pending") return;
       if (platform === "facebook" && post.facebookDestination === "profile") {
         // Meta does not allow apps to auto-post personal profiles:
         // prepare the manual-share package, never fake a post.
@@ -412,7 +415,7 @@ export async function processDueScheduledPosts(
         } else {
           results.facebook = manualPendingResult();
         }
-        continue;
+        return;
       }
       const publisher = PUBLISHERS[platform];
       try {
@@ -432,7 +435,7 @@ export async function processDueScheduledPosts(
         results[platform] = { ok: false, error: message, at: new Date().toISOString() };
         errors.push(`${platform}: ${message}`);
       }
-    }
+    }));
     const manualPending = results.facebook?.manual === "pending";
     const autoPlatforms = post.platforms.filter((p) => !(p === "facebook" && manualPending));
     const allAutoOk = autoPlatforms.every((p) => results[p]?.ok);
@@ -464,7 +467,7 @@ export async function processDueScheduledPosts(
     } else {
       summary.failed += 1;
       const retryAt = attempts < MAX_ATTEMPTS
-        ? new Date(Date.now() + attempts * 5 * 60 * 1000).toISOString()
+        ? new Date(Date.now() + attempts * 2 * 60 * 1000).toISOString()
         : null;
       await finishScheduledPost(post.id, {
         status: "failed",

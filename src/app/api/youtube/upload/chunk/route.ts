@@ -12,7 +12,13 @@ import {
   YouTubeApiError,
   YOUTUBE_CONNECTION_COOKIE,
   YOUTUBE_UPLOAD_SESSION_COOKIE,
+  describeFetchFailure,
+  type YouTubeConnection,
 } from "@/lib/server/youtube";
+import { requireMember } from "@/lib/server/memberSession";
+import { loadPlatformConnection, savePlatformConnection } from "@/lib/server/scheduled";
+
+export const maxDuration = 300;
 
 const MAX_CHUNK_BYTES = 16 * 1024 * 1024;
 const CHUNK_MULTIPLE = 256 * 1024; 
@@ -23,7 +29,11 @@ export async function PUT(request: NextRequest) {
     const gate = await requirePlatform(request, "youtube");
     if (gate) return gate;
     const config = requireYouTubeConfig(request);
-    const stored = await readConnection(request, config);
+    let stored = await readConnection(request, config);
+    if (!stored) {
+      const auth = await requireMember(request).catch(() => null);
+      if (auth) stored = await loadPlatformConnection<YouTubeConnection>(auth.memberId, "youtube").catch(() => null);
+    }
     if (!stored) {
       throw new YouTubeApiError(
         "Connect YouTube first, then try the upload again.",
@@ -41,7 +51,17 @@ export async function PUT(request: NextRequest) {
     }
 
     const offset = Number(request.nextUrl.searchParams.get("offset"));
-    const chunk = await request.arrayBuffer();
+    let chunk: ArrayBuffer;
+    try {
+      chunk = await request.arrayBuffer();
+    } catch (error) {
+      throw new YouTubeApiError(
+        `This upload chunk did not arrive complete — ${describeFetchFailure(error)}. Postbeam will retry it.`,
+        502,
+        "youtube_chunk_dropped",
+        { retryable: true },
+      );
+    }
     if (
       !Number.isInteger(offset) ||
       offset < 0 ||
@@ -106,6 +126,8 @@ export async function PUT(request: NextRequest) {
     }
     if (changed) {
       await writeConnection(response, request, connection, config);
+      const auth = await requireMember(request).catch(() => null);
+      if (auth) await savePlatformConnection(auth.memberId, "youtube", connection, connection.channel.title).catch(() => undefined);
     }
     return response;
   } catch (error) {
@@ -113,6 +135,7 @@ export async function PUT(request: NextRequest) {
     const response = NextResponse.json(
       {
         complete: false,
+        code: error instanceof YouTubeApiError ? error.code : "youtube_upload_error",
         error:
           error instanceof Error
             ? error.message
@@ -120,7 +143,11 @@ export async function PUT(request: NextRequest) {
       },
       { status },
     );
-    if (status === 401) {
+    if (
+      status === 401 &&
+      error instanceof YouTubeApiError &&
+      (error.code === "youtube_reconnect_required" || error.code === "youtube_not_connected")
+    ) {
       clearCookie(response, request, YOUTUBE_CONNECTION_COOKIE);
     }
     return response;

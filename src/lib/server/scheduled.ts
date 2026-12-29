@@ -3,6 +3,7 @@ import type { PlatformId, PostStatus, PublishResult, ScheduledPost } from "../ty
 import { parseTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
 import { parseYouTubeOptions, type YouTubePostOptions } from "../youtubeOptions";
 import { sealPayload, unsealPayload } from "./oauthShared";
+import { derivePostStatus } from "../postStatus";
 
 export type ConnectionPlatform = "youtube" | "tiktok" | "meta" | "instagram" | "linkedin";
 
@@ -201,11 +202,10 @@ function mapRow(row: Record<string, unknown>): ScheduledPostRow {
 }
 
 export function toClientPost(row: ScheduledPostRow): ScheduledPost {
-  const status: PostStatus =
-    row.status === "posted" ? "posted"
-    : row.status === "failed" ? "failed"
-    : row.status === "publishing" ? "publishing"
-    : "scheduled";
+  // Results win over the scheduler's internal retry state: a post that
+  // already landed on YouTube/Instagram (or awaits a Facebook manual
+  // share) must never display Failed/Publishing between retries.
+  const status: PostStatus = derivePostStatus(row.status, row.results);
   return {
     id: row.id,
     title: row.title,
@@ -343,7 +343,7 @@ export async function claimDuePosts(limit = 3): Promise<Array<ScheduledPostRow &
       WHERE scheduled_at <= now()
         AND (
           status = 'scheduled'
-          OR (status = 'failed' AND attempts < 3 AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
+          OR (status = 'failed' AND attempts < 5 AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
           OR (status = 'publishing' AND locked_at < now() - interval '15 minutes')
         )
       ORDER BY scheduled_at ASC
@@ -431,7 +431,8 @@ export async function hasDuePosts(): Promise<boolean> {
     SELECT 1 AS x FROM scheduled_posts
     WHERE scheduled_at <= now()
       AND (status = 'scheduled'
-        OR (status = 'failed' AND attempts < 3 AND (next_attempt_at IS NULL OR next_attempt_at <= now())))
+        OR (status = 'failed' AND attempts < 5 AND (next_attempt_at IS NULL OR next_attempt_at <= now()))
+        OR (status = 'publishing' AND locked_at < now() - interval '15 minutes'))
     LIMIT 1`) as unknown[];
   return rows.length > 0;
 }

@@ -5,17 +5,17 @@ import { resolveYouTubeUpload, type YouTubePostOptions } from "./youtubeOptions"
 
 export type PublishProgress = (msg: string) => void;
 
-async function fetchRetry(url: string, init: RequestInit, tries = 3): Promise<Response> {
+async function fetchRetry(url: string, init: RequestInit, tries = 5): Promise<Response> {
   let lastError: unknown = null;
   for (let i = 0; i < tries; i += 1) {
     try {
       const res = await fetch(url, init);
-      if (res.status < 500 || i === tries - 1) return res;
+      if ((res.status < 500 && res.status !== 429) || i === tries - 1) return res;
     } catch (e) {
       lastError = e;
       if (i === tries - 1) throw e;
     }
-    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    await new Promise((r) => setTimeout(r, Math.min(1500 * 2 ** i, 12000)));
   }
   throw lastError instanceof Error ? lastError : new Error("Network error — check your connection and try again.");
 }
@@ -31,11 +31,19 @@ export async function publishToYouTube(file: File, title: string, caption: strin
   if (!initRes.ok || !init.started) throw new Error(init.error ?? "YouTube upload could not start. Connect YouTube in Accounts first.");
   const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
   let offset = 0;
+  let noProgress = 0;
   while (offset < file.size) {
     const chunk = file.slice(offset, offset + chunkBytes);
     const res = await fetchRetry(`/api/youtube/upload/chunk?offset=${offset}`, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: chunk });
     const data = (await res.json().catch(() => ({}))) as { complete?: boolean; receivedBytes?: number; video?: { id?: string; url: string }; error?: string };
-    if (!res.ok) throw new Error(data.error ?? "YouTube chunk upload failed.");
+    if (!res.ok) {
+      const raw = data.error ?? "YouTube chunk upload failed.";
+      throw new Error(
+        /^(terminated|fetch failed)$/i.test(raw.trim())
+          ? `YouTube upload connection dropped at ${Math.round((offset / file.size) * 100)}%. Post again with only YouTube ticked to retry without duplicates.`
+          : raw,
+      );
+    }
     if (data.complete && data.video?.url) {
       let note = "";
       if (thumbnail && data.video.id) {
@@ -51,7 +59,23 @@ export async function publishToYouTube(file: File, title: string, caption: strin
       onProgress("YouTube: posted ✓");
       return `${data.video.url}${note}`;
     }
-    offset = Math.max(offset + 1, Math.min(data.receivedBytes ?? offset + chunk.size, file.size));
+    const received = Math.min(data.receivedBytes ?? offset + chunk.size, file.size);
+    if (received <= offset) {
+      // Google reported no new bytes: resend this chunk a few times
+      // (the server resumes from Google's offset) instead of creeping
+      // forward one byte and misaligning every later chunk.
+      noProgress += 1;
+      if (noProgress > 5) {
+        throw new Error(
+          `YouTube stopped accepting the upload at ${Math.round((offset / file.size) * 100)}%. Post again with only YouTube ticked to retry without duplicates.`,
+        );
+      }
+      onProgress(`YouTube: connection hiccup — resuming at ${Math.round((offset / file.size) * 100)}%…`);
+      await new Promise((r) => setTimeout(r, 2000 * noProgress));
+      continue;
+    }
+    noProgress = 0;
+    offset = received;
     onProgress(`YouTube: uploading ${Math.round((offset / file.size) * 100)}%`);
   }
   throw new Error("YouTube upload finished without a video link.");
