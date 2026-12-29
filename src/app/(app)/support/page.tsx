@@ -55,6 +55,11 @@ const FAQS: { question: string; answer: string }[] = [
       "YouTube connects now: go to Accounts, click Connect YouTube, choose the Google account that owns your channel, and approve access. If it says the Google keys are not added yet, the owner must put YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in .env.local and restart Postbeam. TikTok, Instagram and Facebook still require developer-app approval, so they honestly show \"Not connected\". LinkedIn is included in Pro: connect your personal profile in Accounts (posts go to your profile, not a Company Page). If the LinkedIn card says a setup step is left, the developer app keys are not added on the server yet. X is coming soon and will be included in Pro at launch.",
   },
   {
+    question: "Can Postbeam post to my Facebook profile without a Page?",
+    answer:
+      "Yes — with manual share. Meta removed the permission that let apps auto-post to personal Facebook profiles in 2018, so no scheduler can post to your profile automatically. If your connected Facebook account has a Page, Postbeam posts to the Page automatically. If it has no Page, Postbeam prepares the video and caption with Share, Download, Copy caption and Open Facebook buttons; you post it yourself, then tap Mark shared. It is never shown as Posted before that. Scheduled profile posts become 'Ready to share' at their scheduled time (other platforms still publish automatically), and the video is kept for 30 days until you mark it shared or dismiss it. To switch to automatic, create a Page, reconnect Facebook in Accounts, and select the Page.",
+  },
+  {
     question: "How do I sign in? I forgot my password.",
     answer:
       "Postbeam has no passwords at all — sign in with your Google account (Continue with Google on the landing page), so there is no password to forget or change. Apple sign-in is coming soon. Sign out any time from the sidebar or Profile page.",

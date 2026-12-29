@@ -28,10 +28,13 @@ import {
   platformIssuesSelected,
   type PlatformIssue,
 } from "@/lib/platformConnections";
-import { useFacebookPageLabel } from "@/lib/useFacebookPage";
+import { useFacebookDestination } from "@/lib/useFacebookPage";
+import FacebookManualShare from "@/components/FacebookManualShare";
+import { manualPendingResult } from "@/lib/facebookDestination";
+import type { PublishResult, ScheduledPost } from "@/lib/types";
 import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { platformInfo } from "@/lib/types";
-import { schedulePostOnServer } from "@/lib/schedule";
+import { createManualSharePackage, schedulePostOnServer } from "@/lib/schedule";
 import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
@@ -75,7 +78,10 @@ export default function CreatePostPage() {
   const planId = usePlan();
   const { promptIfLocked } = useUpgradePrompt();
 
-  const facebookPageLabel = useFacebookPageLabel();
+  const [facebookPreferProfile, setFacebookPreferProfile] = useState(false);
+  const facebookDest = useFacebookDestination(facebookPreferProfile);
+  const facebookPageLabel = facebookDest && !["not-connected", "reconnect", "unknown"].includes(facebookDest.mode) ? facebookDest.label : null;
+  const [manualPackage, setManualPackage] = useState<ScheduledPost | null>(null);
   const linkedinConfigured = useLinkedInConfigured();
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
@@ -273,7 +279,8 @@ export default function CreatePostPage() {
       setPublishing("Checking connections…");
       const connections = await fetchPlatformIssues();
       setPublishing(null);
-      const unconnected = platformIssuesSelected(platforms, connections);
+      const unconnected = platformIssuesSelected(platforms, connections)
+        .filter((i) => !(facebookPreferProfile && i.kind === "facebook-choose-page"));
       if (unconnected.length > 0) {
         setError(null);
         setUnconnectedPrompt(unconnected);
@@ -294,7 +301,7 @@ export default function CreatePostPage() {
       }
     }
     setError(null);
-    let publishResults: Record<string, { ok: boolean; url?: string; error?: string; note?: string; at: string }> | undefined;
+    let publishResults: Record<string, PublishResult> | undefined;
     let publishError: string | undefined;
     if (status === "posted") {
       if (!videoFile) { setError("Pick a video file first — Post now uploads it for real."); return; }
@@ -333,11 +340,33 @@ export default function CreatePostPage() {
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`LinkedIn: ${msg}`); record("linkedin", false, msg); }
         }
         if (platforms.includes("facebook")) {
-          try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); record("facebook", true, page); }
-          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Facebook: ${msg}`); record("facebook", false, msg); }
+          if (facebookDest?.mode === "profile-manual") {
+            // Meta cannot auto-post profiles: prepare manual package.
+            publishResults!["facebook"] = manualPendingResult();
+            results.push("Facebook profile ◐ ready to share manually");
+          } else {
+            try { const page = await publishToFacebook(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Facebook ✓ ${page}`); record("facebook", true, page); }
+            catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Facebook: ${msg}`); record("facebook", false, msg); }
+          }
         }
       } finally { setPublishing(null); }
       publishError = failures.length ? failures.join(" ") : undefined;
+      if (publishResults?.facebook?.manual === "pending") {
+        try {
+          const pkg = await createManualSharePackage({
+            file: videoFile, title: title.trim(), caption: caption.trim(),
+            firstComment: planHasFeature(planId, "firstComment") ? firstComment.trim() || undefined : undefined,
+            platforms, publishResults, onProgress: setPublishing,
+          });
+          setManualPackage(pkg);
+          toast(results.join(" · "));
+          if (failures.length) setError(failures.join(" "));
+          return;
+        } catch (e) {
+          failures.push(`Facebook manual share: ${e instanceof Error ? e.message : "could not prepare package"}`);
+          publishError = failures.join(" ");
+        }
+      }
       if (results.length === 0) {
         // Nothing posted anywhere: keep an honest Failed record with the
         // per-platform errors, and stay here so the errors can be read.
@@ -383,9 +412,14 @@ export default function CreatePostPage() {
           scheduledAt: when,
           thumbnail,
           tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+          facebookDestination: platforms.includes("facebook")
+            ? facebookDest?.mode === "profile-manual" ? "profile" : "page"
+            : undefined,
           onProgress: setPublishing,
         });
-        toast(note ? `Post scheduled — ${note}` : "Post scheduled — it will publish automatically at your chosen time");
+        toast(note ? `Post scheduled — ${note}` : facebookDest?.mode === "profile-manual" && platforms.includes("facebook")
+          ? "Post scheduled — other platforms publish automatically; Facebook profile will be ready to share manually at that time"
+          : "Post scheduled — it will publish automatically at your chosen time");
         router.push("/calendar");
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not schedule that post.");
@@ -945,10 +979,19 @@ export default function CreatePostPage() {
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             “Post now” really uploads to your connected YouTube, TikTok,
-            Instagram, Facebook Page and LinkedIn profile (Pro). Scheduled posts upload the video
-            to Postbeam storage and publish automatically at your chosen
-            time — even while you are offline.
+            Instagram, Facebook Page (automatic) and LinkedIn profile (Pro).
+            Facebook profile uses manual share — Meta does not allow apps
+            to auto-post personal profiles. Scheduled posts publish
+            automatically at your chosen time; a scheduled Facebook
+            profile post becomes ready to share manually then.
           </p>
+          {manualPackage && (
+            <FacebookManualShare
+              post={manualPackage}
+              file={videoFile}
+              onResolved={() => setManualPackage(null)}
+            />
+          )}
         </section>
       </div>
 
@@ -957,6 +1000,14 @@ export default function CreatePostPage() {
           issues={unconnectedPrompt}
           onUncheck={uncheckPlatform}
           onClose={() => setUnconnectedPrompt(null)}
+          onUseFacebookProfile={() => {
+            setFacebookPreferProfile(true);
+            setUnconnectedPrompt((cur) => {
+              const rest = (cur ?? []).filter((i) => i.kind !== "facebook-choose-page");
+              return rest.length ? rest : null;
+            });
+            toast("Facebook will use your profile (manual share)", "info");
+          }}
         />
       )}
     </div>

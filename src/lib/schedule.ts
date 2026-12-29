@@ -29,6 +29,7 @@ export async function schedulePostOnServer(input: {
   scheduledAt: Date;
   thumbnail?: File | null;
   tiktokOptions?: TikTokPostOptions | null;
+  facebookDestination?: "page" | "profile";
   onProgress?: (msg: string) => void;
 }): Promise<{ post: ScheduledPost; note?: string }> {
   const id = await memberId();
@@ -75,6 +76,7 @@ export async function schedulePostOnServer(input: {
       thumbnailSize: input.thumbnail?.size ?? null,
       thumbnailType: input.thumbnail?.type || null,
       tiktokOptions: input.tiktokOptions ?? null,
+      facebookDestination: input.facebookDestination,
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {
@@ -85,4 +87,49 @@ export async function schedulePostOnServer(input: {
   }
   window.dispatchEvent(new Event("pristine-posts-changed"));
   return { post: data.post, note: data.note };
+}
+
+/**
+ * Post-now Facebook profile path: upload the video to private storage and
+ * create a ready-to-share package (status "manual") the member can reopen
+ * from Dashboard/Posts/Calendar until they mark it shared. Other
+ * platforms' real results ride along; Facebook is never marked posted.
+ */
+export async function createManualSharePackage(input: {
+  file: File;
+  title: string;
+  caption: string;
+  firstComment?: string;
+  platforms: PlatformId[];
+  publishResults: Record<string, import("./types").PublishResult>;
+  onProgress?: (msg: string) => void;
+}): Promise<ScheduledPost> {
+  const id = await memberId();
+  const safeName = input.file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
+  input.onProgress?.("Preparing Facebook manual share…");
+  const blob = await upload(`scheduled/${id}/manual-${Date.now()}-${safeName}`, input.file, {
+    access: "private",
+    handleUploadUrl: "/api/posts/upload",
+    multipart: input.file.size > 8 * 1024 * 1024,
+    contentType: input.file.type || "video/mp4",
+  });
+  const res = await fetch("/api/posts/manual-share", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: input.title,
+      caption: input.caption,
+      firstComment: input.firstComment,
+      platforms: input.platforms,
+      videoPathname: blob.pathname,
+      videoName: input.file.name,
+      videoSize: input.file.size,
+      videoType: input.file.type || "video/mp4",
+      publishResults: input.publishResults,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { post?: ScheduledPost; error?: string };
+  if (!res.ok || !data.post) throw new Error(data.error ?? "Could not prepare the Facebook manual share.");
+  window.dispatchEvent(new Event("pristine-posts-changed"));
+  return data.post;
 }

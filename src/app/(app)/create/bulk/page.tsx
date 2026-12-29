@@ -18,7 +18,7 @@ import {
   platformIssuesSelected,
   type PlatformIssue,
 } from "@/lib/platformConnections";
-import { useFacebookPageLabel } from "@/lib/useFacebookPage";
+import { useFacebookDestination } from "@/lib/useFacebookPage";
 import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
@@ -70,7 +70,9 @@ export default function BulkCreatePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [items, setItems] = useState<BulkItem[]>([]);
-  const facebookPageLabel = useFacebookPageLabel();
+  const [facebookPreferProfile, setFacebookPreferProfile] = useState(false);
+  const facebookDest = useFacebookDestination(facebookPreferProfile);
+  const facebookPageLabel = facebookDest && !["not-connected", "reconnect", "unknown"].includes(facebookDest.mode) ? facebookDest.label : null;
   const linkedinConfigured = useLinkedInConfigured();
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
@@ -211,7 +213,8 @@ export default function BulkCreatePage() {
     }
     setBusy("Checking connections…");
     const connections = await fetchPlatformIssues();
-    const unconnected = platformIssuesSelected(platforms, connections);
+    const unconnected = platformIssuesSelected(platforms, connections)
+      .filter((i) => !(facebookPreferProfile && i.kind === "facebook-choose-page"));
     if (unconnected.length > 0) {
       setBusy(null);
       setError(null);
@@ -233,6 +236,9 @@ export default function BulkCreatePage() {
           scheduledAt: at,
           thumbnail,
           tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+          facebookDestination: platforms.includes("facebook")
+            ? facebookDest?.mode === "profile-manual" ? "profile" : "page"
+            : undefined,
           onProgress: (msg) => setBusy(`${index + 1}/${items.length}: ${msg}`),
         });
         done += 1;
@@ -561,7 +567,10 @@ export default function BulkCreatePage() {
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             Each video uploads to Postbeam storage and publishes
             automatically to your connected YouTube, TikTok, Instagram,
-            Facebook Page and LinkedIn profile (Pro) at its scheduled time — even while you are offline.
+            Facebook Page and LinkedIn profile (Pro) at its scheduled
+            time. Facebook profile posts become ready to share manually
+            at their time — Meta does not allow apps to auto-post
+            personal profiles.
           </p>
         </section>
       </div>
@@ -571,6 +580,14 @@ export default function BulkCreatePage() {
           issues={unconnectedPrompt}
           onUncheck={uncheckPlatform}
           onClose={() => setUnconnectedPrompt(null)}
+          onUseFacebookProfile={() => {
+            setFacebookPreferProfile(true);
+            setUnconnectedPrompt((cur) => {
+              const rest = (cur ?? []).filter((i) => i.kind !== "facebook-choose-page");
+              return rest.length ? rest : null;
+            });
+            toast("Facebook will use your profile (manual share)", "info");
+          }}
         />
       )}
     </div>

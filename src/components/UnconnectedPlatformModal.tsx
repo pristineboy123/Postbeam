@@ -14,28 +14,20 @@ interface Props {
   /** Automatically uncheck one platform (parent removes it from selection). */
   onUncheck: (id: PlatformId) => void;
   onClose: () => void;
+  /** Choose Facebook profile manual-share instead of a Page. */
+  onUseFacebookProfile?: () => void;
 }
 
 function issueCopy(issue: PlatformIssue) {
   const name = platformInfo(issue.id).name;
   switch (issue.kind) {
-    case "facebook-no-page":
-      return {
-        heading: "Facebook is connected — no Page yet",
-        status: issue.accountName
-          ? `Connected as ${issue.accountName} · No Page yet`
-          : "Connected · No Page yet",
-        body: "Your Facebook account is linked to Postbeam, but Postbeam posts to Facebook Pages, not personal profiles — and no Page was found on this account. Create a Page on Facebook (or get added as admin of one), then reconnect Facebook in Accounts and select it. Or uncheck Facebook and continue without it.",
-        actionLabel: "Open Accounts",
-        actionHref: "/accounts",
-      };
     case "facebook-choose-page":
       return {
         heading: "Choose your Facebook Page",
         status: issue.accountName
           ? `Connected as ${issue.accountName} · ${issue.pageCount ?? "Several"} Pages`
           : `Connected · ${issue.pageCount ?? "Several"} Pages`,
-        body: "Your Facebook account is linked and has more than one Page, but no posting Page is chosen yet. Pick the Page Postbeam should post to in Accounts, or uncheck Facebook and continue without it.",
+        body: "Your Facebook account has more than one Page and no posting Page is chosen. Pick a Page in Accounts for automatic posting, use your profile with manual share instead, or uncheck Facebook.",
         actionLabel: "Choose Page in Accounts",
         actionHref: "/accounts",
       };
@@ -67,6 +59,7 @@ export default function UnconnectedPlatformModal({
   issues,
   onUncheck,
   onClose,
+  onUseFacebookProfile,
 }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -147,6 +140,15 @@ export default function UnconnectedPlatformModal({
                   >
                     {copy.actionLabel}
                   </a>
+                  {issue.kind === "facebook-choose-page" && onUseFacebookProfile && (
+                    <button
+                      type="button"
+                      onClick={onUseFacebookProfile}
+                      className="flex-1 rounded-xl border border-zinc-900/15 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
+                    >
+                      Use profile (manual share)
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onUncheck(issue.id)}

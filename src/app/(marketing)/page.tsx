@@ -287,7 +287,7 @@ const FAQS = [
   {
     question: "How does scheduling work?",
     answer:
-      "Upload a video once, write one title and caption, pick your platforms, then either post instantly or set the exact date and time. Your queue and calendar keep everything organised, and Beam can suggest a best time to post. Tap Post now and Postbeam publishes to your connected YouTube, TikTok and Facebook; Instagram publishing opens after Meta App Review, and scheduled cloud publishing is being connected.",
+      "Upload a video once, write one title and caption, pick your platforms, then either post instantly or set the exact date and time. Your queue and calendar keep everything organised, and Beam can suggest a best time to post. Facebook Page posts automatically; without a Page, Postbeam prepares a manual share for your profile, because Meta does not allow apps to auto-post personal profiles.",
   },
   {
     question: "How do I sign in?",

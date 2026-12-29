@@ -1,5 +1,5 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import type { PlatformId, PostStatus, ScheduledPost } from "../types";
+import type { PlatformId, PostStatus, PublishResult, ScheduledPost } from "../types";
 import { parseTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
 import { sealPayload, unsealPayload } from "./oauthShared";
 
@@ -24,7 +24,9 @@ export interface ScheduledPostRow {
   thumbnailType: string | null;
   tiktokOptions: TikTokPostOptions | null;
   attempts: number;
-  results: Record<string, { ok: boolean; url?: string; error?: string; at: string }>;
+  facebookDestination: "page" | "profile" | null;
+  manualExpiresAt: string | null;
+  results: Record<string, PublishResult>;
   error: string | null;
   createdAt: string;
   publishedAt: string | null;
@@ -88,6 +90,8 @@ export async function ensureScheduledTables(
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_size BIGINT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_type TEXT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS tiktok_options JSONB`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS facebook_destination TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS manual_expires_at TIMESTAMPTZ`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts (status, scheduled_at)`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_member_idx ON scheduled_posts (member_id, scheduled_at DESC)`;
       await sql`
@@ -183,6 +187,8 @@ function mapRow(row: Record<string, unknown>): ScheduledPostRow {
     thumbnailType: row.thumbnail_type ? String(row.thumbnail_type) : null,
     tiktokOptions: parseTikTokOptions(row.tiktok_options),
     attempts: Number(row.attempts ?? 0),
+    facebookDestination: row.facebook_destination === "profile" || row.facebook_destination === "page" ? row.facebook_destination : null,
+    manualExpiresAt: row.manual_expires_at ? iso(row.manual_expires_at) : null,
     results: (row.results && typeof row.results === "object" ? row.results : {}) as ScheduledPostRow["results"],
     error: row.error ? String(row.error) : null,
     createdAt: iso(row.created_at),
@@ -210,6 +216,8 @@ export function toClientPost(row: ScheduledPostRow): ScheduledPost {
     server: true,
     publishError: row.error ?? undefined,
     publishResults: row.results,
+    facebookDestination: row.facebookDestination,
+    manualExpiresAt: row.manualExpiresAt,
   };
 }
 
@@ -230,6 +238,10 @@ export async function createScheduledPost(input: {
   thumbnailSize?: number | null;
   thumbnailType?: string | null;
   tiktokOptions?: TikTokPostOptions | null;
+  facebookDestination?: "page" | "profile" | null;
+  status?: "scheduled" | "manual";
+  results?: Record<string, PublishResult>;
+  manualExpiresAt?: string | null;
 }): Promise<ScheduledPostRow> {
   const sql = getScheduledSql();
   if (!sql) throw new Error("Database is not configured.");
@@ -238,13 +250,17 @@ export async function createScheduledPost(input: {
     INSERT INTO scheduled_posts
       (id, member_id, title, caption, first_comment, platforms, status, scheduled_at,
        video_pathname, video_name, video_size, video_type,
-       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options)
+       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options,
+       facebook_destination, results, manual_expires_at)
     VALUES (${input.id}, ${input.memberId}, ${input.title}, ${input.caption},
-      ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, 'scheduled',
+      ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, ${input.status ?? "scheduled"},
       ${input.scheduledAt}, ${input.videoPathname}, ${input.videoName}, ${input.videoSize}, ${input.videoType},
       ${input.thumbnailPathname ?? null}, ${input.thumbnailName ?? null},
       ${input.thumbnailSize ?? null}, ${input.thumbnailType ?? null},
-      ${input.tiktokOptions ? JSON.stringify(input.tiktokOptions) : null}::jsonb)
+      ${input.tiktokOptions ? JSON.stringify(input.tiktokOptions) : null}::jsonb,
+      ${input.facebookDestination ?? null},
+      ${JSON.stringify(input.results ?? {})}::jsonb,
+      ${input.manualExpiresAt ?? null})
     RETURNING *`) as Array<Record<string, unknown>>;
   return mapRow(rows[0]);
 }
@@ -334,7 +350,8 @@ export async function claimDuePosts(limit = 3): Promise<Array<ScheduledPostRow &
 export async function finishScheduledPost(
   id: string,
   outcome: {
-    status: "posted" | "failed";
+    status: "posted" | "failed" | "manual";
+    manualExpiresAt?: string | null;
     results: ScheduledPostRow["results"];
     error: string | null;
     attempts: number;
@@ -355,6 +372,7 @@ export async function finishScheduledPost(
       locked_at = NULL,
       video_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE video_pathname END,
       thumbnail_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE thumbnail_pathname END,
+      manual_expires_at = ${outcome.manualExpiresAt ?? null},
       published_at = CASE WHEN ${outcome.status} = 'posted' THEN now() ELSE published_at END,
       updated_at = now()
     WHERE id = ${id}`;
@@ -409,4 +427,53 @@ export async function hasDuePosts(): Promise<boolean> {
         OR (status = 'failed' AND attempts < 3 AND (next_attempt_at IS NULL OR next_attempt_at <= now())))
     LIMIT 1`) as unknown[];
   return rows.length > 0;
+}
+
+export async function getScheduledPost(memberId: string, id: string): Promise<ScheduledPostRow | null> {
+  const sql = getScheduledSql();
+  if (!sql) return null;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    SELECT * FROM scheduled_posts WHERE id = ${id} AND member_id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+  return rows[0] ? mapRow(rows[0]) : null;
+}
+
+/** Resolve a pending manual share exactly once (idempotent). */
+export async function resolveManualShare(
+  memberId: string,
+  id: string,
+  next: "shared" | "dismissed" | "expired",
+): Promise<ScheduledPostRow | null> {
+  const { transitionManualResult, statusAfterManualResolution } = await import("../facebookDestination");
+  const sql = getScheduledSql();
+  if (!sql) return null;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    SELECT * FROM scheduled_posts WHERE id = ${id} AND member_id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+  if (!rows[0]) return null;
+  const cur = mapRow(rows[0]);
+  if (cur.results.facebook?.manual !== "pending") return cur;
+  const results = { ...cur.results, facebook: transitionManualResult(cur.results.facebook, next) };
+  const status = statusAfterManualResolution(results);
+  const updated = (await sql`
+    UPDATE scheduled_posts SET status = ${status}, results = ${JSON.stringify(results)}::jsonb,
+      manual_expires_at = NULL, video_pathname = NULL, thumbnail_pathname = NULL,
+      error = NULL, updated_at = now(),
+      published_at = CASE WHEN ${status} = 'posted' THEN now() ELSE published_at END
+    WHERE id = ${id} AND member_id = ${memberId}
+      AND results->'facebook'->>'manual' = 'pending'
+    RETURNING *`) as Array<Record<string, unknown>>;
+  return updated[0] ? mapRow(updated[0]) : getScheduledPost(memberId, id);
+}
+
+/** Manual packages past expiry, for cleanup by the scheduler. */
+export async function listExpiredManualShares(limit = 20): Promise<ScheduledPostRow[]> {
+  const sql = getScheduledSql();
+  if (!sql) return [];
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    SELECT * FROM scheduled_posts
+    WHERE status = 'manual' AND manual_expires_at IS NOT NULL AND manual_expires_at <= now()
+    ORDER BY manual_expires_at ASC LIMIT ${limit}`) as Array<Record<string, unknown>>;
+  return rows.map(mapRow);
 }

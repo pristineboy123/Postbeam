@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Facebook profile manual share + Page automatic",
+    tag: "New",
+    points: [
+      "Facebook now has two paths: with a Page, Postbeam posts to the Page automatically; without a Page, Postbeam prepares a manual share for your personal profile — Share video, Download, Copy caption and Open Facebook — because Meta does not allow apps to auto-post personal profiles.",
+      "No Page no longer blocks Create or Bulk. The Facebook button shows Profile (manual share) or your Page name (automatic), and with several Pages unchosen you can pick a Page in Accounts or use profile manual share.",
+      "Manual shares are honest: Ready to share on Dashboard, Posts and Calendar, never Posted until you tap Mark shared. Scheduled profile posts become ready at their time while other platforms publish automatically; the video is kept privately for 30 days until shared or dismissed.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Facebook popup now tells the real problem",
     tag: "Improved",
     points: [

@@ -73,6 +73,7 @@ export default function DashboardPage() {
     .sort((a, b) => (a.scheduledAt ?? "").localeCompare(b.scheduledAt ?? ""));
   const posted = posts.filter((p) => p.status === "posted");
   const drafts = posts.filter((p) => p.status === "draft");
+  const manual = posts.filter((p) => p.status === "manual");
 
   const recent = [...posts]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -299,6 +300,19 @@ export default function DashboardPage() {
           </Link>
         </div>
       </section>
+
+      {manual.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">
+            📘 Ready to share to Facebook ({manual.length})
+          </h2>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {manual.map((post) => (
+              <PostCard key={post.id} post={post} onDelete={deletePost} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mt-10">
         <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-white">Upcoming</h2>

@@ -19,17 +19,14 @@ export const CONNECT_HREFS: Partial<Record<PlatformId, string>> = {
 };
 
 /**
- * Why a selected platform cannot publish yet. "Connected" and "ready to
- * publish" are different states — Facebook in particular can be connected
- * with no Page (Postbeam posts to Pages, not personal profiles) or with
- * several Pages and none chosen as the posting Page. Collapsing those into
- * "not connected" told members whose Accounts card correctly showed
- * "✓ Connected · No Page yet" that Facebook was not connected at all.
+ * Why a selected platform cannot proceed yet. Facebook connected with no
+ * Page is NOT an issue: it uses the profile manual-share path (Meta does
+ * not allow apps to auto-post personal profiles). Several Pages with none
+ * chosen still needs an explicit Page-or-profile choice.
  */
 export type PlatformIssueKind =
   | "not-connected"
   | "reconnect"
-  | "facebook-no-page"
   | "facebook-choose-page";
 
 export interface PlatformIssue {
@@ -93,9 +90,7 @@ export function classifyFacebookStatus(
   }
   const accountName = status.user?.name ?? null;
   const pages = Array.isArray(status.pages) ? status.pages : [];
-  if (pages.length === 0) {
-    return { id: "facebook", kind: "facebook-no-page", accountName };
-  }
+  if (pages.length === 0) return null; // profile manual-share path
   const hasSelectedPage = Boolean(status.selectedPage || status.selectedPageId);
   if (status.needsPageSelection === true || (pages.length > 1 && !hasSelectedPage)) {
     return {
@@ -153,3 +148,4 @@ export function platformIssuesSelected(
     .map((id) => issues[id])
     .filter((issue): issue is PlatformIssue => Boolean(issue));
 }
+

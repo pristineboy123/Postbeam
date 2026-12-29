@@ -557,6 +557,7 @@ export default function BillingPage() {
           One X post uses 5 credits, so Pro&apos;s 150 free credits cover 30 X posts every 30 days.
           Extra packs are 5 credits for {formatMoney(0.5)} with a 100-credit minimum, Pro only — add them in the 𝕏 credits section below.
           X posting itself is coming soon; credits are ready in your balance for launch.
+          Facebook: Page posting is automatic; profile posting is manual share because Meta does not allow apps to auto-post personal profiles.
         </p>
       </section>
 

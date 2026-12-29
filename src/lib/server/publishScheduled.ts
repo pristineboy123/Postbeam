@@ -6,11 +6,14 @@ import { getMemberById } from "./db";
 import {
   claimDuePosts,
   finishScheduledPost,
+  listExpiredManualShares,
   loadPlatformConnection,
   recordSchedulerRun,
+  resolveManualShare,
   savePlatformConnection,
   type ScheduledPostRow,
 } from "./scheduled";
+import { MANUAL_SHARE_EXPIRY_DAYS, manualPendingResult } from "../facebookDestination";
 import {
   ensureFreshConnection,
   getYouTubeConfig,
@@ -249,7 +252,8 @@ async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Pr
   if (!config.configured) throw new Error("Facebook is not configured on Postbeam yet.");
   const conn = await loadPlatformConnection<MetaConnection>(post.memberId, "meta");
   const page = selectedMetaPage(conn);
-  if (!conn || !page) throw new Error(conn && conn.pages.length > 1 ? "Choose which Facebook Page to post to in Accounts, then retry." : "Facebook is not connected for scheduled posting. Open Accounts and reconnect Facebook once.");
+  if (!conn) throw new Error("Facebook is not connected for scheduled posting. Open Accounts and reconnect Facebook once.");
+  if (!page) throw new Error(conn.pages.length > 1 ? "Choose which Facebook Page to post to in Accounts, or recreate the post using profile manual share." : "No Facebook Page on this account — recreate the post and it will use profile manual share.");
   const size = post.videoSize ?? 0;
   const startRes = await fetch(`${GRAPH}/${page.id}/videos`, {
     method: "POST",
@@ -365,6 +369,12 @@ export async function processDueScheduledPosts(
   request: NextRequest,
   limit = 3,
 ): Promise<SchedulerSummary> {
+  // Expire stale manual-share packages and free their stored video.
+  for (const stale of await listExpiredManualShares().catch(() => [])) {
+    await resolveManualShare(stale.memberId, stale.id, "expired").catch(() => null);
+    if (stale.videoPathname) await del(stale.videoPathname).catch(() => undefined);
+    if (stale.thumbnailPathname) await del(stale.thumbnailPathname).catch(() => undefined);
+  }
   const due = await claimDuePosts(limit);
   const summary: SchedulerSummary = { claimed: due.length, posted: 0, failed: 0, dryRun: 0 };
   for (const post of due) {
@@ -387,6 +397,21 @@ export async function processDueScheduledPosts(
     let anyOk = Object.values(results).some((r) => r.ok);
     for (const platform of post.platforms) {
       if (results[platform]?.ok) continue; // already posted there on an earlier attempt
+      if (platform === "facebook" && results.facebook?.manual === "pending") continue;
+      if (platform === "facebook" && post.facebookDestination === "profile") {
+        // Meta does not allow apps to auto-post personal profiles:
+        // prepare the manual-share package, never fake a post.
+        if (member?.blocked) {
+          results.facebook = { ok: false, error: "This Postbeam account is suspended.", at: new Date().toISOString() };
+          errors.push("facebook: This Postbeam account is suspended.");
+        } else if (!planHasPlatform(plan, platform)) {
+          results.facebook = { ok: false, error: "facebook is not included in the current plan.", at: new Date().toISOString() };
+          errors.push("facebook: facebook is not included in the current plan.");
+        } else {
+          results.facebook = manualPendingResult();
+        }
+        continue;
+      }
       const publisher = PUBLISHERS[platform];
       try {
         if (!publisher) {
@@ -406,8 +431,23 @@ export async function processDueScheduledPosts(
         errors.push(`${platform}: ${message}`);
       }
     }
+    const manualPending = results.facebook?.manual === "pending";
+    const autoPlatforms = post.platforms.filter((p) => !(p === "facebook" && manualPending));
+    const allAutoOk = autoPlatforms.every((p) => results[p]?.ok);
     const allOk = post.platforms.every((p) => results[p]?.ok);
-    if (allOk || (anyOk && attempts >= MAX_ATTEMPTS)) {
+    if (manualPending && (allAutoOk || attempts >= MAX_ATTEMPTS)) {
+      // Other platforms are done (or out of retries); keep the video
+      // until the member marks the profile share shared/dismissed.
+      summary.posted += 1;
+      await finishScheduledPost(post.id, {
+        status: "manual",
+        results,
+        error: errors.length ? errors.join(" ") : null,
+        attempts,
+        nextAttemptAt: null,
+        manualExpiresAt: new Date(Date.now() + MANUAL_SHARE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+      });
+    } else if (allOk || (anyOk && attempts >= MAX_ATTEMPTS)) {
       summary.posted += 1;
       await finishScheduledPost(post.id, {
         status: "posted",

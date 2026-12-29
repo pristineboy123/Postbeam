@@ -101,7 +101,10 @@ export default function PrivacyPage() {
               <p>
                 Platform connections are live: YouTube, TikTok, Facebook,
                 Instagram and LinkedIn connect through each platform&apos;s official
-                OAuth. Access tokens are stored server-side in encrypted
+                OAuth. Facebook Page posting is automatic; Facebook
+                profile posts are manual-share packages — the video is
+                stored privately for up to 30 days until you mark it
+                shared or dismiss it, then it is deleted. Access tokens are stored server-side in encrypted
                 form and are never exposed to browser JavaScript.
                 Disconnecting in Postbeam, or revoking access in the
                 platform&apos;s own settings, stops future publishing and

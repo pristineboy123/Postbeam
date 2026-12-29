@@ -7,8 +7,10 @@ import {
   createScheduledPost,
   listConnectedPlatforms,
   listScheduledPosts,
+  loadPlatformConnection,
   toClientPost,
 } from "@/lib/server/scheduled";
+import { selectedMetaPage, type MetaConnection } from "@/lib/server/meta";
 import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
 import { PLAN_LIMITS, planHasPlatform, type PlanId } from "@/lib/features";
 import type { PlatformId } from "@/lib/types";
@@ -49,6 +51,7 @@ export async function POST(request: NextRequest) {
     thumbnailPathname?: string | null; thumbnailName?: string | null;
     thumbnailSize?: number | null; thumbnailType?: string | null;
     tiktokOptions?: unknown;
+    facebookDestination?: "page" | "profile";
   };
   const title = body.title?.trim() ?? "";
   const platforms = (body.platforms ?? []).filter((p) =>
@@ -128,6 +131,26 @@ export async function POST(request: NextRequest) {
       { status: 409 },
     );
   }
+  // Facebook destination is decided server-side from the real connection:
+  // selected/single Page = automatic; no Page (or explicit profile
+  // choice) = manual share; several Pages unchosen needs a choice.
+  let facebookDestination: "page" | "profile" | null = null;
+  if (platforms.includes("facebook")) {
+    const meta = await loadPlatformConnection<MetaConnection>(auth.memberId, "meta").catch(() => null);
+    if (!meta || meta.platforms?.facebook === false) {
+      return NextResponse.json({ error: "Connect Facebook in Accounts first.", code: "connection_missing", missing: ["facebook"] }, { status: 409 });
+    }
+    if (body.facebookDestination === "profile" || meta.pages.length === 0) {
+      facebookDestination = "profile";
+    } else if (selectedMetaPage(meta)) {
+      facebookDestination = "page";
+    } else {
+      return NextResponse.json(
+        { error: "Choose which Facebook Page to post to in Accounts, or use profile manual share.", code: "facebook_choose_page" },
+        { status: 409 },
+      );
+    }
+  }
   const id = `srv_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   try {
     const row = await createScheduledPost({
@@ -147,6 +170,7 @@ export async function POST(request: NextRequest) {
       thumbnailSize: body.thumbnailSize ?? null,
       thumbnailType: body.thumbnailType ?? null,
       tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+      facebookDestination,
     });
     return NextResponse.json({ post: toClientPost(row) });
   } catch (e) {

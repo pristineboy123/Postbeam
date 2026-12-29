@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { platformInfo, type PlatformId, type PostStatus, type ScheduledPost } from "@/lib/types";
 import PlatformIcon from "@/components/PlatformIcon";
+import FacebookManualShare from "@/components/FacebookManualShare";
 import { formatBytes, formatDateTime } from "@/lib/store";
 import { formatMetric, postMetricList, summarizeMetrics } from "@/lib/analytics";
 
@@ -41,7 +42,11 @@ export function PlatformBadge({ id }: { id: PlatformId }) {
 export function isPartiallyPosted(post: ScheduledPost): boolean {
   if (post.status !== "posted" || !post.publishResults) return false;
   const entries = Object.values(post.publishResults);
-  return entries.some((r) => r.ok) && entries.some((r) => !r.ok);
+  return entries.some((r) => r.ok) && entries.some((r) => !r.ok && !r.manual);
+}
+
+export function isManualPending(post: ScheduledPost): boolean {
+  return post.publishResults?.facebook?.manual === "pending";
 }
 
 /** Per-platform ✓/✗ lines with the exact error for each failure. */
@@ -62,15 +67,19 @@ export function PublishResultsList({ post }: { post: ScheduledPost }) {
           ? platformInfo(id as PlatformId).name
           : id;
         return (
-          <li key={id} className={r.ok ? "text-emerald-700 dark:text-emerald-300" : "break-words text-red-600 dark:text-red-300"}>
-            {r.ok ? "✓" : "✗"} {name}
+          <li key={id} className={r.manual === "pending" ? "text-sky-700 dark:text-sky-300" : r.ok ? "text-emerald-700 dark:text-emerald-300" : "break-words text-red-600 dark:text-red-300"}>
+            {r.manual === "pending" ? "◐" : r.ok ? "✓" : "✗"} {name}
+            {r.manual === "pending" ? " — ready to share manually (not posted yet)" : null}
+            {r.manual === "shared" ? " — shared manually to profile" : null}
+            {r.manual === "dismissed" ? " — manual share dismissed" : null}
+            {r.manual === "expired" ? " — manual share expired" : null}
             {r.ok && r.url?.startsWith("http") ? (
               <> — <a href={r.url.split(" · ")[0]} target="_blank" rel="noreferrer" className="text-violet-600 underline dark:text-violet-300">{r.url.split(" · ")[0]}</a></>
             ) : r.ok && r.url ? ` — ${r.url}` : null}
             {r.ok && (r.note || r.url?.includes(" · ")) ? (
               <span className="text-zinc-600 dark:text-zinc-400"> · {r.note ?? r.url?.split(" · ").slice(1).join(" · ")}</span>
             ) : null}
-            {!r.ok && r.error ? ` — ${r.error}` : null}
+            {!r.ok && !r.manual && r.error ? ` — ${r.error}` : null}
           </li>
         );
       })}
@@ -85,6 +94,7 @@ export function StatusBadge({ status, partial = false }: { status: PostStatus; p
     draft: "bg-zinc-400/10 text-zinc-700 dark:text-zinc-300 border-zinc-400/20",
     publishing: "bg-sky-400/10 text-sky-700 dark:text-sky-300 border-sky-400/20",
     failed: "bg-red-400/10 text-red-700 dark:text-red-300 border-red-400/20",
+    manual: "bg-sky-400/10 text-sky-700 dark:text-sky-300 border-sky-400/20",
   };
   const labels: Record<PostStatus, string> = {
     scheduled: "Scheduled",
@@ -92,6 +102,7 @@ export function StatusBadge({ status, partial = false }: { status: PostStatus; p
     draft: "Draft",
     publishing: "Publishing…",
     failed: "Failed",
+    manual: "Ready to share",
   };
   return (
     <span
@@ -155,6 +166,7 @@ export function PostCard({
       )}
 
       <PublishResultsList post={post} />
+      {isManualPending(post) && <FacebookManualShare post={post} />}
 
       <MetricRow post={post} />
 
@@ -162,7 +174,7 @@ export function PostCard({
         <span>
           {post.status === "draft"
             ? `Created ${formatDateTime(post.createdAt)}`
-            : `${post.status === "posted" ? "Posted" : "Goes out"} ${formatDateTime(post.scheduledAt)}`}
+            : `${post.status === "posted" ? "Posted" : post.status === "manual" ? "Ready since" : "Goes out"} ${formatDateTime(post.scheduledAt)}`}
           {post.videoName && (
             <>
               {" · "}

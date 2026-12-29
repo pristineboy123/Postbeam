@@ -28,8 +28,8 @@ check("facebook expired -> reconnect, not 'not connected'", () => {
   );
 });
 
-check("facebook connected, no Page -> facebook-no-page with account name", () => {
-  assert.deepEqual(
+check("facebook connected, no Page -> ready (profile manual share, no popup)", () => {
+  assert.equal(
     classifyFacebookStatus({
       connected: true,
       platforms: { facebook: true, instagram: true },
@@ -37,7 +37,7 @@ check("facebook connected, no Page -> facebook-no-page with account name", () =>
       needsPageSelection: false,
       user: { name: "Aziegbe John" },
     }),
-    { id: "facebook", kind: "facebook-no-page", accountName: "Aziegbe John" },
+    null,
   );
 });
 
@@ -116,10 +116,10 @@ check("simple platforms: connected ready, expired reconnect, else not-connected"
 check("selected issues keep order, skip ready/unknown/unselected", () => {
   const issues = platformIssuesSelected(["youtube", "facebook", "tiktok"], {
     youtube: null,
-    facebook: { id: "facebook", kind: "facebook-no-page" },
+    facebook: { id: "facebook", kind: "facebook-choose-page" },
     // tiktok absent = unknown
   });
-  assert.deepEqual(issues, [{ id: "facebook", kind: "facebook-no-page" }]);
+  assert.deepEqual(issues, [{ id: "facebook", kind: "facebook-choose-page" }]);
 });
 
 console.log(`${passed} passed`);

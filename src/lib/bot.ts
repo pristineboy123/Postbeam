@@ -89,9 +89,9 @@ const RULES: BotRule[] = [
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
-    keywords: ["facebook", "meta"],
+    keywords: ["facebook profile", "facebook page", "manual share", "no page", "facebook", "meta"],
     reply:
-      "Facebook connects through Meta on the Accounts page — one login links your Page and Instagram. Until Meta App Review approves publishing, only app admins/testers can connect. Facebook is included in the Creator ($21/month or $151.20/year) and Pro ($50/month or $360/year) plans. Yearly billing saves 40%.",
+      "Facebook has two paths in Postbeam. With a Facebook Page, Postbeam posts to the Page automatically. Without a Page, Postbeam prepares a manual share for your personal profile — video, caption, Share/Download/Copy buttons — because Meta removed the permission that let apps auto-post to personal profiles in 2018. It is never marked posted until you share it and tap Mark shared; scheduled profile posts become ready to share at their time. Create a Page and reconnect in Accounts to switch to automatic. Facebook is included in Creator and Pro. Until Meta App Review approves publishing, only app admins/testers can connect.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {

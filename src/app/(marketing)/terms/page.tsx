@@ -54,8 +54,12 @@ export default function TermsPage() {
                 launch).
               </p>
               <p>
-                YouTube, TikTok and Facebook publishing are live through each
-                platform&apos;s official API once you connect and approve;
+                YouTube, TikTok and Facebook Page publishing are live through each
+                platform&apos;s official API once you connect and approve.
+                Facebook personal profiles cannot be auto-posted by apps
+                (Meta removed that permission), so Postbeam prepares a
+                manual share you post yourself; it is not marked posted
+                until you confirm.
                 Instagram publishing opens after Meta App Review. Until a
                 platform&apos;s review approves Postbeam, that platform may
                 limit posts (for example, private-only) or limit who can

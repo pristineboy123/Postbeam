@@ -13,6 +13,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "scheduled", label: "Scheduled" },
   { id: "posted", label: "Posted" },
+  { id: "manual", label: "Ready to share" },
   { id: "draft", label: "Drafts" },
   { id: "failed", label: "Failed" },
 ];
@@ -43,6 +44,12 @@ const EMPTY_STATES: Record<
     icon: "⚠️",
     title: "Nothing failed",
     body: "Posts that could not publish will appear here with the reason.",
+    ctaLabel: "+ Create a post",
+  },
+  manual: {
+    icon: "📘",
+    title: "Nothing waiting to share",
+    body: "Facebook profile posts Postbeam prepared for manual sharing will appear here until you mark them shared.",
     ctaLabel: "+ Create a post",
   },
   publishing: {

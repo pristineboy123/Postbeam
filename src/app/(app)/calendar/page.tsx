@@ -11,7 +11,8 @@ import { PLATFORMS, type PlatformId, type ScheduledPost } from "@/lib/types";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
-import { isPartiallyPosted, PlatformBadge, PublishResultsList, StatusBadge } from "@/components/ui";
+import { isManualPending, isPartiallyPosted, PlatformBadge, PublishResultsList, StatusBadge } from "@/components/ui";
+import FacebookManualShare from "@/components/FacebookManualShare";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import { recommendBestTimes } from "@/lib/bestTime";
@@ -424,7 +425,9 @@ export default function CalendarPage() {
                           className={`truncate rounded-md px-2 py-1 text-[11px] leading-tight ${
                             post.status === "posted"
                               ? "bg-emerald-400/10 text-emerald-800 dark:text-emerald-200"
-                              : "cursor-grab bg-amber-400/10 text-amber-800 active:cursor-grabbing dark:text-amber-200"
+                              : post.status === "manual"
+                                ? "bg-sky-400/10 text-sky-800 dark:text-sky-200"
+                                : "cursor-grab bg-amber-400/10 text-amber-800 active:cursor-grabbing dark:text-amber-200"
                           } ${dragId === post.id ? "opacity-50" : ""}`}
                         >
                           <span className="mr-1 inline-flex gap-0.5 align-middle">
@@ -554,6 +557,7 @@ export default function CalendarPage() {
                         </p>
                       )}
                       {!editing && <PublishResultsList post={post} />}
+                      {!editing && isManualPending(post) && <FacebookManualShare post={post} />}
 
                       {editing ? (
                         <div className="mt-3 space-y-3 border-t border-zinc-900/10 pt-3 dark:border-white/10">

@@ -50,7 +50,7 @@ const SYSTEMS: {
   },
   {
     name: "Scheduling queue",
-    detail: "Create, draft and schedule posts in the app. Post now publishes to connected YouTube, TikTok and Facebook; scheduled cloud publishing is being connected.",
+    detail: "Create, draft and schedule posts in the app. Facebook Page posts automatically; Facebook profile uses manual share (Meta does not allow apps to auto-post personal profiles).",
     label: "Live — Post now",
     tone: "connecting",
   },

@@ -7,7 +7,17 @@ export type PlatformId =
   | "x"
   | "linkedin";
 
-export type PostStatus = "draft" | "scheduled" | "posted" | "publishing" | "failed";
+export type PostStatus = "draft" | "scheduled" | "posted" | "publishing" | "failed" | "manual";
+
+export interface PublishResult {
+  ok: boolean;
+  url?: string;
+  error?: string;
+  note?: string;
+  /** Facebook profile manual-share state; pending is neither posted nor failed. */
+  manual?: "pending" | "shared" | "dismissed" | "expired";
+  at: string;
+}
 
 export interface PostMetrics {
   views: number;
@@ -33,7 +43,9 @@ export interface ScheduledPost {
   metrics?: Partial<Record<PlatformId, PostMetrics>>;
   server?: boolean;
   publishError?: string;
-  publishResults?: Record<string, { ok: boolean; url?: string; error?: string; note?: string; at: string }>;
+  publishResults?: Record<string, PublishResult>;
+  facebookDestination?: "page" | "profile" | null;
+  manualExpiresAt?: string | null;
 }
 
 export interface PlatformInfo {
@@ -76,7 +88,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#1877f2",
     logo: "/platforms/facebook.png",
     apiNote:
-      "Facebook through Meta: connect your Page (and linked Instagram) with one login. Until Meta App Review approves publishing, only app admins/testers can connect.",
+      "Facebook Page posts automatically. No Page? Postbeam prepares a manual share for your profile — Meta does not allow apps to auto-post to personal profiles. Until Meta App Review approves publishing, only app admins/testers can connect.",
   },
   {
     id: "x",

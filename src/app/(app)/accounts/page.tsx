@@ -701,7 +701,7 @@ export default function AccountsPage() {
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
               : platform.id === "facebook" && (metaStatus?.selectedPage || metaStatus?.user)
-                ? metaStatus.selectedPage?.name ?? (metaStatus.needsPageSelection ? "Choose a Page" : `${metaStatus.user?.name} · No Page yet`)
+                ? metaStatus.selectedPage?.name ? `${metaStatus.selectedPage.name} · Page automatic` : (metaStatus.needsPageSelection ? "Choose a Page or profile" : `${metaStatus.user?.name} · Profile manual share`)
                 : platform.id === "instagram" && igStatus?.instagram?.username
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
@@ -1559,9 +1559,14 @@ function MetaCardBody({
               <p className="text-sm text-zinc-500 dark:text-zinc-400">{page ? `Signed in as ${status.user.name}` : "Facebook account connected"}</p>
             </div>
           </div>
-          {!page && (
-            <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
-              ⚠️ No Facebook Page found — create a Page on Facebook (or get added as admin of one), then tap <strong>Reconnect Facebook</strong> and select it. Postbeam posts to Pages, not personal profiles.
+          {!page && (status.pages?.length ?? 0) === 0 && (
+            <div className="mt-3 rounded-xl border border-sky-400/30 bg-sky-400/[0.08] p-4 text-sm leading-relaxed text-sky-800 dark:text-sky-200">
+              📘 <strong>Profile manual share:</strong> no Page on this account, so Postbeam prepares each Facebook post for you to share to your profile yourself — Meta does not allow apps to auto-post personal profiles. Want automatic posting? Create a Page on Facebook (or get added as admin of one), then tap <strong>Reconnect Facebook</strong> and select it.
+            </div>
+          )}
+          {page && (
+            <div className="mt-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 text-sm leading-relaxed text-emerald-800 dark:text-emerald-200">
+              ✓ <strong>Page automatic:</strong> Postbeam posts to <strong>{page.name}</strong> automatically. In Create/Bulk you can still choose profile manual share instead when several Pages need a choice.
             </div>
           )}
           {(status.pages?.length ?? 0) > 0 && (
@@ -1569,8 +1574,8 @@ function MetaCardBody({
               <p className="text-sm font-semibold text-zinc-900 dark:text-white">Posting Page</p>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                 {status.needsPageSelection
-                  ? "You admin more than one Page — choose which Page Postbeam posts to."
-                  : "Postbeam posts to this Page. You can change it anytime."}
+                  ? "You admin more than one Page — choose which Page Postbeam posts to automatically, or use profile manual share in Create/Bulk."
+                  : "Postbeam posts to this Page automatically. You can change it anytime."}
               </p>
               <div className="mt-3 space-y-2" role="radiogroup" aria-label="Choose Facebook posting Page">
                 {status.pages!.map((pg) => {
@@ -1614,9 +1619,11 @@ function MetaCardBody({
             {status.reconnectRequired ? "Reconnect Facebook" : "Connect Facebook"}
           </a>
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-            You&apos;ll sign in with Facebook and approve only your Facebook
-            Page. Postbeam never sees your password. Until Meta App Review
-            approves Postbeam, only app admins/testers can connect.
+            You&apos;ll sign in with Facebook and approve your account and
+            Pages. With a Page, posting is automatic; without one,
+            Postbeam prepares a manual share for your profile. Postbeam
+            never sees your password. Until Meta App Review approves
+            Postbeam, only app admins/testers can connect.
           </p>
         </>
       )}
