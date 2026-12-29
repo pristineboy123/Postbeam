@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Cleaner Facebook card on Accounts",
+    tag: "Improved",
+    points: [
+      "The long blue Profile manual share explanation box is gone from the Facebook card on Accounts. Profile manual share now shows once, highlighted at the top of the card beside Connected.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "LinkedIn locked as Coming soon, like X",
     tag: "Improved",
     points: [

@@ -404,7 +404,7 @@ export default function AccountsPage() {
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
               : platform.id === "facebook" && (metaStatus?.selectedPage || metaStatus?.user)
-                ? metaStatus.selectedPage?.name ? `${metaStatus.selectedPage.name} · Page automatic` : (metaStatus.needsPageSelection ? "Choose a Page or profile" : `${metaStatus.user?.name} · Profile manual share`)
+                ? metaStatus.selectedPage?.name ? `${metaStatus.selectedPage.name} · Page automatic` : (metaStatus.needsPageSelection ? "Choose a Page or profile" : `${metaStatus.user?.name}`)
                 : platform.id === "instagram" && igStatus?.instagram?.username
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
@@ -433,9 +433,14 @@ export default function AccountsPage() {
                     Checking…
                   </span>
                 ) : connected ? (
-                  <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                     ✓ Connected
                     {connectedLabel ? ` · ${connectedLabel}` : ""}
+                    {platform.id === "facebook" && metaConnected && !metaStatus?.selectedPage && !metaStatus?.needsPageSelection && (metaStatus?.pages?.length ?? 0) === 0 && (
+                      <span className="inline-flex rounded-full border border-sky-400/50 bg-sky-400/20 px-2 py-0.5 text-xs font-bold text-sky-800 dark:text-sky-200">
+                        📘 Profile manual share
+                      </span>
+                    )}
                   </span>
                 ) : (
                   <span className="inline-flex rounded-full border border-zinc-400/20 bg-zinc-400/10 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -851,15 +856,10 @@ function MetaCardBody({
                   ? page.followerCount != null || page.videoCount != null
                     ? `${formatCount(page.followerCount)} followers · ${formatCount(page.videoCount)} videos`
                     : "Page followers and videos count unavailable — reconnect Facebook to refresh access."
-                  : "Profile manual share — follower and video counts need a Facebook Page."}
+                  : "Follower and video counts need a Facebook Page."}
               </p>
             </div>
           </div>
-          {!page && (status.pages?.length ?? 0) === 0 && (
-            <div className="mt-3 rounded-xl border border-sky-400/30 bg-sky-400/[0.08] p-4 text-sm leading-relaxed text-sky-800 dark:text-sky-200">
-              📘 <strong>Profile manual share:</strong> no Page on this account, so Postbeam prepares each Facebook post for you to share to your profile yourself — Meta does not allow apps to auto-post personal profiles. Want automatic posting? Create a Page on Facebook (or get added as admin of one), then tap <strong>Reconnect Facebook</strong> and select it.
-            </div>
-          )}
           {page && (
             <div className="mt-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 text-sm leading-relaxed text-emerald-800 dark:text-emerald-200">
               ✓ <strong>Page automatic:</strong> Postbeam posts to <strong>{page.name}</strong> automatically. In Create/Bulk you can still choose profile manual share instead when several Pages need a choice.
