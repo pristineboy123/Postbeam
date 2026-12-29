@@ -14,7 +14,6 @@ import PlatformIcon from "@/components/PlatformIcon";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { loadPosts } from "@/lib/store";
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
-import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
@@ -427,7 +426,6 @@ function AccountSettingsSection({
   update: <K extends keyof Profile>(key: K, value: Profile[K]) => void;
 }) {
   const planId = usePlan();
-  const linkedinConfigured = useLinkedInConfigured();
   const session = useSession();
   const { promptIfLocked } = useUpgradePrompt();
   const { toast } = useToasts();
@@ -440,8 +438,8 @@ function AccountSettingsSection({
 
   function toggleDefaultPlatform(id: PlatformId) {
     const has = form.defaultPlatforms.includes(id);
-    if (id === "linkedin" && !linkedinConfigured && !has) {
-      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+    if (id === "linkedin" && !has) {
+      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, has)) return;
@@ -577,7 +575,7 @@ function AccountSettingsSection({
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {PLATFORMS.map((platform) => {
-            const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
+            const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
             const active = !comingSoon && form.defaultPlatforms.includes(platform.id);
             const locked = !comingSoon && !planIncludes(planId, platform.id);
             return (

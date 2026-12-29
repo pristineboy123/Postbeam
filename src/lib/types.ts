@@ -103,10 +103,11 @@ export const PLATFORMS: PlatformInfo[] = [
   {
     id: "linkedin",
     name: "LinkedIn",
+    comingSoon: true,
     color: "#0a66c2",
     logo: "/platforms/linkedin.png",
     apiNote:
-      "LinkedIn personal-profile posting (Pro). Connect your own profile from Accounts; posts go to your profile, not a Company Page. LinkedIn access lasts about 60 days, so you will reconnect from time to time."
+      "Coming soon. LinkedIn posting is not connected yet and cannot be selected. It will be included in Pro at launch."
   },
 ];
 

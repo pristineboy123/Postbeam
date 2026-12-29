@@ -71,19 +71,6 @@ interface InstagramStatus {
   message?: string;
 }
 
-interface LinkedInStatus {
-  configured: boolean;
-  connected: boolean;
-  missing?: string[];
-  redirectUri?: string;
-  connectedAt?: string | null;
-  user?: { sub: string; name: string; pictureUrl: string | null } | null;
-  accessTokenExpiresAt?: number;
-  expiringSoon?: boolean;
-  reconnectRequired?: boolean;
-  message?: string;
-}
-
 interface TikTokStatus {
   configured: boolean;
   connected: boolean;
@@ -104,13 +91,13 @@ interface Banner {
   text: string;
 }
 
-function platformBanners(name: string, consoleName: string): Record<string, Banner> {
+function platformBanners(name: string): Record<string, Banner> {
   return {
     connected: { kind: "success", text: `🎉 ${name} connected! Your account is linked to Postbeam below.` },
     cancelled: { kind: "info", text: `${name} sign-in was cancelled — nothing was connected. You can try again whenever you're ready.` },
-    "not-configured": { kind: "error", text: `${name} isn't configured on the server yet. Add the keys to .env.local (names on the card below), restart the app, then connect.` },
+    "not-configured": { kind: "error", text: `${name} connection is unavailable right now. Please try again later.` },
     "invalid-state": { kind: "error", text: `That ${name} sign-in link expired or didn't match. Please click Connect and try again.` },
-    error: { kind: "error", text: `Something went wrong connecting ${name}. Please try again — if it keeps failing, check the redirect URI in ${consoleName} matches the one on the card below.` },
+    error: { kind: "error", text: `Something went wrong connecting ${name}. Please try again.` },
   };
 }
 
@@ -125,7 +112,7 @@ const CALLBACK_BANNERS: Record<string, Banner> = {
   },
   "not-configured": {
     kind: "error",
-    text: "YouTube isn't configured on the server yet. Add the two keys to .env.local (names below), restart the app, then connect.",
+    text: "YouTube connection is unavailable right now. Please try again later.",
   },
   "invalid-state": {
     kind: "error",
@@ -133,7 +120,7 @@ const CALLBACK_BANNERS: Record<string, Banner> = {
   },
   error: {
     kind: "error",
-    text: "Something went wrong connecting YouTube. Please try again — if it keeps failing, check the redirect URI in Google Cloud matches the one below.",
+    text: "Something went wrong connecting YouTube. Please try again.",
   },
 };
 
@@ -163,9 +150,6 @@ export default function AccountsPage() {
   const [tiktokStatus, setTiktokStatus] = useState<TikTokStatus | null>(null);
   const [tiktokChecking, setTiktokChecking] = useState(true);
   const [tiktokDisconnecting, setTiktokDisconnecting] = useState(false);
-  const [linkedinStatus, setLinkedinStatus] = useState<LinkedInStatus | null>(null);
-  const [linkedinChecking, setLinkedinChecking] = useState(true);
-  const [linkedinDisconnecting, setLinkedinDisconnecting] = useState(false);
 
   const refreshYouTubeStatus = useCallback(async () => {
     try {
@@ -251,25 +235,6 @@ export default function AccountsPage() {
     }
   }, []);
 
-  const refreshLinkedInStatus = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/linkedin/status", { cache: "no-store" });
-      const data = (await res.json()) as LinkedInStatus;
-      setLinkedinStatus(data);
-      setConnections(
-        saveConnection("linkedin", {
-          connected: data.connected === true,
-          handle: data.user?.name ?? null,
-          connectedAt: data.connectedAt ?? null,
-        }),
-      );
-    } catch {
-      setLinkedinStatus({ configured: false, connected: false, message: "Couldn't reach the LinkedIn connection service. Is the app server running?" });
-    } finally {
-      setLinkedinChecking(false);
-    }
-  }, []);
-
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is browser-only
     setConnections(loadConnections());
@@ -277,10 +242,9 @@ export default function AccountsPage() {
     const params = new URLSearchParams(window.location.search);
     const bannerSets: Array<[string, Record<string, Banner>]> = [
       ["youtube", CALLBACK_BANNERS],
-      ["meta", platformBanners("Facebook", "the Meta developer console")],
-      ["instagram", platformBanners("Instagram", "the Meta developer console (Instagram Unified Login settings)")],
-      ["tiktok", platformBanners("TikTok", "the TikTok developer console")],
-      ["linkedin", platformBanners("LinkedIn", "the LinkedIn developer console")],
+      ["meta", platformBanners("Facebook")],
+      ["instagram", platformBanners("Instagram")],
+      ["tiktok", platformBanners("TikTok")],
     ];
     for (const [key, banners] of bannerSets) {
       const result = params.get(key);
@@ -303,8 +267,7 @@ export default function AccountsPage() {
     void refreshMetaStatus();
     void refreshInstagramStatus();
     void refreshTikTokStatus();
-    void refreshLinkedInStatus();
-  }, [refreshYouTubeStatus, refreshMetaStatus, refreshInstagramStatus, refreshTikTokStatus, refreshLinkedInStatus]);
+  }, [refreshYouTubeStatus, refreshMetaStatus, refreshInstagramStatus, refreshTikTokStatus]);
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -370,25 +333,10 @@ export default function AccountsPage() {
     }
   }
 
-  async function handleLinkedInDisconnect() {
-    setLinkedinDisconnecting(true);
-    try {
-      const res = await fetch("/api/auth/linkedin/disconnect", { method: "POST" });
-      if (!res.ok) throw new Error("disconnect failed");
-      setBanner({ kind: "info", text: "LinkedIn disconnected. Postbeam can no longer post to your profile until you reconnect." });
-      await refreshLinkedInStatus();
-    } catch {
-      setBanner({ kind: "error", text: "Couldn't disconnect LinkedIn just now. Please try again." });
-    } finally {
-      setLinkedinDisconnecting(false);
-    }
-  }
-
   const ytConnected = ytStatus?.connected === true;
   const ytChannel = ytStatus?.channel ?? null;
   const metaConnected = metaStatus?.connected === true;
   const tiktokConnected = tiktokStatus?.connected === true;
-  const linkedinConnected = linkedinStatus?.connected === true;
 
   return (
     <div>
@@ -422,7 +370,7 @@ export default function AccountsPage() {
 
       <div className="mb-8 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.05] p-5">
         <h2 className="font-medium text-emerald-800 dark:text-emerald-200">
-          YouTube, Facebook, Instagram, TikTok and LinkedIn connect for real
+          YouTube, Facebook, Instagram and TikTok connect for real
         </h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
           Click <strong>Connect</strong> on a card below and approve access
@@ -432,9 +380,8 @@ export default function AccountsPage() {
           Meta Unified Login — connect either one alone. Honest limit: until
           Meta App Review and TikTok&apos;s audit approve Postbeam, only
           app admins/testers can connect those, and TikTok posts made
-          through the API may stay private. LinkedIn posts to your
-          personal profile and is included in Pro. X is coming soon and
-          will be included in Pro at launch.
+          through the API may stay private. X and LinkedIn are coming
+          soon and will be included in Pro at launch.
         </p>
       </div>
 
@@ -443,8 +390,7 @@ export default function AccountsPage() {
           const isYouTube = platform.id === "youtube";
           const isMeta = platform.id === "facebook" || platform.id === "instagram";
           const isTikTok = platform.id === "tiktok";
-          const isLinkedIn = platform.id === "linkedin";
-          const checking = isYouTube ? ytChecking : platform.id === "instagram" ? igChecking : isMeta ? metaChecking : isTikTok ? tiktokChecking : isLinkedIn ? linkedinChecking : false;
+          const checking = isYouTube ? ytChecking : platform.id === "instagram" ? igChecking : isMeta ? metaChecking : isTikTok ? tiktokChecking : false;
           const connected = isYouTube
             ? ytConnected
             : platform.id === "facebook"
@@ -453,9 +399,7 @@ export default function AccountsPage() {
                 ? igStatus?.connected === true
                 : isTikTok
                   ? tiktokConnected
-                  : isLinkedIn
-                    ? linkedinConnected
-                    : connections[platform.id].connected;
+                  : connections[platform.id].connected;
           const connectedLabel =
             isYouTube && ytChannel?.handle
               ? ytChannel.handle
@@ -465,9 +409,7 @@ export default function AccountsPage() {
                   ? `@${igStatus.instagram.username}`
                   : isTikTok && tiktokStatus?.user?.displayName
                     ? tiktokStatus.user.displayName
-                    : isLinkedIn && linkedinStatus?.user?.name
-                      ? linkedinStatus.user.name
-                      : connections[platform.id].handle;
+                    : connections[platform.id].handle;
           return (
             <section
               key={platform.id}
@@ -545,13 +487,6 @@ export default function AccountsPage() {
                   onDisconnect={() => void handleMetaDisconnect(platform.id as "facebook" | "instagram")}
                   onPageSelected={() => void refreshMetaStatus()}
                 />
-              ) : isLinkedIn ? (
-                <LinkedInCardBody
-                  status={linkedinStatus}
-                  checking={linkedinChecking}
-                  disconnecting={linkedinDisconnecting}
-                  onDisconnect={handleLinkedInDisconnect}
-                />
               ) : isTikTok ? (
                 <TikTokCardBody
                   status={tiktokStatus}
@@ -597,10 +532,8 @@ export default function AccountsPage() {
             private.
           </li>
           <li>
-            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn — connect above (Pro).</strong>{" "}
-            Posts go to your personal profile. Company Page posting needs
-            separate LinkedIn approval and is not included. LinkedIn
-            access lasts about 60 days, then you reconnect.
+            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — locked
+            for now, like X. Included in Pro at launch.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">X (coming soon)</strong> — paused
@@ -635,57 +568,7 @@ function YouTubeCardBody({
   }
 
   if (!status.configured) {
-    return (
-      <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
-        <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-          One setup step left (owner only)
-        </h3>
-        <p className="mt-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-          Postbeam can&apos;t start Google sign-in until the server has its
-          YouTube keys. In the project folder, create a file named{" "}
-          <code className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-xs dark:bg-white/10">
-            .env.local
-          </code>{" "}
-          with these two lines (your own values after the{" "}
-          <code className="font-mono text-xs">=</code>):
-        </p>
-        <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
-          {`YOUTUBE_CLIENT_ID=your-client-id
-YOUTUBE_CLIENT_SECRET=your-new-secret`}
-        </pre>
-        {status.missing && status.missing.length > 0 && (
-          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-            Still missing:{" "}
-            {status.missing.map((name) => (
-              <code
-                key={name}
-                className="mr-1 rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10"
-              >
-                {name}
-              </code>
-            ))}
-          </p>
-        )}
-        {status.redirectUri && (
-          <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-            In Google Cloud, your OAuth client&apos;s authorised redirect URI
-            must be exactly:{" "}
-            <code className="break-all rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">
-              {status.redirectUri}
-            </code>
-          </p>
-        )}
-        <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-          🔒 Never paste the secret into chat, a screenshot, or GitHub — it
-          belongs only in <code className="font-mono">.env.local</code> on
-          your computer. Then restart the app (<code className="font-mono">npm run dev</code>)
-          and refresh this page.
-        </p>
-        {status.message && (
-          <p className="mt-2 text-xs text-zinc-500">{status.message}</p>
-        )}
-      </div>
-    );
+    return <SetupNeeded name="YouTube" message={status.message} />;
   }
 
   const channel = status.channel ?? null;
@@ -783,47 +666,11 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
   );
 }
 
-function SetupNeeded({
-  name, envLines, missing, redirectUri, consoleName, message,
-}: {
-  name: string;
-  envLines: string;
-  missing?: string[];
-  redirectUri?: string;
-  consoleName: string;
-  message?: string;
-}) {
+function SetupNeeded({ name, message }: { name: string; message?: string }) {
   return (
     <div className="mt-4 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4">
-      <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-200">
-        One setup step left (owner only)
-      </h3>
-      <p className="mt-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
-        Postbeam can&apos;t start {name} sign-in until the server has its
-        keys. Add these lines to{" "}
-        <code className="rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-xs dark:bg-white/10">.env.local</code>{" "}
-        locally (or your host&apos;s environment variables live), with your
-        own values after the <code className="font-mono text-xs">=</code>:
-      </p>
-      <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">{envLines}</pre>
-      {missing && missing.length > 0 && (
-        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-          Still missing:{" "}
-          {missing.map((n) => (
-            <code key={n} className="mr-1 rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">{n}</code>
-          ))}
-        </p>
-      )}
-      {redirectUri && (
-        <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-          In {consoleName}, the authorised redirect URI must be exactly:{" "}
-          <code className="break-all rounded bg-zinc-900/10 px-1.5 py-0.5 font-mono text-[11px] dark:bg-white/10">{redirectUri}</code>
-        </p>
-      )}
-      <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
-        🔒 Never paste the secret into chat, a screenshot, or GitHub. Then
-        restart the app (<code className="font-mono">npm run dev</code>) and
-        refresh this page.
+      <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {name} connection is unavailable right now. Please try again later.
       </p>
       {message && <p className="mt-2 text-xs text-zinc-500">{message}</p>}
     </div>
@@ -890,10 +737,6 @@ function MetaCardBody({
       return (
         <SetupNeeded
           name="Instagram"
-          envLines={"META_INSTAGRAM_CONFIG_ID=your-unified-login-configuration-id"}
-          missing={igStatus.missing}
-          redirectUri={igStatus.redirectUri}
-          consoleName="the Meta developer console (Instagram > API setup with Unified login > Create new configuration, then copy its configuration ID)"
           message={igStatus.message}
         />
       );
@@ -974,10 +817,6 @@ function MetaCardBody({
     return (
       <SetupNeeded
         name="Facebook"
-        envLines={"META_APP_ID=your-meta-app-id\nMETA_APP_SECRET=<redacted>"}
-        missing={status.missing}
-        redirectUri={status.redirectUri}
-        consoleName="the Meta developer console (Facebook Login settings)"
         message={status.message}
       />
     );
@@ -1104,10 +943,6 @@ function TikTokCardBody({
     return (
       <SetupNeeded
         name="TikTok"
-        envLines={"TIKTOK_CLIENT_KEY=your-tiktok-client-key\nTIKTOK_CLIENT_SECRET=your-tiktok-client-secret"}
-        missing={status.missing}
-        redirectUri={status.redirectUri}
-        consoleName="the TikTok developer console (Login Kit redirect URI)"
         message={status.message}
       />
     );
@@ -1179,99 +1014,6 @@ function TikTokCardBody({
             — Postbeam never sees your password. Until TikTok audits
             Postbeam, only app admins/testers can connect and API posts may
             stay private.
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function LinkedInCardBody({
-  status, checking, disconnecting, onDisconnect,
-}: {
-  status: LinkedInStatus | null;
-  checking: boolean;
-  disconnecting: boolean;
-  onDisconnect: () => void;
-}) {
-  const [opening, setOpening] = useState(false);
-  if (checking || !status) {
-    return <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">Checking your LinkedIn connection…</p>;
-  }
-  if (!status.configured) {
-    return (
-      <SetupNeeded
-        name="LinkedIn"
-        envLines={"LINKEDIN_CLIENT_ID=your-linkedin-client-id\nLINKEDIN_CLIENT_SECRET=your-linkedin-client-secret"}
-        missing={status.missing}
-        redirectUri={status.redirectUri}
-        consoleName="the LinkedIn developer app (Auth tab — Authorized redirect URLs)"
-        message={status.message}
-      />
-    );
-  }
-  const expiresLabel = status.accessTokenExpiresAt
-    ? new Date(status.accessTokenExpiresAt).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
-    : null;
-  return (
-    <div className="mt-4">
-      {status.reconnectRequired && (
-        <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/[0.08] p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
-          ⚠️ Your LinkedIn access expired (it lasts about 60 days)
-          {status.message ? ` — ${status.message}` : ""}. Click{" "}
-          <strong>Reconnect LinkedIn</strong> below to sign in again.
-        </div>
-      )}
-      {status.connected && status.user ? (
-        <>
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
-            {status.user.pictureUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- avatar from LinkedIn
-              <img src={status.user.pictureUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40" />
-            ) : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sky-600/15 text-xl font-bold text-sky-700 dark:text-sky-300">
-                {status.user.name.charAt(0).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="truncate font-semibold text-zinc-900 dark:text-white">{status.user.name}</p>
-              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-                Personal profile{expiresLabel ? ` · reconnect by ${expiresLabel}` : ""}
-              </p>
-            </div>
-          </div>
-          {status.expiringSoon && (
-            <p className="mt-3 rounded-lg bg-amber-400/[0.08] px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-              ⚠️ LinkedIn access expires soon{expiresLabel ? ` (${expiresLabel})` : ""}. Reconnect now so scheduled posts do not fail.
-            </p>
-          )}
-          <ConnectedActions
-            startHref="/api/auth/linkedin/start"
-            reconnectLabel="Reconnect / switch account"
-            disconnecting={disconnecting}
-            onDisconnect={onDisconnect}
-          />
-        </>
-      ) : (
-        <>
-          {status.message && !status.reconnectRequired && (
-            <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{status.message}</p>
-          )}
-          <a
-            href="/api/auth/linkedin/start"
-            onClick={() => setOpening(true)}
-            aria-disabled={opening}
-            className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
-          >
-            {opening ? "Opening LinkedIn…" : status.reconnectRequired ? "Reconnect LinkedIn" : "Connect LinkedIn"}
-          </a>
-          {opening && (
-            <p className="mt-2 text-xs text-zinc-500">Taking you to LinkedIn to approve access — if LinkedIn is slow, give it a few seconds.</p>
-          )}
-          <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-            You&apos;ll sign in on LinkedIn&apos;s own page and approve access
-            — Postbeam never sees your password. Posts go to your personal
-            profile, not a Company Page.
           </p>
         </>
       )}

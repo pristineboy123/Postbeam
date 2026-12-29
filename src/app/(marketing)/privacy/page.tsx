@@ -16,8 +16,8 @@ export default function PrivacyPage() {
       intro={
         <>
           Postbeam helps you upload a video once and schedule or post it to
-          YouTube, TikTok, Instagram, Facebook and LinkedIn (X is coming
-          soon). This policy explains what data we handle, why, and the
+          YouTube, TikTok, Instagram and Facebook (X and LinkedIn are
+          coming soon). This policy explains what data we handle, why, and the
           choices you have. Google sign-in and platform connections are
           live; payments are still being connected, and where that matters
           we say so plainly below.
@@ -64,14 +64,13 @@ export default function PrivacyPage() {
             <>
               <p>
                 To publish for you, you connect your YouTube, TikTok, Instagram,
-                Facebook and/or LinkedIn account. Connection happens through each
+                Facebook account. Connection happens through each
                 platform&apos;s official sign-in (OAuth) — you approve specific
                 permissions on the platform&apos;s own screen, and we receive a
                 secure access token, never your platform password.{" "}
-                <strong>X is coming soon</strong> and cannot be
-                connected yet; this policy will cover it the same way when
-                it launches. LinkedIn connection covers your personal
-                profile only — Postbeam does not post to Company Pages.
+                <strong>X and LinkedIn are coming soon</strong> and cannot be
+                connected yet; this policy will cover them the same way when
+                they launch.
               </p>
               <p>We use connected access for two things only:</p>
               <ul>
@@ -100,7 +99,7 @@ export default function PrivacyPage() {
               </p>
               <p>
                 Platform connections are live: YouTube, TikTok, Facebook,
-                Instagram and LinkedIn connect through each platform&apos;s official
+                Instagram connect through each platform&apos;s official
                 OAuth. Facebook Page posting is automatic; Facebook
                 profile posts are manual-share packages — the video is
                 stored privately for up to 30 days until you mark it
@@ -196,7 +195,7 @@ export default function PrivacyPage() {
                 <li>Google, for sign-in (Apple sign-in is coming soon).</li>
                 <li>
                   The platforms you connect (YouTube, TikTok, Instagram,
-                  Facebook, LinkedIn — later X), to publish your posts and
+                  Facebook — later X and LinkedIn), to publish your posts and
                   read your analytics.
                 </li>
                 <li>Bachs, for subscription payments.</li>
@@ -235,7 +234,7 @@ export default function PrivacyPage() {
                 request, except records we must keep by law (for example,
                 tax invoices once billing launches). Deleting
                 your Postbeam account does not delete posts already published
-                on YouTube, TikTok, Instagram, Facebook or LinkedIn; those live on the
+                on YouTube, TikTok, Instagram or Facebook; those live on the
                 platforms and are yours to remove there.
               </p>
               <p>

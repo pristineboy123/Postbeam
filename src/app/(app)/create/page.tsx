@@ -34,7 +34,6 @@ import { useFacebookDestination } from "@/lib/useFacebookPage";
 import FacebookManualShare from "@/components/FacebookManualShare";
 import { manualPendingResult } from "@/lib/facebookDestination";
 import type { PublishResult, ScheduledPost } from "@/lib/types";
-import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { platformInfo } from "@/lib/types";
 import { createManualSharePackage, schedulePostOnServer } from "@/lib/schedule";
 import {
@@ -84,7 +83,6 @@ export default function CreatePostPage() {
   const facebookDest = useFacebookDestination(facebookPreferProfile);
   const facebookPageLabel = facebookDest && !["not-connected", "reconnect", "unknown"].includes(facebookDest.mode) ? facebookDest.label : null;
   const [manualPackage, setManualPackage] = useState<ScheduledPost | null>(null);
-  const linkedinConfigured = useLinkedInConfigured();
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
@@ -189,8 +187,8 @@ export default function CreatePostPage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    if (id === "linkedin" && !linkedinConfigured && !platforms.includes(id)) {
-      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+    if (id === "linkedin" && !platforms.includes(id)) {
+      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, platforms.includes(id))) return;
@@ -751,7 +749,7 @@ export default function CreatePostPage() {
             )}
           </div>
           <label className="mb-1 mt-4 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="caption">
-            Caption (used on TikTok, Instagram, Facebook and LinkedIn; YouTube uses it if its description is blank)
+            Caption (used on TikTok, Instagram and Facebook; YouTube uses it if its description is blank)
           </label>
           <textarea
             id="caption"
@@ -796,7 +794,7 @@ export default function CreatePostPage() {
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">3. Post to</h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
@@ -991,7 +989,7 @@ export default function CreatePostPage() {
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             “Post now” really uploads to your connected YouTube, TikTok,
-            Instagram, Facebook Page (automatic) and LinkedIn profile (Pro).
+            Instagram and Facebook Page (automatic). X and LinkedIn are coming soon (Pro at launch).
             Facebook profile uses manual share — Meta does not allow apps
             to auto-post personal profiles. Scheduled posts publish
             automatically at your chosen time; a scheduled Facebook

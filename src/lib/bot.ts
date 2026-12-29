@@ -43,7 +43,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["price", "pricing", "plan", "cost", "how much", "basic", "starter", "creator", "professional", "pro", "free plan", "upgrade", "subscription", "dollar"],
     reply:
-      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Starter — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Pro — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; LinkedIn personal-profile posting is included in Pro; X is coming soon and will be included in Pro at launch, and X posting uses credits (5 per post), Pro includes 150 free X credits every 30 days, and extra packs are 100/$10, 200/$20, 500/$50 in Billing.\nCheckout runs through Bachs secure checkout; while account verification completes it is in test mode, so no real money moves yet.",
+      "Postbeam has 4 plans, monthly or yearly (yearly saves 40%):\n• Free — $0/month, YouTube only, 10 scheduled posts/month.\n• Starter — $8/month (first-timers pay $1 for the first month) or $57.60/year ($4.80/month). YouTube + TikTok, 100 posts/month.\n• Creator — $21/month or $151.20/year ($12.60/month). All 4 video platforms (YouTube, TikTok, Instagram, Facebook), unlimited posts.\n• Pro — $50/month or $360/year ($30/month). The 4 video platforms plus team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Pro at launch, and X posting uses credits (5 per post), Pro includes 150 free X credits every 30 days, and extra packs are 100/$10, 200/$20, 500/$50 in Billing.\nCheckout runs through Bachs secure checkout; while account verification completes it is in test mode, so no real money moves yet.",
     action: { label: "See plans", href: "/billing" },
   },
   {
@@ -103,13 +103,13 @@ const RULES: BotRule[] = [
   {
     keywords: ["linkedin"],
     reply:
-      "LinkedIn personal-profile posting is included in Pro ($50/month or $360/year). Connect your own profile in Accounts — posts go to your profile, not a Company Page (Company Page posting needs separate LinkedIn approval). If the LinkedIn card says a setup step is left, the developer app keys are not added on the server yet. LinkedIn access lasts about 60 days, then you reconnect in Accounts.",
+      "LinkedIn is coming soon and locked for now, like X — it cannot be connected or selected yet. When it launches it will be included in Pro ($50/month or $360/year).",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
     keywords: ["connect", "not connected", "link account", "api", "approval", "phase 2"],
     reply:
-      "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). LinkedIn (Pro) connects in Accounts for personal-profile posting; X is coming soon — paused while we work out its per-post API costs so pricing stays fair — and will be included in Pro at launch.",
+      "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). X and LinkedIn are coming soon and locked for now; both will be included in Pro at launch.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
@@ -143,7 +143,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["hello", "hi", "hey", "good morning", "good afternoon", "good evening"],
     reply:
-      "Hello! 👋 I'm Beam. I can help with plans and pricing, connecting YouTube/TikTok/Instagram/Facebook/LinkedIn (X coming soon), scheduling posts, or reaching support. What do you need?",
+      "Hello! 👋 I'm Beam. I can help with plans and pricing, connecting YouTube/TikTok/Instagram/Facebook (X and LinkedIn coming soon), scheduling posts, or reaching support. What do you need?",
   },
   {
     keywords: ["thank", "thanks", "great", "awesome", "nice"],

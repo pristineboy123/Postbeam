@@ -21,7 +21,6 @@ import {
   type PlatformIssue,
 } from "@/lib/platformConnections";
 import { useFacebookDestination } from "@/lib/useFacebookPage";
-import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
 import { planIncludes, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
@@ -75,7 +74,6 @@ export default function BulkCreatePage() {
   const [facebookPreferProfile, setFacebookPreferProfile] = useState(false);
   const facebookDest = useFacebookDestination(facebookPreferProfile);
   const facebookPageLabel = facebookDest && !["not-connected", "reconnect", "unknown"].includes(facebookDest.mode) ? facebookDest.label : null;
-  const linkedinConfigured = useLinkedInConfigured();
   const [caption, setCaption] = useState("");
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
@@ -160,8 +158,8 @@ export default function BulkCreatePage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    if (id === "linkedin" && !linkedinConfigured && !platforms.includes(id)) {
-      toast("LinkedIn is coming soon — it opens once the LinkedIn developer app keys are added.", "info");
+    if (id === "linkedin" && !platforms.includes(id)) {
+      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, platforms.includes(id))) return;
@@ -443,7 +441,7 @@ export default function BulkCreatePage() {
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin" && !linkedinConfigured);
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
@@ -579,7 +577,7 @@ export default function BulkCreatePage() {
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             Each video uploads to Postbeam storage and publishes
             automatically to your connected YouTube, TikTok, Instagram,
-            Facebook Page and LinkedIn profile (Pro) at its scheduled
+            Facebook Page at its scheduled
             time. Facebook profile posts become ready to share manually
             at their time — Meta does not allow apps to auto-post
             personal profiles.

@@ -1,12 +1,11 @@
 import type { PlatformId } from "@/lib/types";
 
-/** Platforms a member can actually link today (X is coming soon). */
+/** Platforms a member can actually link today (X and LinkedIn are coming soon). */
 export const CONNECTABLE_PLATFORMS: PlatformId[] = [
   "youtube",
   "tiktok",
   "instagram",
   "facebook",
-  "linkedin",
 ];
 
 /** Direct connect flow per platform (same links the Accounts page uses). */
@@ -15,7 +14,6 @@ export const CONNECT_HREFS: Partial<Record<PlatformId, string>> = {
   tiktok: "/api/auth/tiktok/start",
   facebook: "/api/auth/meta/start?platform=facebook",
   instagram: "/api/auth/instagram/start",
-  linkedin: "/api/auth/linkedin/start",
 };
 
 /**
@@ -118,12 +116,11 @@ async function fetchStatus(url: string): Promise<PlatformStatusResponse | null> 
  * Accounts page uses.
  */
 export async function fetchPlatformIssues(): Promise<PlatformIssueMap> {
-  const [youtube, tiktok, meta, instagram, linkedin] = await Promise.all([
+  const [youtube, tiktok, meta, instagram] = await Promise.all([
     fetchStatus("/api/auth/youtube/status"),
     fetchStatus("/api/auth/tiktok/status"),
     fetchStatus("/api/auth/meta/status"),
     fetchStatus("/api/auth/instagram/status"),
-    fetchStatus("/api/auth/linkedin/status"),
   ]);
 
   const map: PlatformIssueMap = {};
@@ -134,7 +131,6 @@ export async function fetchPlatformIssues(): Promise<PlatformIssueMap> {
   set("tiktok", classifySimpleStatus("tiktok", tiktok));
   set("facebook", classifyFacebookStatus(meta));
   set("instagram", classifySimpleStatus("instagram", instagram));
-  set("linkedin", classifySimpleStatus("linkedin", linkedin));
   return map;
 }
 

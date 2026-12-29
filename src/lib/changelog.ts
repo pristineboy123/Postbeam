@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "LinkedIn locked as Coming soon, like X",
+    tag: "Improved",
+    points: [
+      "LinkedIn now shows Coming soon and is locked everywhere — Accounts, Create, Bulk, Billing and the landing page — just like X. No setup instructions are shown.",
+      "X and LinkedIn will both be included in Pro at launch.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Posting settings moved to Create post",
     tag: "Improved",
     points: [
@@ -41,11 +50,11 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   },
   {
     date: "28 December 2026",
-    title: "LinkedIn personal-profile posting built for Pro",
+    title: "LinkedIn prepared for Pro (coming soon)",
     tag: "New",
     points: [
-      "LinkedIn is built into Postbeam for Pro members: connect your personal profile in Accounts, then post now, schedule, or bulk-schedule videos to your profile alongside the other platforms, with each platform's result shown separately. Company Page posting is not included — that needs separate LinkedIn approval.",
-      "Connect opens as soon as the LinkedIn developer app keys are added on the server; until then the LinkedIn card honestly shows the setup step and LinkedIn cannot be selected in Create. LinkedIn access lasts about 60 days, so Postbeam warns you to reconnect before it expires.",
+      "LinkedIn personal-profile posting is prepared for Pro members for launch. Company Page posting is not included — that needs separate LinkedIn approval.",
+      "LinkedIn is locked as Coming soon for now, like X, and cannot be connected or selected yet. It will be included in Pro at launch.",
       "X stays coming soon and on hold.",
     ],
   },

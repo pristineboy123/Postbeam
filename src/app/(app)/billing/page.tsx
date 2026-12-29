@@ -414,7 +414,7 @@ export default function BillingPage() {
       <p className="mt-4 text-center text-xs text-zinc-500">
         Prices convert automatically to your region&apos;s currency —
         change it with the selector above. Yearly saves 40%, billed once
-        a year. LinkedIn personal-profile posting is included in Pro;
+        a year. X and LinkedIn are coming soon and will be included in Pro at launch;
         X is coming soon and will be included in Pro at launch. Cancel anytime — you keep the plan until
         the end of the paid period.
       </p>

@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     template: "%s · Postbeam",
   },
   description:
-    "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram, Facebook and LinkedIn. X coming soon.",
+    "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
   applicationName: "Postbeam",
   appleWebApp: {
     capable: true,
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Postbeam — Beam your videos to every platform",
     description:
-      "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram, Facebook and LinkedIn. X coming soon.",
+      "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
     siteName: "Postbeam",
     type: "website",
     images: [
@@ -73,7 +73,7 @@ export const metadata: Metadata = {
     card: "summary",
     title: "Postbeam — Beam your videos to every platform",
     description:
-      "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram, Facebook and LinkedIn. X coming soon.",
+      "Upload a video once, then schedule or post it instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
     images: ["/postbeam-logo.jpg"],
   },
 };

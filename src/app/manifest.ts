@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Postbeam — Beam your videos to every platform",
     short_name: "Postbeam",
     description:
-      "Beam your videos to every platform — schedule or post instantly to YouTube, TikTok, Instagram, Facebook and LinkedIn. X coming soon.",
+      "Beam your videos to every platform — schedule or post instantly to YouTube, TikTok, Instagram and Facebook. X and LinkedIn coming soon.",
     id: "/",
     start_url: "/dashboard",
     scope: "/",

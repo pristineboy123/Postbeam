@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const config = getLinkedInConfig(request);
     if (!config.configured) {
       return NextResponse.json(
-        { error: "LinkedIn is not configured on Postbeam yet — the owner still needs to add the LinkedIn developer app keys." },
+        { error: "LinkedIn is coming soon and cannot be posted to yet." },
         { status: 503 },
       );
     }

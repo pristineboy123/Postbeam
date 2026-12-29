@@ -100,7 +100,7 @@ export default function MarketingFooter() {
 
       <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-zinc-900/10 pb-2 pt-6 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-500 sm:flex-row">
         <p>Postbeam — built by Pristine</p>
-        <p>YouTube, TikTok, Instagram, Facebook &amp; LinkedIn · X coming soon</p>
+        <p>YouTube, TikTok, Instagram &amp; Facebook · X &amp; LinkedIn coming soon</p>
       </div>
     </footer>
   );
