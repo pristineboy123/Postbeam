@@ -1,6 +1,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import CopyrightLine from "@/components/CopyrightLine";
 import PlatformIcon from "@/components/PlatformIcon";
 import { PLATFORMS } from "@/lib/types";
 
@@ -98,10 +99,11 @@ export default function MarketingFooter() {
         />
       </div>
 
-      <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-zinc-900/10 pb-2 pt-6 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-500 sm:flex-row">
+      <div className="mt-12 flex flex-col items-center justify-between gap-2 border-t border-zinc-900/10 pt-6 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-500 sm:flex-row">
         <p>Postbeam — built by Pristine</p>
         <p>YouTube, TikTok, Instagram &amp; Facebook · X &amp; LinkedIn coming soon</p>
       </div>
+      <CopyrightLine className="pb-2 pt-6" />
     </footer>
   );
 }

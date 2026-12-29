@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Copyright line in the footer",
+    tag: "Improved",
+    points: [
+      "The footer now ends with a centered copyright line — © Postbeam. All rights reserved. — with the year updating automatically. It shows on the landing, legal, status and changelog pages, link-in-bio pages and Admin.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Faster, bigger video storage ready (Cloudflare R2)",
     tag: "Improved",
     points: [

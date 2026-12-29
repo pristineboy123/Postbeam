@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, use, useEffect } from "react";
 import Avatar from "@/components/Avatar";
+import CopyrightLine from "@/components/CopyrightLine";
 import PlatformIcon from "@/components/PlatformIcon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
@@ -186,6 +187,7 @@ function LinkInBioInner({
           <p className="mt-2 text-xs text-zinc-400 dark:text-zinc-500">
             Beam your videos to every platform
           </p>
+          <CopyrightLine className="mt-4 text-xs" />
         </footer>
       </main>
     </div>

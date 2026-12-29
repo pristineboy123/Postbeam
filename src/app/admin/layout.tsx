@@ -10,6 +10,7 @@ import {
   SupportIcon,
   type IconProps,
 } from "@/components/icons";
+import CopyrightLine from "@/components/CopyrightLine";
 import { signOut, useSession } from "@/lib/useSession";
 
 const NAV: { href: string; label: string; Icon: ComponentType<IconProps> }[] = [
@@ -215,6 +216,7 @@ export default function AdminLayout({
 
       <footer className="relative border-t border-zinc-900/10 py-6 text-center text-xs text-zinc-500 dark:border-white/10">
         Postbeam Admin Console — owner only. Members never see this place.
+        <CopyrightLine className="mt-2 text-xs" />
       </footer>
     </div>
   );
