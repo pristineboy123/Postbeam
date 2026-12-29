@@ -38,6 +38,8 @@ export interface InstagramUser {
   name: string | null;
   accountType: string | null;
   profilePictureUrl: string | null;
+  followerCount: number | null;
+  mediaCount: number | null;
 }
 
 export interface InstagramConnection {
@@ -56,7 +58,7 @@ export interface PublicInstagramConnection {
   connected: true;
   connectedAt: string;
   user: InstagramUser;
-  instagram: { id: string; username: string | null; pictureUrl: string | null };
+  instagram: { id: string; username: string | null; pictureUrl: string | null; followerCount: number | null; mediaCount: number | null };
 }
 
 export function getInstagramConfig(request: NextRequest): InstagramConfig {
@@ -170,18 +172,25 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
   const me = await graphGet<{ id?: string; client_business_id?: string }>(
     "/me?fields=client_business_id", accessToken,
   ).catch(() => ({}) as { id?: string; client_business_id?: string });
-  type Assigned = { data?: Array<{ id: string; username?: string; name?: string; profile_picture_url?: string }> };
+  type Assigned = { data?: Array<{ id: string; username?: string; name?: string; profile_picture_url?: string; followers_count?: number; media_count?: number }> };
   let assigned: Assigned;
   try {
     assigned = await graphGet<Assigned>(
-      "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url",
+      "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url,followers_count,media_count",
       accessToken,
     );
   } catch {
-    assigned = await graphGet<Assigned>(
-      "/me/assigned_instagram_accounts?fields=id,username,name",
-      accessToken,
-    );
+    try {
+      assigned = await graphGet<Assigned>(
+        "/me/assigned_instagram_accounts?fields=id,username,name,profile_picture_url",
+        accessToken,
+      );
+    } catch {
+      assigned = await graphGet<Assigned>(
+        "/me/assigned_instagram_accounts?fields=id,username,name",
+        accessToken,
+      );
+    }
   }
   const account = assigned.data?.[0];
   if (!account?.id) {
@@ -190,6 +199,17 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
       502, "instagram_no_account",
     );
   }
+  // Counts may need a direct node read when the assigned list omits them;
+  // a missing permission leaves them null (shown honestly, never faked).
+  let followerCount = typeof account.followers_count === "number" ? account.followers_count : null;
+  let mediaCount = typeof account.media_count === "number" ? account.media_count : null;
+  if (followerCount === null || mediaCount === null) {
+    const node = await graphGet<{ followers_count?: number; media_count?: number }>(
+      `/${account.id}?fields=followers_count,media_count`, accessToken,
+    ).catch(() => ({} as { followers_count?: number; media_count?: number }));
+    if (followerCount === null && typeof node.followers_count === "number") followerCount = node.followers_count;
+    if (mediaCount === null && typeof node.media_count === "number") mediaCount = node.media_count;
+  }
   return {
     user: {
       id: account.id,
@@ -197,6 +217,8 @@ export async function fetchInstagramProfile(accessToken: string): Promise<{
       name: account.name?.trim() || null,
       accountType: null,
       profilePictureUrl: account.profile_picture_url ?? null,
+      followerCount,
+      mediaCount,
     },
     clientBusinessId: me.client_business_id ?? null,
   };
@@ -232,6 +254,8 @@ export function publicInstagramConnection(c: InstagramConnection): PublicInstagr
       id: c.user.id,
       username: c.user.username,
       pictureUrl: c.user.profilePictureUrl,
+      followerCount: c.user.followerCount ?? null,
+      mediaCount: c.user.mediaCount ?? null,
     },
   };
 }

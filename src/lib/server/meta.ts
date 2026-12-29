@@ -38,6 +38,8 @@ export interface MetaConfig {
 
 export interface MetaPage {
   id: string; name: string; pictureUrl: string | null;
+  followerCount: number | null;
+  videoCount: number | null;
   instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
   accessToken: string;
 }
@@ -164,25 +166,28 @@ export async function fetchMetaProfile(accessToken: string): Promise<{
   const accounts = await graphGet<{
     data?: Array<{
       id: string; name?: string; access_token?: string;
+      followers_count?: number; fan_count?: number;
       picture?: { data?: { url?: string } };
       instagram_business_account?: {
         id: string; username?: string; profile_picture_url?: string;
       };
     }>;
   }>(
-    "/me/accounts?fields=id,name,access_token,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
+    "/me/accounts?fields=id,name,access_token,followers_count,fan_count,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
     accessToken,
   );
   // Merge both sources: /me/accounts (user token) and assigned_pages
   // (Business Integration System User token from config_id flow).
   const assigned = await graphGet<typeof accounts>(
-    "/me/assigned_pages?fields=id,name,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
+    "/me/assigned_pages?fields=id,name,followers_count,fan_count,picture.type(large),instagram_business_account{id,username,profile_picture_url}&limit=50",
     accessToken,
   ).catch(() => ({ data: [] }));
   const byId = new Map<string, NonNullable<typeof accounts.data>[number]>();
   for (const row of [...(accounts.data ?? []), ...(assigned.data ?? [])]) {
     const prev = byId.get(row.id);
     byId.set(row.id, { ...prev, ...row, access_token: row.access_token ?? prev?.access_token,
+      followers_count: row.followers_count ?? prev?.followers_count,
+      fan_count: row.fan_count ?? prev?.fan_count,
       picture: row.picture ?? prev?.picture,
       instagram_business_account: row.instagram_business_account ?? prev?.instagram_business_account });
   }
@@ -195,6 +200,15 @@ export async function fetchMetaProfile(accessToken: string): Promise<{
       row.access_token = tok.access_token;
     }
   }
+  // Page video counts: summary total only; a missing permission leaves
+  // the count null so the card can say so honestly instead of faking 0.
+  const videoCounts = new Map<string, number | null>();
+  await Promise.all(pageRows.map(async (row) => {
+    const data = await graphGet<{ summary?: { total_count?: number } }>(
+      `/${row.id}/videos?summary=true&limit=0`, row.access_token || accessToken,
+    ).catch(() => null);
+    videoCounts.set(row.id, typeof data?.summary?.total_count === "number" ? data.summary.total_count : null);
+  }));
   return {
     user: {
       id: me.id,
@@ -205,6 +219,8 @@ export async function fetchMetaProfile(accessToken: string): Promise<{
       id: p.id,
       name: p.name?.trim() || "Facebook Page",
       pictureUrl: p.picture?.data?.url ?? null,
+      followerCount: typeof p.followers_count === "number" ? p.followers_count : typeof p.fan_count === "number" ? p.fan_count : null,
+      videoCount: videoCounts.get(p.id) ?? null,
       instagram: p.instagram_business_account
         ? {
             id: p.instagram_business_account.id,
@@ -251,6 +267,8 @@ export function resolveSelectedPageId(c: MetaConnection): string | null {
 export function publicMetaConnection(c: MetaConnection): PublicMetaConnection {
   const pages = c.pages.map((page) => ({
     id: page.id, name: page.name, pictureUrl: page.pictureUrl,
+    followerCount: page.followerCount ?? null,
+    videoCount: page.videoCount ?? null,
     instagram: page.instagram,
   }));
   return {

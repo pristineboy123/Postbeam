@@ -11,6 +11,8 @@ import { schedulePostOnServer } from "@/lib/schedule";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
 import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
 import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptions";
+import YouTubePostOptionsPanel from "@/components/YouTubePostOptions";
+import { DEFAULT_YOUTUBE_OPTIONS, validateYouTubeOptions, type YouTubePostOptions } from "@/lib/youtubeOptions";
 import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import {
@@ -78,6 +80,7 @@ export default function BulkCreatePage() {
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [tiktokOptions, setTiktokOptions] = useState<TikTokPostOptions>(EMPTY_TIKTOK_OPTIONS);
+  const [youtubeOptions, setYoutubeOptions] = useState<YouTubePostOptions>(DEFAULT_YOUTUBE_OPTIONS);
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
     "tiktok",
@@ -207,6 +210,10 @@ export default function BulkCreatePage() {
       return;
     }
 
+    if (platforms.includes("youtube")) {
+      const ytProblem = validateYouTubeOptions(youtubeOptions);
+      if (ytProblem) { setError(ytProblem); return; }
+    }
     if (platforms.includes("tiktok")) {
       const tiktokProblem = validateTikTokOptions(tiktokOptions);
       if (tiktokProblem) { setError(tiktokProblem); return; }
@@ -236,6 +243,7 @@ export default function BulkCreatePage() {
           scheduledAt: at,
           thumbnail,
           tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+          youtubeOptions: platforms.includes("youtube") ? youtubeOptions : null,
           facebookDestination: platforms.includes("facebook")
             ? facebookDest?.mode === "profile-manual" ? "profile" : "page"
             : undefined,
@@ -478,6 +486,10 @@ export default function BulkCreatePage() {
             })}
           </div>
         </section>
+
+        {platforms.includes("youtube") && (
+          <YouTubePostOptionsPanel value={youtubeOptions} onChange={setYoutubeOptions} idPrefix="bulk-youtube" />
+        )}
 
         {platforms.includes("tiktok") && (
           <TikTokPostOptionsPanel value={tiktokOptions} onChange={setTiktokOptions} />

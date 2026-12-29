@@ -3,6 +3,7 @@
 import { upload } from "@vercel/blob/client";
 import type { PlatformId, ScheduledPost } from "./types";
 import type { TikTokPostOptions } from "./tiktokOptions";
+import type { YouTubePostOptions } from "./youtubeOptions";
 
 async function memberId(): Promise<string> {
   const res = await fetch("/api/auth/session", { cache: "no-store" });
@@ -29,6 +30,7 @@ export async function schedulePostOnServer(input: {
   scheduledAt: Date;
   thumbnail?: File | null;
   tiktokOptions?: TikTokPostOptions | null;
+  youtubeOptions?: YouTubePostOptions | null;
   facebookDestination?: "page" | "profile";
   onProgress?: (msg: string) => void;
 }): Promise<{ post: ScheduledPost; note?: string }> {
@@ -76,6 +78,7 @@ export async function schedulePostOnServer(input: {
       thumbnailSize: input.thumbnail?.size ?? null,
       thumbnailType: input.thumbnail?.type || null,
       tiktokOptions: input.tiktokOptions ?? null,
+      youtubeOptions: input.youtubeOptions ?? null,
       facebookDestination: input.facebookDestination,
     }),
   });

@@ -15,6 +15,7 @@ import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
 import { PLAN_LIMITS, planHasPlatform, type PlanId } from "@/lib/features";
 import type { PlatformId } from "@/lib/types";
 import { parseTikTokOptions, validateTikTokOptions } from "@/lib/tiktokOptions";
+import { parseYouTubeOptions, validateYouTubeOptions } from "@/lib/youtubeOptions";
 
 export const maxDuration = 300;
 
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
     thumbnailPathname?: string | null; thumbnailName?: string | null;
     thumbnailSize?: number | null; thumbnailType?: string | null;
     tiktokOptions?: unknown;
+    youtubeOptions?: unknown;
     facebookDestination?: "page" | "profile";
   };
   const title = body.title?.trim() ?? "";
@@ -97,6 +99,11 @@ export async function POST(request: NextRequest) {
       { error: `${locked} is not on your plan — upgrade or untick it.`, code: "upgrade_required" },
       { status: 403 },
     );
+  }
+  const youtubeOptions = parseYouTubeOptions(body.youtubeOptions);
+  if (platforms.includes("youtube")) {
+    const ytProblem = validateYouTubeOptions(youtubeOptions);
+    if (ytProblem) return NextResponse.json({ error: ytProblem }, { status: 400 });
   }
   const tiktokOptions = parseTikTokOptions(body.tiktokOptions);
   if (platforms.includes("tiktok")) {
@@ -170,6 +177,7 @@ export async function POST(request: NextRequest) {
       thumbnailSize: body.thumbnailSize ?? null,
       thumbnailType: body.thumbnailType ?? null,
       tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+      youtubeOptions: platforms.includes("youtube") ? youtubeOptions : null,
       facebookDestination,
     });
     return NextResponse.json({ post: toClientPost(row) });

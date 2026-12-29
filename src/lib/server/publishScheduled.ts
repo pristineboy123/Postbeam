@@ -44,6 +44,7 @@ import {
 } from "./linkedin";
 import { publishLinkedInFromBlob } from "./linkedinBlob";
 import { planTikTokChunkRanges } from "../tiktokChunks";
+import { resolveYouTubeUpload } from "../youtubeOptions";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 const MAX_ATTEMPTS = 3;
@@ -130,19 +131,20 @@ async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Pro
   const { connection, changed } = await ensureFreshConnection(config, stored);
   if (changed) await savePlatformConnection(post.memberId, "youtube", connection, connection.channel.title);
   const size = post.videoSize ?? 0;
+  const yt = resolveYouTubeUpload({ title: post.title, caption: post.caption, options: post.youtubeOptions });
   const sessionUrl = await startResumableUpload(connection.accessToken, {
     fileSize: size,
     fileType: post.videoType || "video/*",
-    title: post.title.slice(0, 100),
-    description: post.caption,
-    tags: [],
-    privacyStatus: "public",
+    title: yt.title,
+    description: yt.description,
+    tags: yt.tags,
+    privacyStatus: yt.privacyStatus,
   });
   const session = {
     sessionUrl,
     totalBytes: size,
     fileType: post.videoType || "video/*",
-    privacyStatus: "public" as const,
+    privacyStatus: yt.privacyStatus,
     startedAt: new Date().toISOString(),
   };
   let offset = 0;

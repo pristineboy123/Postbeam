@@ -1,6 +1,7 @@
 import { upload } from "@vercel/blob/client";
 import { planTikTokChunkRanges } from "./tiktokChunks";
 import type { TikTokPostOptions } from "./tiktokOptions";
+import { resolveYouTubeUpload, type YouTubePostOptions } from "./youtubeOptions";
 
 export type PublishProgress = (msg: string) => void;
 
@@ -19,11 +20,12 @@ async function fetchRetry(url: string, init: RequestInit, tries = 3): Promise<Re
   throw lastError instanceof Error ? lastError : new Error("Network error — check your connection and try again.");
 }
 
-export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
+export async function publishToYouTube(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null, youtubeOptions?: YouTubePostOptions | null): Promise<string> {
   onProgress("YouTube: starting upload…");
+  const yt = resolveYouTubeUpload({ title, caption, options: youtubeOptions });
   const initRes = await fetch("/api/youtube/upload", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fileSize: file.size, fileType: file.type || "video/*", title: title.slice(0, 100), description: caption.slice(0, 5000), tags: "", privacyStatus: "public" }),
+    body: JSON.stringify({ fileSize: file.size, fileType: file.type || "video/*", title: yt.title, description: yt.description, tags: yt.tags, privacyStatus: yt.privacyStatus }),
   });
   const init = (await initRes.json().catch(() => ({}))) as { started?: boolean; chunkBytes?: number; error?: string };
   if (!initRes.ok || !init.started) throw new Error(init.error ?? "YouTube upload could not start. Connect YouTube in Accounts first.");

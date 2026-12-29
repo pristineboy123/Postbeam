@@ -1,13 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { PLATFORMS } from "@/lib/types";
 import PlatformIcon from "@/components/PlatformIcon";
-import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
-import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptions";
-import { isHashLikeName } from "@/lib/suggest";
 import { planIncludes, planInfo, planNeededFor } from "@/lib/plan";
 import { usePlan } from "@/lib/usePlan";
 import {
@@ -16,13 +13,6 @@ import {
   saveConnection,
   type Connections,
 } from "@/lib/connections";
-import {
-  isVideoFile,
-  MAX_VIDEO_UPLOAD_BYTES,
-  MAX_VIDEO_UPLOAD_LABEL,
-  useVideoDrop,
-  VIDEO_ACCEPT,
-} from "@/lib/useVideoDrop";
 
 interface YouTubeChannel {
   id: string;
@@ -55,6 +45,7 @@ interface MetaStatus {
   user?: { id: string; name: string; pictureUrl: string | null } | null;
   pages?: Array<{
     id: string; name: string; pictureUrl: string | null;
+    followerCount?: number | null; videoCount?: number | null;
     instagram: { id: string; username: string | null; pictureUrl: string | null } | null;
   }>;
   instagram?: { id: string; username: string | null; pictureUrl: string | null } | null;
@@ -63,7 +54,7 @@ interface MetaStatus {
   hasPage?: boolean;
   needsPage?: boolean;
   selectedPageId?: string | null;
-  selectedPage?: { id: string; name: string; pictureUrl: string | null } | null;
+  selectedPage?: { id: string; name: string; pictureUrl: string | null; followerCount?: number | null; videoCount?: number | null } | null;
   needsPageSelection?: boolean;
   platforms?: { facebook: boolean; instagram: boolean };
 }
@@ -74,8 +65,8 @@ interface InstagramStatus {
   missing?: string[];
   redirectUri?: string;
   connectedAt?: string | null;
-  user?: { id: string; username: string | null; name: string | null; accountType: string | null; profilePictureUrl: string | null } | null;
-  instagram?: { id: string; username: string | null; pictureUrl: string | null } | null;
+  user?: { id: string; username: string | null; name: string | null; accountType: string | null; profilePictureUrl: string | null; followerCount?: number | null; mediaCount?: number | null } | null;
+  instagram?: { id: string; username: string | null; pictureUrl: string | null; followerCount?: number | null; mediaCount?: number | null } | null;
   reconnectRequired?: boolean;
   message?: string;
 }
@@ -153,11 +144,6 @@ function formatCount(value: number | string | null | undefined): string {
   return new Intl.NumberFormat("en", { notation: "compact" }).format(n);
 }
 
-const inputClass =
-  "w-full rounded-xl border border-zinc-900/10 bg-white/60 px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition placeholder:text-zinc-400 focus:border-red-600/50 focus:ring-2 focus:ring-red-600/20 dark:border-white/10 dark:bg-white/[0.04] dark:text-white";
-const labelClass =
-  "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400";
-
 export default function AccountsPage() {
   const planId = usePlan();
   const plan = planInfo(planId);
@@ -180,33 +166,6 @@ export default function AccountsPage() {
   const [linkedinStatus, setLinkedinStatus] = useState<LinkedInStatus | null>(null);
   const [linkedinChecking, setLinkedinChecking] = useState(true);
   const [linkedinDisconnecting, setLinkedinDisconnecting] = useState(false);
-
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadTitle, setUploadTitle] = useState("");
-  const [uploadDescription, setUploadDescription] = useState("");
-  const [uploadTags, setUploadTags] = useState("");
-  const [uploadPrivacy, setUploadPrivacy] = useState<
-    "private" | "unlisted" | "public"
-  >("private");
-  const [uploadFormat, setUploadFormat] = useState<"shorts" | "long">("shorts");
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadResult, setUploadResult] = useState<{
-    url: string;
-    privacyStatus?: string;
-  } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadPreviewUrl = useMemo(
-    () => (uploadFile ? URL.createObjectURL(uploadFile) : null),
-    [uploadFile],
-  );
-  useEffect(
-    () => () => {
-      if (uploadPreviewUrl) URL.revokeObjectURL(uploadPreviewUrl);
-    },
-    [uploadPreviewUrl],
-  );
 
   const refreshYouTubeStatus = useCallback(async () => {
     try {
@@ -354,7 +313,6 @@ export default function AccountsPage() {
         method: "POST",
       });
       if (!res.ok) throw new Error("disconnect failed");
-      setUploadResult(null);
       setBanner({
         kind: "info",
         text: "YouTube disconnected. Postbeam can no longer post to your channel until you reconnect.",
@@ -426,205 +384,6 @@ export default function AccountsPage() {
     }
   }
 
-  function handleUploadFile(file: File | null) {
-    if (!file) {
-      setUploadFile(null);
-      return;
-    }
-    if (!isVideoFile(file)) {
-      setUploadError("That file is not a video — drop an MP4 or MOV instead.");
-      return;
-    }
-    if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
-      setUploadFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      setUploadError(
-        `That file is over the ${MAX_VIDEO_UPLOAD_LABEL} upload limit. Pick a smaller video.`,
-      );
-      return;
-    }
-    setUploadFile(file);
-    setUploadError(null);
-    setUploadResult(null);
-    if (!uploadTitle.trim()) {
-      setUploadTitle(
-        file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
-      );
-    }
-  }
-
-  async function handleTestUpload(event: React.FormEvent) {
-    event.preventDefault();
-    setUploadError(null);
-    setUploadResult(null);
-
-    if (!uploadFile) {
-      setUploadError("Choose a video file first.");
-      return;
-    }
-    if (uploadFile.size > MAX_VIDEO_UPLOAD_BYTES) {
-      setUploadError(
-        `That file is over the ${MAX_VIDEO_UPLOAD_LABEL} upload limit. Pick a smaller video.`,
-      );
-      return;
-    }
-    if (!uploadTitle.trim()) {
-      setUploadError("Give the video a title first.");
-      return;
-    }
-
-    const file = uploadFile;
-    setUploading(true);
-    setUploadProgress(0);
-
-    type ChunkResponse = {
-      complete?: boolean;
-      receivedBytes?: number;
-      video?: { id: string; url: string; privacyStatus?: string };
-      error?: string;
-    };
-
-    const sendChunk = (offset: number, chunk: Blob) =>
-      new Promise<ChunkResponse>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", `/api/youtube/upload/chunk?offset=${offset}`);
-        xhr.setRequestHeader(
-          "Content-Type",
-          file.type || "application/octet-stream",
-        );
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) {
-            const sent = Math.min(file.size, offset + e.loaded);
-            setUploadProgress((prev) => Math.max(prev ?? 0, Math.round((sent / file.size) * 100)));
-          }
-        };
-        xhr.onload = () => {
-          let data: ChunkResponse = {};
-          try {
-            data = JSON.parse(xhr.responseText) as ChunkResponse;
-          } catch {
-          }
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve(data);
-          } else {
-            reject(
-              new Error(
-                data.error ??
-                  `Upload failed (server said ${xhr.status}). Please try again.`,
-              ),
-            );
-          }
-        };
-        xhr.onerror = () =>
-          reject(new Error("network-drop"));
-        xhr.send(chunk);
-      });
-
-    const checkStatus = async (): Promise<ChunkResponse | null> => {
-      try {
-        const res = await fetch("/api/youtube/upload/status", {
-          method: "POST",
-        });
-        if (!res.ok) return null;
-        return (await res.json()) as ChunkResponse;
-      } catch {
-        return null;
-      }
-    };
-
-    try {
-      const initRes = await fetch("/api/youtube/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileSize: file.size,
-          fileType: file.type || "video/*",
-          title:
-            uploadFormat === "shorts" && !/#shorts/i.test(uploadTitle)
-              ? `${uploadTitle.trim()} #Shorts`
-              : uploadTitle.trim(),
-          description:
-            uploadFormat === "shorts" && !/#shorts/i.test(uploadDescription)
-              ? `${uploadDescription}\n\n#Shorts`.trim()
-              : uploadDescription,
-          tags: uploadTags,
-          privacyStatus: uploadPrivacy,
-        }),
-      });
-      const init = (await initRes.json().catch(() => ({}))) as {
-        started?: boolean;
-        chunkBytes?: number;
-        error?: string;
-      };
-      if (!initRes.ok || !init.started) {
-        throw new Error(
-          init.error ?? "The upload could not start. Please try again.",
-        );
-      }
-      const chunkBytes = init.chunkBytes || 4 * 1024 * 1024;
-
-      let offset = 0;
-      let failures = 0;
-      while (offset < file.size) {
-        const remaining = file.size - offset;
-        const chunk = file.slice(offset, offset + chunkBytes);
-        try {
-          const result = await sendChunk(offset, chunk);
-          failures = 0;
-          if (result.complete && result.video?.url) {
-            setUploadProgress(100);
-            setUploadResult({
-              url: result.video.url,
-              privacyStatus: result.video.privacyStatus,
-            });
-            setUploadFile(null);
-            if (fileInputRef.current) fileInputRef.current.value = "";
-            return;
-          }
-          const received =
-            typeof result.receivedBytes === "number"
-              ? result.receivedBytes
-              : offset + chunk.size;
-          offset = Math.max(offset + 1, Math.min(received, file.size));
-          setUploadProgress(Math.round((offset / file.size) * 100));
-        } catch (error) {
-          failures += 1;
-          if (failures > 3) throw error;
-          await new Promise((resolve) =>
-            setTimeout(resolve, failures * 1500),
-          );
-          const status = await checkStatus();
-          if (status?.complete && status.video?.url) {
-            setUploadProgress(100);
-            setUploadResult({
-              url: status.video.url,
-              privacyStatus: status.video.privacyStatus,
-            });
-            setUploadFile(null);
-            if (fileInputRef.current) fileInputRef.current.value = "";
-            return;
-          }
-          if (typeof status?.receivedBytes === "number") {
-            offset = Math.min(status.receivedBytes, file.size);
-            setUploadProgress(Math.round((offset / file.size) * 100));
-          }
-        }
-      }
-      throw new Error(
-        "The upload did not finish. Please try again — big files need a steady connection.",
-      );
-    } catch (error) {
-      setUploadError(
-        error instanceof Error && error.message !== "network-drop"
-          ? error.message
-          : "Upload failed — the connection dropped. Check your internet and try again.",
-      );
-    } finally {
-      setUploading(false);
-      setUploadProgress(null);
-    }
-  }
-
   const ytConnected = ytStatus?.connected === true;
   const ytChannel = ytStatus?.channel ?? null;
   const metaConnected = metaStatus?.connected === true;
@@ -679,7 +438,7 @@ export default function AccountsPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         {PLATFORMS.map((platform) => {
           const isYouTube = platform.id === "youtube";
           const isMeta = platform.id === "facebook" || platform.id === "instagram";
@@ -712,7 +471,7 @@ export default function AccountsPage() {
           return (
             <section
               key={platform.id}
-              className={`rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 ${platform.comingSoon ? "opacity-75" : ""} ${isYouTube && ytConnected ? "md:col-span-2" : ""}`}
+              className={`rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 ${platform.comingSoon ? "opacity-75" : ""}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -775,28 +534,6 @@ export default function AccountsPage() {
                   checking={ytChecking}
                   disconnecting={disconnecting}
                   onDisconnect={handleDisconnect}
-                  upload={{
-                    file: uploadFile,
-                    setFile: handleUploadFile,
-                    setError: setUploadError,
-                    title: uploadTitle,
-                    setTitle: setUploadTitle,
-                    description: uploadDescription,
-                    setDescription: setUploadDescription,
-                    tags: uploadTags,
-                    setTags: setUploadTags,
-                    privacy: uploadPrivacy,
-                    setPrivacy: setUploadPrivacy,
-                    format: uploadFormat,
-                    setFormat: setUploadFormat,
-                    uploading,
-                    progress: uploadProgress,
-                    previewUrl: uploadPreviewUrl,
-                    error: uploadError,
-                    result: uploadResult,
-                    onSubmit: handleTestUpload,
-                  }}
-                  fileInputRef={fileInputRef}
                 />
               ) : isMeta ? (
                 <MetaCardBody
@@ -843,7 +580,7 @@ export default function AccountsPage() {
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">YouTube — live now.</strong>{" "}
             Google Cloud project + YouTube Data API + OAuth sign-in, working
-            above. Connect your channel and publish straight from Postbeam.
+            above. Connect your channel here, then publish from Create post.
           </li>
           <li>
             <strong className="text-zinc-800 dark:text-zinc-200">Facebook and Instagram — connect above, separately.</strong>{" "}
@@ -877,54 +614,17 @@ export default function AccountsPage() {
   );
 }
 
-interface UploadFormState {
-  file: File | null;
-  setFile: (file: File | null) => void;
-  setError: (error: string | null) => void;
-  title: string;
-  setTitle: (value: string) => void;
-  description: string;
-  setDescription: (value: string) => void;
-  tags: string;
-  setTags: (value: string) => void;
-  privacy: "private" | "unlisted" | "public";
-  setPrivacy: (value: "private" | "unlisted" | "public") => void;
-  format: "shorts" | "long";
-  setFormat: (value: "shorts" | "long") => void;
-  uploading: boolean;
-  progress: number | null;
-  previewUrl: string | null;
-  error: string | null;
-  result: { url: string; privacyStatus?: string } | null;
-  onSubmit: (event: React.FormEvent) => void;
-}
-
 function YouTubeCardBody({
   status,
   checking,
   disconnecting,
   onDisconnect,
-  upload,
-  fileInputRef,
 }: {
   status: YouTubeStatus | null;
   checking: boolean;
   disconnecting: boolean;
   onDisconnect: () => void;
-  upload: UploadFormState;
-  fileInputRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  const { isDragging, dropHandlers } = useVideoDrop({
-    disabled: upload.uploading,
-    onFiles: (files) => {
-      upload.setFile(files[0]);
-      if (files.length > 1) {
-        upload.setError("Only the first video was used — the test takes one video.");
-      }
-    },
-    onInvalid: () =>
-      upload.setError("That file is not a video — drop an MP4 or MOV instead."),
-  });
 
   if (checking || !status) {
     return (
@@ -1056,261 +756,6 @@ YOUTUBE_CLIENT_SECRET=your-new-secret`}
             automatically — the analytics reading system is already installed.
           </p>
 
-          <form
-            onSubmit={upload.onSubmit}
-            className="mt-6 rounded-xl border border-zinc-900/10 p-4 dark:border-white/10"
-          >
-            <h3 className="font-semibold text-zinc-900 dark:text-white">
-              ▶️ Upload to YouTube
-            </h3>
-            <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Send one video straight to{" "}
-              {channel.handle ?? channel.title}. It defaults to{" "}
-              <strong>private</strong>, so nobody sees it but you.
-            </p>
-            <p className="mt-2 rounded-lg bg-amber-400/[0.08] px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-              ⚠️ Heads-up: until Google audits Postbeam, YouTube may keep
-              API-uploaded videos <strong>private</strong> even if you pick
-              public here. Uploads are limited to{" "}
-              <strong>{MAX_VIDEO_UPLOAD_LABEL}</strong> per video and
-              stream in chunks, so big files do not crash the app.
-            </p>
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <span className={labelClass}>
-                  Video file (max {MAX_VIDEO_UPLOAD_LABEL})
-                </span>
-                <input
-                  id="yt-test-file"
-                  ref={fileInputRef}
-                  type="file"
-                  accept={VIDEO_ACCEPT}
-                  className="hidden"
-                  onChange={(e) => {
-                    upload.setFile(e.target.files?.[0] ?? null);
-                    e.target.value = ""; 
-                  }}
-                />
-                <button
-                  type="button"
-                  {...dropHandlers}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={upload.uploading}
-                  aria-label="Upload video — drag and drop, or click to browse"
-                  className={`flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                    isDragging
-                      ? "border-red-400 bg-red-500/15 ring-4 ring-red-500/15"
-                      : "border-zinc-900/20 hover:border-red-500/50 hover:bg-red-500/5 dark:border-white/20"
-                  }`}
-                >
-                  <span
-                    className={`text-2xl transition-transform ${isDragging ? "scale-125" : ""}`}
-                    aria-hidden
-                  >
-                    ⬆
-                  </span>
-                  <span className="mt-1.5 text-sm font-medium text-zinc-900 dark:text-white">
-                    {isDragging
-                      ? "Drop your video here"
-                      : upload.file
-                        ? "Drag a different video here"
-                        : "Drag & drop your video here"}
-                  </span>
-                  <span className="mt-0.5 text-xs text-zinc-500">
-                    {isDragging
-                      ? "Let go to load your video"
-                      : `or click to browse — MP4 or MOV, up to ${MAX_VIDEO_UPLOAD_LABEL}`}
-                  </span>
-                </button>
-                {upload.file && (
-                  <div className="relative mt-3 overflow-hidden rounded-xl border border-zinc-900/10 bg-black dark:border-white/10">
-                    <video
-                      key={upload.file.name + upload.file.size}
-                      src={upload.previewUrl ?? undefined}
-                      controls
-                      playsInline
-                      preload="metadata"
-                      className="max-h-72 w-full"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Remove video"
-                      title="Remove video"
-                      disabled={upload.uploading}
-                      onClick={() => upload.setFile(null)}
-                      className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/70 text-lg leading-none text-white transition hover:bg-red-600 disabled:opacity-50"
-                    >
-                      ✕
-                    </button>
-                    <p className="px-3 py-2 text-xs text-zinc-400">
-                      {upload.file.name} ·{" "}
-                      {upload.file.size >= 1024 * 1024 * 1024
-                        ? `${(upload.file.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
-                        : `${(upload.file.size / (1024 * 1024)).toFixed(1)} MB`}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="yt-test-title" className={labelClass}>
-                  Title
-                </label>
-                <input
-                  id="yt-test-title"
-                  type="text"
-                  value={upload.title}
-                  onChange={(e) => upload.setTitle(e.target.value)}
-                  placeholder="Your video title"
-                  maxLength={100}
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="yt-test-description" className={labelClass}>
-                  Description
-                </label>
-                <textarea
-                  id="yt-test-description"
-                  value={upload.description}
-                  onChange={(e) => upload.setDescription(e.target.value)}
-                  placeholder="What is this video about?"
-                  rows={3}
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="yt-test-tags" className={labelClass}>
-                  Tags (comma separated)
-                </label>
-                <input
-                  id="yt-test-tags"
-                  type="text"
-                  value={upload.tags}
-                  onChange={(e) => upload.setTags(e.target.value)}
-                  placeholder="shorts, animation, storytime"
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <span className={labelClass}>Format</span>
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Video format">
-                  {(
-                    [
-                      ["shorts", "📱 Shorts"],
-                      ["long", "🎬 Long-form"],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={upload.format === value}
-                      onClick={() => upload.setFormat(value)}
-                      className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${
-                        upload.format === value
-                          ? "border-red-500 bg-red-500/10 text-zinc-900 dark:text-white"
-                          : "border-zinc-900/15 text-zinc-500 hover:border-red-500/50 dark:border-white/15"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {upload.format === "shorts"
-                    ? "Vertical, up to 3 minutes. Postbeam adds #Shorts for you."
-                    : "Regular YouTube video, any length."}
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="yt-test-privacy" className={labelClass}>
-                  Privacy
-                </label>
-                <select
-                  id="yt-test-privacy"
-                  value={upload.privacy}
-                  onChange={(e) =>
-                    upload.setPrivacy(
-                      e.target.value as "private" | "unlisted" | "public",
-                    )
-                  }
-                  className={inputClass}
-                >
-                  <option value="private">Private (only me)</option>
-                  <option value="unlisted">Unlisted (anyone with link)</option>
-                  <option value="public">Public</option>
-                </select>
-              </div>
-            </div>
-
-            {upload.uploading && upload.progress !== null && (
-              <div className="mt-4">
-                <div className="h-2.5 overflow-hidden rounded-full bg-zinc-900/10 dark:bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-red-600 transition-[width] duration-200"
-                    style={{ width: `${upload.progress}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-zinc-500">
-                  Uploading… {upload.progress}%
-                  {upload.progress >= 100
-                    ? " — now YouTube is processing it, hang on."
-                    : ""}
-                </p>
-              </div>
-            )}
-
-            {upload.error && (
-              <p
-                role="alert"
-                className="mt-4 rounded-lg border border-red-500/30 bg-red-500/[0.07] px-3 py-2 text-sm text-red-800 dark:text-red-200"
-              >
-                {upload.error}
-              </p>
-            )}
-
-            {upload.result && (
-              <p
-                role="status"
-                className="mt-4 rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] px-3 py-2 text-sm text-emerald-800 dark:text-emerald-200"
-              >
-                🎉 Uploaded
-                {upload.result.privacyStatus
-                  ? ` (${upload.result.privacyStatus})`
-                  : ""}
-                !{" "}
-                <a
-                  href={upload.result.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold underline underline-offset-2"
-                >
-                  Watch on YouTube ↗
-                </a>
-                {upload.result.privacyStatus === "private" && (
-                  <span className="mt-1 block text-xs opacity-80">
-                    It is private, so YouTube only opens it when you are
-                    signed in with the same Google account as this channel.
-                    If YouTube asks you to sign in, switch to that account.
-                  </span>
-                )}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={upload.uploading}
-              className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {upload.uploading ? "Uploading…" : "Publish to YouTube"}
-            </button>
-          </form>
         </>
       ) : (
         <>
@@ -1479,6 +924,11 @@ function MetaCardBody({
                 <p className="truncate font-semibold text-zinc-900 dark:text-white">
                   {ig?.username ? `@${ig.username}` : igStatus.user?.name ?? "Instagram account"}
                 </p>
+                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                  {ig?.followerCount != null || ig?.mediaCount != null
+                    ? `${formatCount(ig?.followerCount)} followers · ${formatCount(ig?.mediaCount)} posts`
+                    : "Followers and posts count unavailable — reconnect Instagram to refresh access."}
+                </p>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   Connected with Meta Unified Login — no Facebook Page needed.
                 </p>
@@ -1557,6 +1007,13 @@ function MetaCardBody({
             <div className="min-w-0">
               <p className="truncate font-semibold text-zinc-900 dark:text-white">{page?.name ?? status.user.name}</p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">{page ? `Signed in as ${status.user.name}` : "Facebook account connected"}</p>
+              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                {page
+                  ? page.followerCount != null || page.videoCount != null
+                    ? `${formatCount(page.followerCount)} followers · ${formatCount(page.videoCount)} videos`
+                    : "Page followers and videos count unavailable — reconnect Facebook to refresh access."
+                  : "Profile manual share — follower and video counts need a Facebook Page."}
+              </p>
             </div>
           </div>
           {!page && (status.pages?.length ?? 0) === 0 && (
@@ -1695,7 +1152,6 @@ function TikTokCardBody({
             disconnecting={disconnecting}
             onDisconnect={onDisconnect}
           />
-          <TikTokTestPost />
           <p className="mt-3 text-xs text-zinc-500">
             ⚠️ Until TikTok audits Postbeam, API posts may stay private.
             📊 Beam will learn your best posting times once publishing is
@@ -1819,39 +1275,6 @@ function LinkedInCardBody({
           </p>
         </>
       )}
-    </div>
-  );
-}
-
-function TikTokTestPost() {
-  const [file, setFile] = useState<File | null>(null);
-  const [title, setTitle] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [tiktokOptions, setTiktokOptions] = useState<TikTokPostOptions>(EMPTY_TIKTOK_OPTIONS);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  async function post() {
-    if (!file || !title.trim()) { setErr("Pick a video and give it a title first."); return; }
-    const tiktokProblem = validateTikTokOptions(tiktokOptions);
-    if (tiktokProblem) { setErr(tiktokProblem); return; }
-    setBusy(true); setErr(null);
-    try {
-      const { publishToTikTok } = await import("@/lib/publish");
-      await publishToTikTok(file, title.trim(), setMsg, tiktokOptions);
-      setMsg("✅ Posted to TikTok (private until audit approves public posting). Check your TikTok profile.");
-    } catch (e) { setErr(e instanceof Error ? e.message : "TikTok post failed."); setMsg(null); }
-    finally { setBusy(false); }
-  }
-  return (
-    <div className="mt-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-      <p className="text-sm font-semibold text-zinc-900 dark:text-white">Post a video to TikTok</p>
-      <p className="mt-1 text-xs text-zinc-500">Direct Post via Content Posting API. Choose your TikTok privacy and interaction settings below.</p>
-      <TikTokPostOptionsPanel value={tiktokOptions} onChange={setTiktokOptions} />
-      <input type="file" accept="video/*" className="mt-3 block w-full text-sm" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title && !isHashLikeName(f.name)) setTitle(f.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ")); }} />
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Video title / caption" className="mt-3 w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700" />
-      <button type="button" disabled={busy} onClick={post} className="mt-3 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-50">{busy ? "Posting…" : "Post to TikTok"}</button>
-      {msg && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-300">{msg}</p>}
-      {err && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{err}</p>}
     </div>
   );
 }

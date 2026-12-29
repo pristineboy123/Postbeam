@@ -45,6 +45,7 @@ export interface ScheduledPost {
   publishError?: string;
   publishResults?: Record<string, PublishResult>;
   facebookDestination?: "page" | "profile" | null;
+  youtubeOptions?: import("./youtubeOptions").YouTubePostOptions | null;
   manualExpiresAt?: string | null;
 }
 

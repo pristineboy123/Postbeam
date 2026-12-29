@@ -10,6 +10,17 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Posting settings moved to Create post",
+    tag: "Improved",
+    points: [
+      "Accounts is now only for connecting: neat two-per-row cards with status, followers and videos/posts counts where the platform shares them, and connect/reconnect/disconnect. The YouTube upload form and TikTok post form no longer live there.",
+      "Create post and Bulk now carry the full YouTube settings when YouTube is ticked: description (blank uses your caption), tags, Shorts or Long-form, and privacy — Public by default. They apply to Post now and to scheduled posts.",
+      "TikTok privacy, comments/Duet/Stitch and commercial disclosure stay in Create and Bulk, exactly as before.",
+      "Instagram shows followers and posts; a Facebook Page shows followers and videos. A Facebook profile without a Page says counts need a Page instead of showing a made-up number.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Facebook profile manual share + Page automatic",
     tag: "New",
     points: [

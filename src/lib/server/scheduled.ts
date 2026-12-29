@@ -1,6 +1,7 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { PlatformId, PostStatus, PublishResult, ScheduledPost } from "../types";
 import { parseTikTokOptions, type TikTokPostOptions } from "../tiktokOptions";
+import { parseYouTubeOptions, type YouTubePostOptions } from "../youtubeOptions";
 import { sealPayload, unsealPayload } from "./oauthShared";
 
 export type ConnectionPlatform = "youtube" | "tiktok" | "meta" | "instagram" | "linkedin";
@@ -23,6 +24,7 @@ export interface ScheduledPostRow {
   thumbnailSize: number | null;
   thumbnailType: string | null;
   tiktokOptions: TikTokPostOptions | null;
+  youtubeOptions: YouTubePostOptions | null;
   attempts: number;
   facebookDestination: "page" | "profile" | null;
   manualExpiresAt: string | null;
@@ -90,6 +92,7 @@ export async function ensureScheduledTables(
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_size BIGINT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS thumbnail_type TEXT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS tiktok_options JSONB`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS youtube_options JSONB`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS facebook_destination TEXT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS manual_expires_at TIMESTAMPTZ`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts (status, scheduled_at)`;
@@ -186,6 +189,7 @@ function mapRow(row: Record<string, unknown>): ScheduledPostRow {
     thumbnailSize: row.thumbnail_size != null ? Number(row.thumbnail_size) : null,
     thumbnailType: row.thumbnail_type ? String(row.thumbnail_type) : null,
     tiktokOptions: parseTikTokOptions(row.tiktok_options),
+    youtubeOptions: parseYouTubeOptions(row.youtube_options),
     attempts: Number(row.attempts ?? 0),
     facebookDestination: row.facebook_destination === "profile" || row.facebook_destination === "page" ? row.facebook_destination : null,
     manualExpiresAt: row.manual_expires_at ? iso(row.manual_expires_at) : null,
@@ -217,6 +221,7 @@ export function toClientPost(row: ScheduledPostRow): ScheduledPost {
     publishError: row.error ?? undefined,
     publishResults: row.results,
     facebookDestination: row.facebookDestination,
+    youtubeOptions: row.youtubeOptions,
     manualExpiresAt: row.manualExpiresAt,
   };
 }
@@ -238,6 +243,7 @@ export async function createScheduledPost(input: {
   thumbnailSize?: number | null;
   thumbnailType?: string | null;
   tiktokOptions?: TikTokPostOptions | null;
+  youtubeOptions?: YouTubePostOptions | null;
   facebookDestination?: "page" | "profile" | null;
   status?: "scheduled" | "manual";
   results?: Record<string, PublishResult>;
@@ -250,7 +256,7 @@ export async function createScheduledPost(input: {
     INSERT INTO scheduled_posts
       (id, member_id, title, caption, first_comment, platforms, status, scheduled_at,
        video_pathname, video_name, video_size, video_type,
-       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options,
+       thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options, youtube_options,
        facebook_destination, results, manual_expires_at)
     VALUES (${input.id}, ${input.memberId}, ${input.title}, ${input.caption},
       ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, ${input.status ?? "scheduled"},
@@ -258,6 +264,7 @@ export async function createScheduledPost(input: {
       ${input.thumbnailPathname ?? null}, ${input.thumbnailName ?? null},
       ${input.thumbnailSize ?? null}, ${input.thumbnailType ?? null},
       ${input.tiktokOptions ? JSON.stringify(input.tiktokOptions) : null}::jsonb,
+      ${input.youtubeOptions ? JSON.stringify(input.youtubeOptions) : null}::jsonb,
       ${input.facebookDestination ?? null},
       ${JSON.stringify(input.results ?? {})}::jsonb,
       ${input.manualExpiresAt ?? null})

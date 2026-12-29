@@ -73,7 +73,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["youtube"],
     reply:
-      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Beam can read your channel statistics and you can upload a video. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",
+      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Accounts shows your channel and statistics, and you post from Create post — YouTube description, tags, Shorts/Long-form and privacy are set there. Accounts is only for connecting. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {

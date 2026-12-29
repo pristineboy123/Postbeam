@@ -23,6 +23,8 @@ import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
 import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
 import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptions";
+import YouTubePostOptionsPanel from "@/components/YouTubePostOptions";
+import { DEFAULT_YOUTUBE_OPTIONS, validateYouTubeOptions, type YouTubePostOptions } from "@/lib/youtubeOptions";
 import {
   fetchPlatformIssues,
   platformIssuesSelected,
@@ -88,6 +90,7 @@ export default function CreatePostPage() {
   const [firstComment, setFirstComment] = useState("");
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [tiktokOptions, setTiktokOptions] = useState<TikTokPostOptions>(EMPTY_TIKTOK_OPTIONS);
+  const [youtubeOptions, setYoutubeOptions] = useState<YouTubePostOptions>(DEFAULT_YOUTUBE_OPTIONS);
 
   const [platforms, setPlatforms] = useState<PlatformId[]>([
     "youtube",
@@ -271,6 +274,10 @@ export default function CreatePostPage() {
       setError("That platform is not on your plan — upgrade or untick it.");
       return;
     }
+    if (status !== "draft" && platforms.includes("youtube")) {
+      const ytProblem = validateYouTubeOptions(youtubeOptions);
+      if (ytProblem) { setError(ytProblem); return; }
+    }
     if (status !== "draft" && platforms.includes("tiktok")) {
       const tiktokProblem = validateTikTokOptions(tiktokOptions);
       if (tiktokProblem) { setError(tiktokProblem); return; }
@@ -324,7 +331,7 @@ export default function CreatePostPage() {
       setPublishing("Posting…");
       try {
         if (platforms.includes("youtube")) {
-          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`YouTube ✓ ${url}`); record("youtube", true, url); }
+          try { const url = await publishToYouTube(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail, youtubeOptions); results.push(`YouTube ✓ ${url}`); record("youtube", true, url); }
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`YouTube: ${msg}`); record("youtube", false, msg); }
         }
         if (platforms.includes("tiktok")) {
@@ -412,6 +419,7 @@ export default function CreatePostPage() {
           scheduledAt: when,
           thumbnail,
           tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
+          youtubeOptions: platforms.includes("youtube") ? youtubeOptions : null,
           facebookDestination: platforms.includes("facebook")
             ? facebookDest?.mode === "profile-manual" ? "profile" : "page"
             : undefined,
@@ -743,7 +751,7 @@ export default function CreatePostPage() {
             )}
           </div>
           <label className="mb-1 mt-4 block text-xs text-zinc-600 dark:text-zinc-400" htmlFor="caption">
-            Caption (used on TikTok, Instagram, Facebook and LinkedIn)
+            Caption (used on TikTok, Instagram, Facebook and LinkedIn; YouTube uses it if its description is blank)
           </label>
           <textarea
             id="caption"
@@ -831,6 +839,10 @@ export default function CreatePostPage() {
             })}
           </div>
         </section>
+
+        {platforms.includes("youtube") && (
+          <YouTubePostOptionsPanel value={youtubeOptions} onChange={setYoutubeOptions} />
+        )}
 
         {platforms.includes("tiktok") && (
           <TikTokPostOptionsPanel value={tiktokOptions} onChange={setTiktokOptions} />
