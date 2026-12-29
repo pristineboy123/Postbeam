@@ -2,23 +2,69 @@
 
 import { useEffect } from "react";
 import PlatformIcon from "@/components/PlatformIcon";
-import { CONNECT_HREFS } from "@/lib/platformConnections";
+import {
+  CONNECT_HREFS,
+  type PlatformIssue,
+} from "@/lib/platformConnections";
 import { platformInfo, type PlatformId } from "@/lib/types";
 
 interface Props {
-  /** Selected platforms that are not connected yet. */
-  platforms: PlatformId[];
+  /** Selected platforms that cannot publish yet, with the reason each. */
+  issues: PlatformIssue[];
   /** Automatically uncheck one platform (parent removes it from selection). */
   onUncheck: (id: PlatformId) => void;
   onClose: () => void;
 }
 
+function issueCopy(issue: PlatformIssue) {
+  const name = platformInfo(issue.id).name;
+  switch (issue.kind) {
+    case "facebook-no-page":
+      return {
+        heading: "Facebook is connected — no Page yet",
+        status: issue.accountName
+          ? `Connected as ${issue.accountName} · No Page yet`
+          : "Connected · No Page yet",
+        body: "Your Facebook account is linked to Postbeam, but Postbeam posts to Facebook Pages, not personal profiles — and no Page was found on this account. Create a Page on Facebook (or get added as admin of one), then reconnect Facebook in Accounts and select it. Or uncheck Facebook and continue without it.",
+        actionLabel: "Open Accounts",
+        actionHref: "/accounts",
+      };
+    case "facebook-choose-page":
+      return {
+        heading: "Choose your Facebook Page",
+        status: issue.accountName
+          ? `Connected as ${issue.accountName} · ${issue.pageCount ?? "Several"} Pages`
+          : `Connected · ${issue.pageCount ?? "Several"} Pages`,
+        body: "Your Facebook account is linked and has more than one Page, but no posting Page is chosen yet. Pick the Page Postbeam should post to in Accounts, or uncheck Facebook and continue without it.",
+        actionLabel: "Choose Page in Accounts",
+        actionHref: "/accounts",
+      };
+    case "reconnect":
+      return {
+        heading: `${name} needs reconnecting`,
+        status: "Connection expired",
+        body: `Your ${name} connection expired or was revoked, so Postbeam cannot post there right now. Reconnect it, or uncheck it and continue without it.`,
+        actionLabel: `Reconnect ${name}`,
+        actionHref: CONNECT_HREFS[issue.id] ?? "/accounts",
+      };
+    default:
+      return {
+        heading: `${name} has not been connected`,
+        status: "Not connected",
+        body: `You checkmarked ${name}, but no ${name} account is linked to Postbeam yet. Connect it, or uncheck it and continue without it.`,
+        actionLabel: `Connect ${name}`,
+        actionHref: CONNECT_HREFS[issue.id] ?? "/accounts",
+      };
+  }
+}
+
 /**
  * Shown when the member tries to post/schedule to a checkmarked platform
- * that has not been connected: connect it, or uncheck it and continue.
+ * that cannot publish yet: fix the exact problem (connect, reconnect, add
+ * a Facebook Page, choose a posting Page), or uncheck it and continue.
  */
 export default function UnconnectedPlatformModal({
-  platforms,
+  issues,
   onUncheck,
   onClose,
 }: Props) {
@@ -32,12 +78,11 @@ export default function UnconnectedPlatformModal({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  if (platforms.length === 0) return null;
-  const names = platforms.map((id) => platformInfo(id).name);
+  if (issues.length === 0) return null;
   const heading =
-    platforms.length === 1
-      ? `${names[0]} has not been connected`
-      : "Some selected platforms are not connected";
+    issues.length === 1
+      ? issueCopy(issues[0]).heading
+      : "Some selected platforms need attention";
 
   return (
     <div
@@ -56,11 +101,13 @@ export default function UnconnectedPlatformModal({
             <h2 className="text-lg font-bold text-zinc-900 dark:text-white">
               {heading}
             </h2>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {platforms.length === 1
-                ? `You checkmarked ${names[0]}, but no ${names[0]} account is linked to Postbeam yet. Connect it, or uncheck it and continue without it.`
-                : "You checkmarked these platforms, but they are not linked to Postbeam yet. Connect each one, or uncheck it and continue without it."}
-            </p>
+            {issues.length > 1 && (
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                You checkmarked these platforms, but each one needs a step
+                before Postbeam can post there. Fix each one, or uncheck it
+                and continue without it.
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -73,32 +120,36 @@ export default function UnconnectedPlatformModal({
         </div>
 
         <ul className="mt-5 space-y-3">
-          {platforms.map((id) => {
-            const platform = platformInfo(id);
+          {issues.map((issue) => {
+            const platform = platformInfo(issue.id);
+            const copy = issueCopy(issue);
             return (
               <li
-                key={id}
+                key={issue.id}
                 className="rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-4 dark:border-white/10 dark:bg-white/[0.03]"
               >
                 <div className="flex items-center gap-3">
-                  <PlatformIcon id={id} size={36} />
+                  <PlatformIcon id={issue.id} size={36} />
                   <p className="min-w-0 flex-1 text-sm font-semibold text-zinc-900 dark:text-white">
                     {platform.name}
                     <span className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                      Not connected
+                      {copy.status}
                     </span>
                   </p>
                 </div>
+                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+                  {copy.body}
+                </p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <a
-                    href={CONNECT_HREFS[id] ?? "/accounts"}
+                    href={copy.actionHref}
                     className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-red-500"
                   >
-                    Connect {platform.name}
+                    {copy.actionLabel}
                   </a>
                   <button
                     type="button"
-                    onClick={() => onUncheck(id)}
+                    onClick={() => onUncheck(issue.id)}
                     className="flex-1 rounded-xl border border-zinc-900/15 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
                   >
                     Uncheck {platform.name}
@@ -109,10 +160,10 @@ export default function UnconnectedPlatformModal({
           })}
         </ul>
 
-        {platforms.length > 1 && (
+        {issues.length > 1 && (
           <button
             type="button"
-            onClick={() => platforms.forEach(onUncheck)}
+            onClick={() => issues.forEach((issue) => onUncheck(issue.id))}
             className="mt-4 w-full rounded-xl border border-zinc-900/15 px-4 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
           >
             Uncheck all and continue

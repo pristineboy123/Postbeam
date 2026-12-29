@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   clearCookie, fetchInstagramProfile, getInstagramConfig,
   INSTAGRAM_CONNECTION_COOKIE, PlatformApiError, publicInstagramConnection,
-  readInstagramConnection, writeInstagramConnection,
+  readInstagramConnection, writeInstagramConnection, type InstagramConnection,
 } from "@/lib/server/instagram";
 import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
 
@@ -16,7 +16,11 @@ export async function GET(request: NextRequest) {
       missing: config.missing, redirectUri: config.redirectUri,
     });
   }
-  const stored = await readInstagramConnection(request, config);
+  let stored = await readInstagramConnection(request, config);
+  if (!stored && auth) {
+    const { loadPlatformConnection } = await import("@/lib/server/scheduled");
+    stored = await loadPlatformConnection<InstagramConnection>(auth.memberId, "instagram").catch(() => null);
+  }
   if (!stored) {
     return NextResponse.json({ configured: true, connected: false, redirectUri: config.redirectUri });
   }
@@ -36,7 +40,13 @@ export async function GET(request: NextRequest) {
       redirectUri: config.redirectUri,
       message: err instanceof Error ? err.message : "Postbeam could not check the Instagram connection.",
     });
-    if (reconnectRequired) clearCookie(response, request, INSTAGRAM_CONNECTION_COOKIE);
+    if (reconnectRequired) {
+      clearCookie(response, request, INSTAGRAM_CONNECTION_COOKIE);
+      if (auth) {
+        const { deletePlatformConnection } = await import("@/lib/server/scheduled");
+        await deletePlatformConnection(auth.memberId, "instagram").catch(() => undefined);
+      }
+    }
     return response;
   }
 }

@@ -3,11 +3,11 @@ import {
   clearCookie, ensureFreshTikTokConnection, fetchTikTokUser, getTikTokConfig,
   isTikTokConnectionCurrent, PlatformApiError, publicTikTokConnection,
   readTikTokConnection, TIKTOK_CONNECTION_COOKIE, TIKTOK_RECONNECT_MESSAGE,
-  writeTikTokConnection,
+  writeTikTokConnection, type TikTokConnection,
 } from "@/lib/server/tiktok";
 
 import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
-import { deletePlatformConnection } from "@/lib/server/scheduled";
+import { deletePlatformConnection, loadPlatformConnection } from "@/lib/server/scheduled";
 
 export async function GET(request: NextRequest) {
   const auth = await requireMember(request).catch(() => null);
@@ -19,7 +19,10 @@ export async function GET(request: NextRequest) {
       missing: config.missing, redirectUri: config.redirectUri,
     });
   }
-  const stored = await readTikTokConnection(request, config);
+  let stored = await readTikTokConnection(request, config);
+  if (!stored && auth) {
+    stored = await loadPlatformConnection<TikTokConnection>(auth.memberId, "tiktok").catch(() => null);
+  }
   if (stored && !(await isTikTokConnectionCurrent(config, stored))) {
     if (auth) await deletePlatformConnection(auth.memberId, "tiktok").catch(() => undefined);
     const response = NextResponse.json({
@@ -55,7 +58,10 @@ export async function GET(request: NextRequest) {
       redirectUri: config.redirectUri,
       message: err instanceof Error ? err.message : "Postbeam could not check the TikTok connection.",
     });
-    if (reconnectRequired) clearCookie(response, request, TIKTOK_CONNECTION_COOKIE);
+    if (reconnectRequired) {
+      clearCookie(response, request, TIKTOK_CONNECTION_COOKIE);
+      if (auth) await deletePlatformConnection(auth.memberId, "tiktok").catch(() => undefined);
+    }
     return response;
   }
 }

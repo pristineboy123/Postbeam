@@ -14,8 +14,9 @@ import { validateTikTokOptions, type TikTokPostOptions } from "@/lib/tiktokOptio
 import { PLATFORMS, platformInfo, type PlatformId } from "@/lib/types";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import {
-  fetchPlatformConnections,
-  unconnectedSelected,
+  fetchPlatformIssues,
+  platformIssuesSelected,
+  type PlatformIssue,
 } from "@/lib/platformConnections";
 import { useFacebookPageLabel } from "@/lib/useFacebookPage";
 import { useLinkedInConfigured } from "@/lib/useLinkedInConfigured";
@@ -85,12 +86,12 @@ export default function BulkCreatePage() {
   const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>("days");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [unconnectedPrompt, setUnconnectedPrompt] = useState<PlatformId[] | null>(null);
+  const [unconnectedPrompt, setUnconnectedPrompt] = useState<PlatformIssue[] | null>(null);
 
   function uncheckPlatform(id: PlatformId) {
     setPlatforms((current) => current.filter((p) => p !== id));
     setUnconnectedPrompt((current) => {
-      const remaining = (current ?? []).filter((p) => p !== id);
+      const remaining = (current ?? []).filter((issue) => issue.id !== id);
       return remaining.length > 0 ? remaining : null;
     });
     toast(`${platformInfo(id).name} unchecked`, "info");
@@ -209,8 +210,8 @@ export default function BulkCreatePage() {
       if (tiktokProblem) { setError(tiktokProblem); return; }
     }
     setBusy("Checking connections…");
-    const connections = await fetchPlatformConnections();
-    const unconnected = unconnectedSelected(platforms, connections);
+    const connections = await fetchPlatformIssues();
+    const unconnected = platformIssuesSelected(platforms, connections);
     if (unconnected.length > 0) {
       setBusy(null);
       setError(null);
@@ -567,7 +568,7 @@ export default function BulkCreatePage() {
 
       {unconnectedPrompt && (
         <UnconnectedPlatformModal
-          platforms={unconnectedPrompt}
+          issues={unconnectedPrompt}
           onUncheck={uncheckPlatform}
           onClose={() => setUnconnectedPrompt(null)}
         />

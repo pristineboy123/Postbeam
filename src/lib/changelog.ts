@@ -9,6 +9,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "29 December 2026",
+    title: "Facebook popup now tells the real problem",
+    tag: "Improved",
+    points: [
+      "If your Facebook account is connected but has no Page yet, Create and Bulk now say \"Facebook is connected — no Page yet\" with the next step, instead of wrongly saying Facebook has not been connected. Postbeam posts to Facebook Pages, not personal profiles.",
+      "With several Pages and none chosen, the popup asks you to choose your posting Page in Accounts. An expired connection on any platform now says it needs reconnecting. Truly disconnected platforms still say not connected, with Connect and Uncheck.",
+      "Connection checks now also read your saved connection on the server, so signing in on a new browser still shows your connected accounts instead of asking you to connect again.",
+    ],
+  },
+  {
     date: "28 December 2026",
     title: "LinkedIn personal-profile posting built for Pro",
     tag: "New",

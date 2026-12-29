@@ -9,6 +9,7 @@ import {
   writeConnection,
   YouTubeApiError,
   YOUTUBE_CONNECTION_COOKIE,
+  type YouTubeConnection,
 } from "@/lib/server/youtube";
 
 import { backfillConnectionsFromCookies, requireMember } from "@/lib/server/memberSession";
@@ -26,7 +27,11 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const stored = await readConnection(request, config);
+  let stored = await readConnection(request, config);
+  if (!stored && auth) {
+    const { loadPlatformConnection } = await import("@/lib/server/scheduled");
+    stored = await loadPlatformConnection<YouTubeConnection>(auth.memberId, "youtube").catch(() => null);
+  }
   if (!stored) {
     return NextResponse.json({
       configured: true,
@@ -86,6 +91,10 @@ export async function GET(request: NextRequest) {
     });
     if (reconnectRequired) {
       clearCookie(response, request, YOUTUBE_CONNECTION_COOKIE);
+      if (auth) {
+        const { deletePlatformConnection } = await import("@/lib/server/scheduled");
+        await deletePlatformConnection(auth.memberId, "youtube").catch(() => undefined);
+      }
     }
     return response;
   }
