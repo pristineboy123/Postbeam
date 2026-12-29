@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Balanced account cards on Accounts",
+    tag: "Improved",
+    points: [
+      "On Accounts, your profile picture now sits on the left with your name, followers and posts/videos beside it on the same line — Instagram, Facebook, YouTube and TikTok cards all balance the same way instead of the write-up dropping below the picture.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Cleaner Facebook card on Accounts",
     tag: "Improved",
     points: [

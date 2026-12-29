@@ -590,7 +590,7 @@ function YouTubeCardBody({
 
       {status.connected && channel ? (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 sm:gap-4">
             {channel.thumbnailUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- channel avatar from Google
               <img
@@ -605,7 +605,7 @@ function YouTubeCardBody({
                 {channel.title.charAt(0).toUpperCase()}
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate font-semibold text-zinc-900 dark:text-white">
                 {channel.title}
               </p>
@@ -759,7 +759,7 @@ function MetaCardBody({
         )}
         {igConnected ? (
           <>
-            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 sm:gap-4">
               {ig?.pictureUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- avatar from Instagram
                 <img src={ig.pictureUrl} alt="" width={56} height={56} referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40" />
@@ -768,7 +768,7 @@ function MetaCardBody({
                   {ig?.username?.charAt(0).toUpperCase() ?? "I"}
                 </div>
               )}
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold text-zinc-900 dark:text-white">
                   {ig?.username ? `@${ig.username}` : igStatus.user?.name ?? "Instagram account"}
                 </p>
@@ -839,7 +839,7 @@ function MetaCardBody({
       )}
       {thisConnected && status.user ? (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 sm:gap-4">
             {page?.pictureUrl || status.user.pictureUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- avatar from Meta
               <img src={page?.pictureUrl || status.user.pictureUrl || ""} alt="" width={56} height={56} referrerPolicy="no-referrer" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-emerald-400/40" />
@@ -848,7 +848,7 @@ function MetaCardBody({
                 {page?.name?.charAt(0).toUpperCase() ?? "F"}
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate font-semibold text-zinc-900 dark:text-white">{page?.name ?? status.user.name}</p>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">{page ? `Signed in as ${status.user.name}` : "Facebook account connected"}</p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
@@ -958,7 +958,7 @@ function TikTokCardBody({
       )}
       {status.connected && status.user ? (
         <>
-          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4">
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.05] p-4 sm:gap-4">
             {status.user.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- avatar from TikTok
               <img
@@ -974,7 +974,7 @@ function TikTokCardBody({
                 {status.user.displayName.charAt(0).toUpperCase()}
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="truncate font-semibold text-zinc-900 dark:text-white">{status.user.displayName}</p>
               <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
                 {formatCount(status.user.followerCount)} followers · {formatCount(status.user.videoCount)} videos
