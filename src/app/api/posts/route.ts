@@ -16,6 +16,7 @@ import { PLAN_LIMITS, planHasPlatform, type PlanId } from "@/lib/features";
 import type { PlatformId } from "@/lib/types";
 import { parseTikTokOptions, validateTikTokOptions } from "@/lib/tiktokOptions";
 import { parseYouTubeOptions, validateYouTubeOptions } from "@/lib/youtubeOptions";
+import { isThumbnailStoredPath, ownsStoredPath } from "@/lib/storagePath";
 
 export const maxDuration = 300;
 
@@ -79,7 +80,7 @@ export async function POST(request: NextRequest) {
   }
   if (
     body.thumbnailPathname &&
-    (!body.thumbnailPathname.startsWith(`scheduled/${auth.memberId}/thumb-`) ||
+    (!isThumbnailStoredPath(body.thumbnailPathname, auth.memberId) ||
       !body.thumbnailSize ||
       body.thumbnailSize > 2 * 1024 * 1024 ||
       !/^image\/(jpeg|png|webp)$/.test(body.thumbnailType ?? ""))
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
       { status: 400 },
     );
   }
-  if (!body.videoPathname.startsWith(`scheduled/${auth.memberId}/`)) {
+  if (!ownsStoredPath(body.videoPathname, auth.memberId)) {
     return NextResponse.json({ error: "That video upload does not belong to your account." }, { status: 403 });
   }
   const plan = (auth.member?.plan ?? "free") as PlanId;

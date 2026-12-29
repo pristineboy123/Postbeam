@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { del, get } from "@vercel/blob";
+import { deleteStored, readStoredBytes, readStoredRange } from "./storage";
 import type { PlatformId } from "../types";
 import { planHasPlatform, type PlanId } from "../features";
 import { getMemberById } from "./db";
@@ -49,65 +49,29 @@ import { resolveYouTubeUpload } from "../youtubeOptions";
 const GRAPH = "https://graph.facebook.com/v21.0";
 const MAX_ATTEMPTS = 5;
 
-/** Read a private blob as exact-size chunks without loading the whole video into memory. */
-async function* blobChunks(pathname: string, chunkBytes: number): AsyncGenerator<Uint8Array> {
-  const result = await get(pathname, { access: "private" });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error("The scheduled video file could not be found in storage. Please schedule it again.");
+/** Read a stored video as exact-size chunks via range reads (no whole-file memory). */
+async function* storedChunks(
+  pathname: string,
+  chunkBytes: number,
+  totalSize: number,
+): AsyncGenerator<Uint8Array> {
+  let offset = 0;
+  while (offset < totalSize) {
+    const size = Math.min(chunkBytes, totalSize - offset);
+    yield await readStoredRange(pathname, offset, size);
+    offset += size;
   }
-  const reader = result.stream.getReader();
-  let buffer = new Uint8Array(0);
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value?.byteLength) continue;
-    const merged = new Uint8Array(buffer.byteLength + value.byteLength);
-    merged.set(buffer, 0);
-    merged.set(value, buffer.byteLength);
-    buffer = merged;
-    while (buffer.byteLength >= chunkBytes) {
-      yield buffer.slice(0, chunkBytes);
-      buffer = buffer.slice(chunkBytes);
-    }
-  }
-  if (buffer.byteLength > 0) yield buffer;
 }
 
-/** Read a private blob sliced into exactly the given chunk sizes, in order. */
-async function* blobChunksBySizes(
+/** Read a stored video sliced into exactly the given chunk sizes, in order. */
+async function* storedChunksBySizes(
   pathname: string,
   sizes: number[],
 ): AsyncGenerator<Uint8Array> {
-  const result = await get(pathname, { access: "private" });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error("The scheduled video file could not be found in storage. Please schedule it again.");
-  }
-  const reader = result.stream.getReader();
-  let buffer = new Uint8Array(0);
-  let index = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value?.byteLength) continue;
-    const merged = new Uint8Array(buffer.byteLength + value.byteLength);
-    merged.set(buffer, 0);
-    merged.set(value, buffer.byteLength);
-    buffer = merged;
-    while (index < sizes.length && buffer.byteLength >= sizes[index]) {
-      yield buffer.slice(0, sizes[index]);
-      buffer = buffer.slice(sizes[index]);
-      index += 1;
-    }
-  }
-  if (buffer.byteLength > 0) {
-    if (index >= sizes.length) {
-      throw new Error("The stored video is larger than its recorded size. Please schedule it again.");
-    }
-    yield buffer;
-    index += 1;
-  }
-  if (index < sizes.length) {
-    throw new Error("The stored video is smaller than its recorded size. Please schedule it again.");
+  let offset = 0;
+  for (const size of sizes) {
+    yield await readStoredRange(pathname, offset, size);
+    offset += size;
   }
 }
 
@@ -116,10 +80,8 @@ async function loadThumbnail(
   post: ScheduledPostRow,
 ): Promise<{ bytes: Uint8Array; type: string } | null> {
   if (!post.thumbnailPathname) return null;
-  const result = await get(post.thumbnailPathname, { access: "private" });
-  if (!result || result.statusCode !== 200 || !result.stream) return null;
-  const bytes = new Uint8Array(await new Response(result.stream).arrayBuffer());
-  if (bytes.byteLength === 0 || bytes.byteLength > 2 * 1024 * 1024) return null;
+  const bytes = await readStoredBytes(post.thumbnailPathname, 2 * 1024 * 1024);
+  if (!bytes) return null;
   return { bytes, type: post.thumbnailType || "image/jpeg" };
 }
 
@@ -148,7 +110,7 @@ async function publishYouTube(request: NextRequest, post: ScheduledPostRow): Pro
     startedAt: new Date().toISOString(),
   };
   let offset = 0;
-  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
+  for await (const chunk of storedChunks(post.videoPathname as string, 4 * 1024 * 1024, size)) {
     const buf = chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer;
     const res = await uploadChunk(connection.accessToken, session, buf, offset);
     if (res.complete) {
@@ -187,7 +149,7 @@ async function publishTikTok(request: NextRequest, post: ScheduledPostRow): Prom
     throw new Error("TikTok upload plan mismatch. Please schedule the post again.");
   }
   let index = 0;
-  for await (const chunk of blobChunksBySizes(
+  for await (const chunk of storedChunksBySizes(
     post.videoPathname as string,
     ranges.map((r) => r.size),
   )) {
@@ -273,7 +235,7 @@ async function publishFacebook(request: NextRequest, post: ScheduledPostRow): Pr
     throw new Error(start.error?.message ?? "Facebook upload could not start.");
   }
   let offset = 0;
-  for await (const chunk of blobChunks(post.videoPathname as string, 4 * 1024 * 1024)) {
+  for await (const chunk of storedChunks(post.videoPathname as string, 4 * 1024 * 1024, size)) {
     const form = new FormData();
     form.set("upload_phase", "transfer");
     form.set("upload_session_id", start.upload_session_id);
@@ -320,7 +282,7 @@ async function publishInstagram(request: NextRequest, post: ScheduledPostRow): P
   const size = post.videoSize ?? 0;
   if (!size || !post.videoPathname) throw new Error("The scheduled video is missing. Please schedule it again.");
   const caption = post.caption ? `${post.title}\n\n${post.caption}` : post.title;
-  // One streamed rupload POST from Blob (resumes at Meta's offset on
+  // One streamed rupload POST from storage (resumes at Meta's offset on
   // 412) — partial chunk POSTs never advance Meta's accepted offset.
   const { permalink, username } = await publishInstagramFromBlob(
     conn, caption, post.videoPathname, size,
@@ -374,8 +336,8 @@ export async function processDueScheduledPosts(
   // Expire stale manual-share packages and free their stored video.
   for (const stale of await listExpiredManualShares().catch(() => [])) {
     await resolveManualShare(stale.memberId, stale.id, "expired").catch(() => null);
-    if (stale.videoPathname) await del(stale.videoPathname).catch(() => undefined);
-    if (stale.thumbnailPathname) await del(stale.thumbnailPathname).catch(() => undefined);
+    if (stale.videoPathname) await deleteStored(stale.videoPathname);
+    if (stale.thumbnailPathname) await deleteStored(stale.thumbnailPathname);
   }
   const due = await claimDuePosts(limit);
   const summary: SchedulerSummary = { claimed: due.length, posted: 0, failed: 0, dryRun: 0 };
@@ -462,8 +424,8 @@ export async function processDueScheduledPosts(
         nextAttemptAt: null,
         clearVideo: true,
       });
-      if (post.videoPathname) await del(post.videoPathname).catch(() => undefined);
-      if (post.thumbnailPathname) await del(post.thumbnailPathname).catch(() => undefined);
+      if (post.videoPathname) await deleteStored(post.videoPathname);
+      if (post.thumbnailPathname) await deleteStored(post.thumbnailPathname);
     } else {
       summary.failed += 1;
       const retryAt = attempts < MAX_ATTEMPTS

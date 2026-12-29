@@ -1,4 +1,4 @@
-import { upload } from "@vercel/blob/client";
+import { uploadToStorage } from "./storageUpload";
 import { planTikTokChunkRanges } from "./tiktokChunks";
 import type { TikTokPostOptions } from "./tiktokOptions";
 import { resolveYouTubeUpload, type YouTubePostOptions } from "./youtubeOptions";
@@ -143,7 +143,7 @@ export async function publishToInstagram(file: File, title: string, caption: str
   const fullCaption = caption ? `${title}\n\n${caption}` : title;
   // Meta's rupload takes ONE POST from offset to end-of-file; small
   // partial chunk POSTs never advance its accepted offset (412
-  // OffsetInvalidError). So stage the file in private Blob storage
+  // OffsetInvalidError). So stage the file in private storage
   // (any size) and let the server stream it to Meta in one request.
   const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
   const session = (await sessionRes.json().catch(() => ({}))) as {
@@ -153,19 +153,12 @@ export async function publishToInstagram(file: File, title: string, caption: str
     throw new Error("Sign in with Google first, then post to Instagram.");
   }
   const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
-  const blob = await upload(
-    `scheduled/${session.memberId}/ig-now-${Date.now()}-${safeName}`,
+  const blob = await uploadToStorage({
+    pathname: `scheduled/${session.memberId}/ig-now-${Date.now()}-${safeName}`,
     file,
-    {
-      access: "private",
-      handleUploadUrl: "/api/posts/upload",
-      multipart: file.size > 8 * 1024 * 1024,
-      contentType: file.type || "video/mp4",
-      onUploadProgress: ({ percentage }) => {
-        onProgress(`Instagram: uploading ${Math.round(percentage)}%`);
-      },
-    },
-  );
+    contentType: file.type || "video/mp4",
+    onProgress: (percentage) => onProgress(`Instagram: uploading ${Math.round(percentage)}%`),
+  });
   onProgress("Instagram: sending to Instagram…");
   const res = await fetch("/api/instagram/publish", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -193,7 +186,7 @@ export async function publishToInstagram(file: File, title: string, caption: str
 export async function publishToLinkedIn(file: File, title: string, caption: string, onProgress: PublishProgress, thumbnail?: File | null): Promise<string> {
   onProgress("LinkedIn: starting upload…");
   // LinkedIn upload parts are instructed byte ranges sent server-side, so
-  // stage the file in private Blob storage (any size, multipart) and let
+  // stage the file in private storage (any size, multipart) and let
   // the server send the parts, wait for processing, and create the post.
   const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
   const session = (await sessionRes.json().catch(() => ({}))) as {
@@ -203,19 +196,12 @@ export async function publishToLinkedIn(file: File, title: string, caption: stri
     throw new Error("Sign in with Google first, then post to LinkedIn.");
   }
   const safeName = file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
-  const blob = await upload(
-    `scheduled/${session.memberId}/li-now-${Date.now()}-${safeName}`,
+  const blob = await uploadToStorage({
+    pathname: `scheduled/${session.memberId}/li-now-${Date.now()}-${safeName}`,
     file,
-    {
-      access: "private",
-      handleUploadUrl: "/api/posts/upload",
-      multipart: file.size > 8 * 1024 * 1024,
-      contentType: file.type || "video/mp4",
-      onUploadProgress: ({ percentage }) => {
-        onProgress(`LinkedIn: uploading ${Math.round(percentage)}%`);
-      },
-    },
-  );
+    contentType: file.type || "video/mp4",
+    onProgress: (percentage) => onProgress(`LinkedIn: uploading ${Math.round(percentage)}%`),
+  });
   onProgress("LinkedIn: sending to LinkedIn…");
   const res = await fetch("/api/linkedin/publish", {
     method: "POST", headers: { "Content-Type": "application/json" },

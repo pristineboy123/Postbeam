@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { del } from "@vercel/blob";
+import { deleteStored } from "@/lib/server/storage";
+import { ownsStoredPath } from "@/lib/storagePath";
 import { requirePlatform } from "@/lib/server/planGate";
 import {
   ensureFreshLinkedInConnection,
@@ -19,7 +20,7 @@ export const maxDuration = 300;
 
 /**
  * Post Now to LinkedIn (personal profile). The browser first uploads the
- * video to private Blob storage (any size, multipart); this route then
+ * video to private storage (any size, multipart); this route then
  * sends it to LinkedIn in its instructed byte-range parts, waits for
  * processing, and creates the post.
  */
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
     if (!body.fileSize || !videoPathname) {
       return NextResponse.json({ error: "Missing video upload." }, { status: 400 });
     }
-    if (!videoPathname.startsWith(`scheduled/${auth.memberId}/`)) {
+    if (!ownsStoredPath(videoPathname, auth.memberId)) {
       return NextResponse.json({ error: "That upload does not belong to your account." }, { status: 403 });
     }
     const { connection, changed } = await ensureFreshLinkedInConnection(config, conn);
@@ -81,6 +82,6 @@ export async function POST(request: NextRequest) {
     console.error("[linkedin/publish] failed:", err.status, err.code, err.message);
     return NextResponse.json({ error: err.message }, { status: err.status });
   } finally {
-    if (videoPathname) await del(videoPathname).catch(() => undefined);
+    await deleteStored(videoPathname);
   }
 }

@@ -1,4 +1,4 @@
-import { get, issueSignedToken, presignUrl } from "@vercel/blob";
+import { openStoredStream, presignStoredGet } from "./storage";
 import {
   createInstagramReelsContainer,
   createInstagramReelsContainerFromUrl,
@@ -8,33 +8,8 @@ import {
   type InstagramConnection,
 } from "./instagram";
 
-/** Open a private blob as a stream starting exactly at `offset`. */
-async function openBlobStream(
-  pathname: string,
-  offset: number,
-): Promise<ReadableStream<Uint8Array>> {
-  const result = await get(pathname, { access: "private" });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error("The video file could not be found in storage. Please try again.");
-  }
-  if (offset === 0) return result.stream as ReadableStream<Uint8Array>;
-  let toSkip = offset;
-  return (result.stream as ReadableStream<Uint8Array>).pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        if (toSkip >= chunk.byteLength) {
-          toSkip -= chunk.byteLength;
-          return;
-        }
-        controller.enqueue(toSkip > 0 ? chunk.slice(toSkip) : chunk);
-        toSkip = 0;
-      },
-    }),
-  );
-}
-
 /**
- * Publish a Reel from private Blob storage. Preferred path: presign a
+ * Publish a Reel from private storage. Preferred path: presign a
  * 2-hour GET URL and let Meta fetch + process asynchronously via
  * video_url (rupload processes during the request and fails longer
  * Reels with "Request processing failed"). Falls back to the streamed
@@ -49,19 +24,7 @@ export async function publishInstagramFromBlob(
 ): Promise<{ mediaId: string; permalink: string | null; username: string | null }> {
   let videoUrl: string | null = null;
   try {
-    const validUntil = Date.now() + 2 * 60 * 60 * 1000;
-    const signed = await issueSignedToken({
-      pathname: videoPathname,
-      operations: ["get"],
-      validUntil,
-    });
-    const presigned = await presignUrl(signed, {
-      operation: "get",
-      pathname: videoPathname,
-      validUntil,
-      access: "private",
-    });
-    videoUrl = presigned.presignedUrl;
+    videoUrl = await presignStoredGet(videoPathname, 2 * 60 * 60);
   } catch (e) {
     console.error("[instagram] presign failed, falling back to rupload:", e instanceof Error ? e.message : e);
   }
@@ -80,7 +43,7 @@ export async function publishInstagramFromBlob(
         );
         containerId = session.containerId;
         await uploadInstagramFromSource(session.uploadUrl, conn.accessToken, fileSize, (offset) =>
-          openBlobStream(videoPathname, offset),
+          openStoredStream(videoPathname, offset),
         );
       }
       await waitForInstagramContainer(containerId, conn.accessToken);

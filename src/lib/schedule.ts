@@ -1,6 +1,6 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
+import { uploadToStorage } from "./storageUpload";
 import type { PlatformId, ScheduledPost } from "./types";
 import type { TikTokPostOptions } from "./tiktokOptions";
 import type { YouTubePostOptions } from "./youtubeOptions";
@@ -37,27 +37,20 @@ export async function schedulePostOnServer(input: {
   const id = await memberId();
   const safeName = input.file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
   input.onProgress?.("Uploading video to Postbeam storage…");
-  const blob = await upload(`scheduled/${id}/${Date.now()}-${safeName}`, input.file, {
-    access: "private",
-    handleUploadUrl: "/api/posts/upload",
-    multipart: input.file.size > 8 * 1024 * 1024,
+  const blob = await uploadToStorage({
+    pathname: `scheduled/${id}/${Date.now()}-${safeName}`,
+    file: input.file,
     contentType: input.file.type || "video/mp4",
-    onUploadProgress: ({ percentage }) => {
-      input.onProgress?.(`Uploading video… ${Math.round(percentage)}%`);
-    },
+    onProgress: (percentage) => input.onProgress?.(`Uploading video… ${Math.round(percentage)}%`),
   });
   let thumbnailBlob: { pathname: string } | null = null;
   if (input.thumbnail) {
     input.onProgress?.("Uploading thumbnail…");
-    thumbnailBlob = await upload(
-      `scheduled/${id}/thumb-${Date.now()}-thumbnail.jpg`,
-      input.thumbnail,
-      {
-        access: "private",
-        handleUploadUrl: "/api/posts/upload",
-        contentType: input.thumbnail.type || "image/jpeg",
-      },
-    );
+    thumbnailBlob = await uploadToStorage({
+      pathname: `scheduled/${id}/thumb-${Date.now()}-thumbnail.jpg`,
+      file: input.thumbnail,
+      contentType: input.thumbnail.type || "image/jpeg",
+    });
   }
   input.onProgress?.("Saving scheduled post…");
   const res = await fetch("/api/posts", {
@@ -110,11 +103,12 @@ export async function createManualSharePackage(input: {
   const id = await memberId();
   const safeName = input.file.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "video.mp4";
   input.onProgress?.("Preparing Facebook manual share…");
-  const blob = await upload(`scheduled/${id}/manual-${Date.now()}-${safeName}`, input.file, {
-    access: "private",
-    handleUploadUrl: "/api/posts/upload",
-    multipart: input.file.size > 8 * 1024 * 1024,
+  const blob = await uploadToStorage({
+    pathname: `scheduled/${id}/manual-${Date.now()}-${safeName}`,
+    file: input.file,
     contentType: input.file.type || "video/mp4",
+    onProgress: (percentage) =>
+      input.onProgress?.(`Preparing Facebook manual share… ${Math.round(percentage)}%`),
   });
   const res = await fetch("/api/posts/manual-share", {
     method: "POST",

@@ -1,4 +1,4 @@
-import { get } from "@vercel/blob";
+import { readStoredRange } from "./storage";
 import {
   createLinkedInVideoPost,
   finalizeLinkedInVideoUpload,
@@ -9,47 +9,21 @@ import {
   type LinkedInConnection,
 } from "./linkedin";
 
-/** Read a private blob sliced into exactly the given sizes, in order. */
-async function* blobChunksBySizes(
+/** Read a stored video sliced into exactly the given sizes, in order. */
+async function* storedChunksBySizes(
   pathname: string,
   sizes: number[],
 ): AsyncGenerator<Uint8Array> {
-  const result = await get(pathname, { access: "private" });
-  if (!result || result.statusCode !== 200 || !result.stream) {
-    throw new Error("The video file could not be found in storage. Please try again.");
-  }
-  const reader = result.stream.getReader();
-  let buffer = new Uint8Array(0);
-  let index = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!value?.byteLength) continue;
-    const merged = new Uint8Array(buffer.byteLength + value.byteLength);
-    merged.set(buffer, 0);
-    merged.set(value, buffer.byteLength);
-    buffer = merged;
-    while (index < sizes.length && buffer.byteLength >= sizes[index]) {
-      yield buffer.slice(0, sizes[index]);
-      buffer = buffer.slice(sizes[index]);
-      index += 1;
-    }
-  }
-  if (buffer.byteLength > 0) {
-    if (index >= sizes.length) {
-      throw new Error("The stored video is larger than its recorded size. Please try again.");
-    }
-    yield buffer;
-    index += 1;
-  }
-  if (index < sizes.length) {
-    throw new Error("The stored video is smaller than its recorded size. Please try again.");
+  let offset = 0;
+  for (const size of sizes) {
+    yield await readStoredRange(pathname, offset, size);
+    offset += size;
   }
 }
 
 /**
  * Publish a video to the member's LinkedIn personal profile from private
- * Blob storage: initializeUpload -> PUT each instructed byte range ->
+ * storage: initializeUpload -> PUT each instructed byte range ->
  * finalizeUpload with ETags in order -> poll until AVAILABLE -> create
  * the post. Returns the public post URL (or a published note).
  */
@@ -66,7 +40,7 @@ export async function publishLinkedInFromBlob(
   }
   const uploadedPartIds: string[] = [];
   let index = 0;
-  for await (const chunk of blobChunksBySizes(input.videoPathname, sizes)) {
+  for await (const chunk of storedChunksBySizes(input.videoPathname, sizes)) {
     uploadedPartIds.push(await uploadLinkedInPart(session.instructions[index], chunk));
     index += 1;
   }

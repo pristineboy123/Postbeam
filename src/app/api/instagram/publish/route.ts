@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { del } from "@vercel/blob";
+import { deleteStored } from "@/lib/server/storage";
+import { ownsStoredPath } from "@/lib/storagePath";
 import { requirePlatform } from "@/lib/server/planGate";
 import {
   getInstagramConfig,
@@ -33,7 +34,7 @@ export async function resolveInstagramConnection(
 
 /**
  * Post Now to Instagram. The browser first uploads the video to private
- * Blob storage (any size, multipart); this route then streams it to
+ * storage (any size, multipart); this route then streams it to
  * Meta in ONE rupload POST. Meta does not advance its accepted offset
  * for small partial chunk POSTs (412 OffsetInvalidError), so chunking
  * through this server can never work for files over one chunk.
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (!body.fileSize || !videoPathname) {
       return NextResponse.json({ error: "Missing video upload." }, { status: 400 });
     }
-    if (!videoPathname.startsWith(`scheduled/${auth.memberId}/`)) {
+    if (!ownsStoredPath(videoPathname, auth.memberId)) {
       return NextResponse.json({ error: "That upload does not belong to your account." }, { status: 403 });
     }
     const { mediaId, permalink, username } = await publishInstagramFromBlob(
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
     console.error("[instagram/publish] failed:", err.status, err.code, err.message);
     return NextResponse.json({ error: err.message }, { status: err.status });
   } finally {
-    // The Blob copy was only staging for this post; never keep it.
-    if (videoPathname) await del(videoPathname).catch(() => undefined);
+    // The stored copy was only staging for this post; never keep it.
+    await deleteStored(videoPathname);
   }
 }

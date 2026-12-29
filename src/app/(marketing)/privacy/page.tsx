@@ -137,9 +137,11 @@ export default function PrivacyPage() {
                 When you tap Post now, your video passes through
                 Postbeam&apos;s servers — or directly from your browser to
                 the platform, for TikTok — only to publish it to the
-                platforms you chose. Scheduled-post cloud storage is still
-                being connected; until it launches, scheduled posts are
-                saved in your browser.
+                platforms you chose. Scheduled and manual-share videos are
+                kept in Postbeam&apos;s private cloud storage (Cloudflare R2
+                or Vercel Blob) only until they publish, you mark a manual
+                share shared/dismissed, or the manual-share package expires
+                after 30 days — then the stored copy is deleted.
               </p>
             </>
           ),

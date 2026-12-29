@@ -178,6 +178,94 @@ function BarRow({
   );
 }
 
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+interface StorageUsage {
+  provider: "r2" | "blob";
+  r2Configured: boolean;
+  objectCount: number;
+  totalBytes: number;
+  referencedCount: number;
+  orphanBytes: number;
+  freeLimitBytes: number;
+}
+
+/** Owner-only video storage usage + orphan cleanup (never referenced files). */
+function StorageCard() {
+  const [usage, setUsage] = useState<StorageUsage | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/storage", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setUsage((await res.json()) as StorageUsage);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const cleanup = async (dryRun: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/storage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dryRun }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        removed?: number; freedBytes?: number; error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Cleanup failed.");
+      setMsg(dryRun
+        ? `${data.removed ?? 0} orphaned file(s), ${formatBytes(data.freedBytes ?? 0)} can be freed. Scheduled and manual-share videos are never touched.`
+        : `Freed ${formatBytes(data.freedBytes ?? 0)} from ${data.removed ?? 0} orphaned file(s).`);
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Cleanup failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pct = usage ? Math.min(100, Math.round((usage.totalBytes / usage.freeLimitBytes) * 100)) : 0;
+  return (
+    <section className={`${cardClass} mt-6`} aria-label="Video storage">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold text-zinc-900 dark:text-white">Video storage</h2>
+        <RealBadge />
+      </div>
+      {usage ? (
+        <>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+            {usage.provider === "r2"
+              ? "Cloudflare R2 (free 10 GB)"
+              : "Vercel Blob (free 1 GB) — add the R2 keys in Vercel to switch new uploads to Cloudflare R2 free 10 GB"}
+            {" · "}{formatBytes(usage.totalBytes)} of {formatBytes(usage.freeLimitBytes)} ({pct}%)
+            {" · "}{usage.objectCount} file(s), {usage.referencedCount} in use by posts
+            {" · "}{formatBytes(usage.orphanBytes)} orphaned
+          </p>
+          <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.06]">
+            <div className={`h-full rounded-full ${pct >= 90 ? "bg-red-600" : "bg-emerald-500"}`} style={{ width: `${Math.max(2, pct)}%` }} />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => void cleanup(true)}
+              className="rounded-full border border-zinc-900/15 dark:border-white/15 px-4 py-2 text-sm font-semibold disabled:opacity-50">
+              Check orphaned files
+            </button>
+            <button type="button" disabled={busy} onClick={() => void cleanup(false)}
+              className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Delete orphaned files
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-zinc-500">Loading storage usage…</p>
+      )}
+      {msg && <p className="mt-3 text-xs leading-relaxed text-zinc-500">{msg}</p>}
+    </section>
+  );
+}
+
 export default function AdminPage() {
   const posts = usePosts();
   const profile = useProfile();
@@ -522,6 +610,8 @@ export default function AdminPage() {
           badge="real"
         />
       </div>
+
+      {isOwner && <StorageCard />}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <section className={cardClass} aria-label="Plan distribution">

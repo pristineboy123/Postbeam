@@ -10,6 +10,17 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "29 December 2026",
+    title: "Faster, bigger video storage ready (Cloudflare R2)",
+    tag: "Improved",
+    points: [
+      "Postbeam video storage can now run on Cloudflare R2 free 10 GB instead of Vercel Blob free 1 GB, so big videos no longer fill storage and pause uploads. It switches on automatically once the owner adds the R2 keys in Vercel; until then uploads keep working as before.",
+      "Large videos upload browser-direct in parallel parts with progress and automatic retry of a dropped part — much faster for files like 443 MB. Scheduled, Bulk, Post now, Instagram staging, thumbnails and Facebook manual-share packages all use the new storage; downloads come straight from storage at full speed.",
+      "Videos already stored keep working exactly as they are, including pending Facebook manual shares. Stored copies are still deleted after publishing or when a manual share is shared, dismissed or expires.",
+      "Admin now shows video storage usage against the free limit, with a safe orphaned-file cleanup that never touches scheduled or manual-share videos.",
+    ],
+  },
+  {
+    date: "29 December 2026",
     title: "Large YouTube uploads no longer die on a dropped connection",
     tag: "Improved",
     points: [

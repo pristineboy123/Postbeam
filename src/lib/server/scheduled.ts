@@ -485,3 +485,22 @@ export async function listExpiredManualShares(limit = 20): Promise<ScheduledPost
     ORDER BY manual_expires_at ASC LIMIT ${limit}`) as Array<Record<string, unknown>>;
   return rows.map(mapRow);
 }
+
+/** Every stored video/thumbnail path a post still references (cleanup guard). */
+export async function listReferencedStoredPaths(): Promise<Set<string>> {
+  const sql = getScheduledSql();
+  if (!sql) return new Set();
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    SELECT video_pathname, thumbnail_pathname FROM scheduled_posts
+    WHERE video_pathname IS NOT NULL OR thumbnail_pathname IS NOT NULL`) as Array<{
+    video_pathname: string | null;
+    thumbnail_pathname: string | null;
+  }>;
+  const paths = new Set<string>();
+  for (const row of rows) {
+    if (row.video_pathname) paths.add(row.video_pathname);
+    if (row.thumbnail_pathname) paths.add(row.thumbnail_pathname);
+  }
+  return paths;
+}

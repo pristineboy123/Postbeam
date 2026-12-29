@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { del, get } from "@vercel/blob";
+import { deleteStored, openStoredStream, presignStoredGet } from "@/lib/server/storage";
+import { parseStoredPath } from "@/lib/storagePath";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
 import { requireMember } from "@/lib/server/memberSession";
 import { getScheduledPost, resolveManualShare, toClientPost } from "@/lib/server/scheduled";
@@ -23,12 +24,22 @@ export async function GET(
   if (request.nextUrl.searchParams.get("download") !== "1") {
     return NextResponse.json({ post: toClientPost(row) });
   }
-  const result = await get(row.videoPathname, { access: "private" }).catch(() => null);
-  if (!result || result.statusCode !== 200 || !result.stream) {
+  const safeName = (row.videoName ?? "video.mp4").replace(/[^\w.\-]+/g, "_");
+  // R2: hand the owner a short-lived presigned download straight from
+  // storage (no Vercel bandwidth, full speed). Blob: stream as before.
+  if (parseStoredPath(row.videoPathname).provider === "r2") {
+    try {
+      const url = await presignStoredGet(row.videoPathname, 3600, safeName);
+      return NextResponse.redirect(url, 302);
+    } catch {
+      return NextResponse.json({ error: "The stored video could not be found." }, { status: 404 });
+    }
+  }
+  const stream = await openStoredStream(row.videoPathname).catch(() => null);
+  if (!stream) {
     return NextResponse.json({ error: "The stored video could not be found." }, { status: 404 });
   }
-  const safeName = (row.videoName ?? "video.mp4").replace(/[^\w.\-]+/g, "_");
-  return new NextResponse(result.stream, {
+  return new NextResponse(stream, {
     headers: {
       "Content-Type": row.videoType || "video/mp4",
       "Content-Disposition": `attachment; filename="${safeName}"`,
@@ -56,8 +67,8 @@ export async function POST(
   const row = await resolveManualShare(auth.memberId, id, body.action).catch(() => null);
   if (!row) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   if (wasPending) {
-    if (before.videoPathname) await del(before.videoPathname).catch(() => undefined);
-    if (before.thumbnailPathname) await del(before.thumbnailPathname).catch(() => undefined);
+    await deleteStored(before.videoPathname);
+    await deleteStored(before.thumbnailPathname);
   }
   return NextResponse.json({ post: toClientPost(row) });
 }

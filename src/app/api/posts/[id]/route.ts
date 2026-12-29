@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { del } from "@vercel/blob";
+import { deleteStored } from "@/lib/server/storage";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
 import { requireMember } from "@/lib/server/memberSession";
 import { deleteScheduledPost, toClientPost, updateScheduledPost } from "@/lib/server/scheduled";
@@ -35,7 +35,7 @@ export async function DELETE(
   if (!auth) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const { id } = await params;
   const row = await deleteScheduledPost(auth.memberId, id).catch(() => null);
-  if (row?.videoPathname) await del(row.videoPathname).catch(() => undefined);
-  if (row?.thumbnailPathname) await del(row.thumbnailPathname).catch(() => undefined);
+  await deleteStored(row?.videoPathname);
+  await deleteStored(row?.thumbnailPathname);
   return NextResponse.json({ deleted: Boolean(row) });
 }

@@ -10,6 +10,7 @@ import type { MetaConnection } from "@/lib/server/meta";
 import { MANUAL_SHARE_EXPIRY_DAYS, manualPendingResult } from "@/lib/facebookDestination";
 import { planHasPlatform, type PlanId } from "@/lib/features";
 import type { PlatformId, PublishResult } from "@/lib/types";
+import { ownsStoredPath } from "@/lib/storagePath";
 
 /**
  * Post-now Facebook profile manual share: store the video privately and
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest) {
   if (!body.videoPathname || !body.videoSize) {
     return NextResponse.json({ error: "Pick a video file first." }, { status: 400 });
   }
-  if (!body.videoPathname.startsWith(`scheduled/${auth.memberId}/`)) {
+  if (!ownsStoredPath(body.videoPathname, auth.memberId)) {
     return NextResponse.json({ error: "That video upload does not belong to your account." }, { status: 403 });
   }
   await backfillConnectionsFromCookies(request, auth.memberId);
