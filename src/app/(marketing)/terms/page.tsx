@@ -267,10 +267,15 @@ export default function TermsPage() {
               next renewal; your paid features keep working until the end of
               the period you already paid for, and your account continues on
               the Free plan. Scheduled posts beyond Free limits may need to be
-              reduced. If something goes wrong with a charge, contact{" "}
-              <Link href="/support">Support</Link> — we will put genuine
-              billing errors right, and nothing in these terms removes refund
-              rights you have under consumer law where you live.
+              reduced. Cancelling does not refund the current paid period.
+              Duplicate charges, charges after cancellation and other genuine
+              billing errors are refunded, and other refund requests are
+              reviewed case by case — see the{" "}
+              <Link href="/refunds">refund policy</Link>. Contact{" "}
+              <Link href="/support">Support</Link> or{" "}
+              <a href="mailto:postbeamhq@gmail.com">postbeamhq@gmail.com</a>{" "}
+              about a charge. Nothing in these terms removes refund rights
+              you have under consumer law where you live.
             </p>
           ),
         },
@@ -312,9 +317,11 @@ export default function TermsPage() {
               the effective date at the top. For significant changes we will
               announce them in the app or by email, and continuing to use
               Postbeam after a change means you accept the updated terms.
-              Questions? Reach us through <Link href="/support">Support</Link>{" "}
-              — and see the <Link href="/status">status page</Link> for what is
-              live today.
+              Questions? Email{" "}
+              <a href="mailto:postbeamhq@gmail.com">postbeamhq@gmail.com</a>,
+              reach us through <Link href="/support">Support</Link>, or see
+              the <Link href="/contact">contact page</Link> — and the{" "}
+              <Link href="/status">status page</Link> for what is live today.
             </p>
           ),
         },

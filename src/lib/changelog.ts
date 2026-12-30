@@ -9,6 +9,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "30 December 2026",
+    title: "Clearer FAQ, contact and refund policy",
+    tag: "Improved",
+    points: [
+      "Landing FAQ answers are complete and current: plans and $1 first month, Google-approved YouTube, TikTok private posts during its audit, Instagram/Facebook tester limits during Meta review, Facebook profile manual share vs Page automatic, server-side scheduling, X/LinkedIn coming soon, cancellation and refunds.",
+      "New public Contact page and support email postbeamhq@gmail.com in the footer, so help is easy to find without signing in. Signed-in members can still open tracked Support tickets.",
+      "New public Refund policy page linked from the footer, Terms and Billing: cancel anytime and keep the plan to period end, no refund for the current period, billing errors refunded, other requests reviewed case by case.",
+    ],
+  },
+  {
     date: "29 December 2026",
     title: "Dashboard now requires sign-in",
     tag: "Improved",

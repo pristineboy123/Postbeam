@@ -276,17 +276,18 @@ const BENEFITS = [
 const FAQS = [
   {
     question: "How much does Postbeam cost?",
-    answer: "", 
+    answer:
+      "Free is $0 (YouTube, 10 scheduled posts a month). Starter is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for YouTube, TikTok, Instagram and Facebook with unlimited posts, and Pro is $50/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Payments run through Bachs secure checkout.",
   },
   {
     question: "Which platforms can I post to?",
     answer:
-      "YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon — they appear in the app with a “coming soon” badge, are locked, and cannot be posted to yet; both will be included in Pro at launch. Connect each one from Accounts through its official sign-in; publishing approvals from Google, TikTok and Meta are in progress, so a platform may limit posts until its review approves Postbeam.",
+      "YouTube, TikTok, Instagram and Facebook, depending on your plan. X and LinkedIn are coming soon and locked for now; both will be included in Pro at launch. Google has approved Postbeam's YouTube access. TikTok direct posts stay private until TikTok's Content Posting audit passes. Instagram and Facebook currently work for tester-connected accounts while Meta business verification and App Review are completed, so other users may not be able to connect them yet.",
   },
   {
     question: "How does scheduling work?",
     answer:
-      "Upload a video once, write one title and caption, pick your platforms, then either post instantly or set the exact date and time. Your queue and calendar keep everything organised, and Beam can suggest a best time to post. Facebook Page posts automatically; without a Page, Postbeam prepares a manual share for your profile, because Meta does not allow apps to auto-post personal profiles.",
+      "Upload a video once, write one title and caption, pick your platforms, then post instantly or set the exact date and time. Scheduled videos and connections are stored on Postbeam's server and publish automatically at the set time — you do not need to keep Postbeam open. Facebook Page posts automatically; without a Page, a scheduled Facebook profile post becomes Ready to share at its time for your tap, because Meta does not allow apps to auto-post personal profiles.",
   },
   {
     question: "How do I sign in?",
@@ -302,6 +303,26 @@ const FAQS = [
     question: "Can I cancel anytime?",
     answer:
       "Yes. Paid plans cancel anytime from the billing page — you keep your paid features until the end of the period you already paid for, then continue on the Free plan. No lock-in, and your already-published videos stay on your platforms.",
+  },
+  {
+    question: "What is the refund policy?",
+    answer:
+      "Cancelling does not refund the current paid period; you keep the plan until it ends. Duplicate charges, charges after cancellation, and other genuine billing errors are refunded. Other refund requests are reviewed case by case through Support or postbeamhq@gmail.com. See the Refund policy page linked in the footer for the full policy.",
+  },
+  {
+    question: "Can Postbeam post to my Facebook profile without a Page?",
+    answer:
+      "Yes, with manual share. Meta does not allow apps to auto-post personal profiles, so Postbeam prepares the video and caption for you to share yourself, then you tap Mark shared. If you have a Facebook Page, Postbeam posts to the Page automatically.",
+  },
+  {
+    question: "Why do TikTok posts stay private?",
+    answer:
+      "TikTok approved the Postbeam app, but its separate Content Posting audit is still in review. Until that audit passes, TikTok only allows private (Only me) direct posts to private accounts. Postbeam shows TikTok's exact result instead of pretending a private post is public.",
+  },
+  {
+    question: "How do I contact Support?",
+    answer:
+      "Email postbeamhq@gmail.com, or sign in and open the Support page to create a tracked ticket. The Contact page linked in the footer has both options.",
   },
 ];
 
@@ -578,7 +599,14 @@ export default function LandingPage() {
           <div className="mt-4 flex justify-center"><CurrencySelector /></div>
           <FaqAccordion />
           <p className="mt-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-            Still curious?{" "}
+            Still curious? Email{" "}
+            <a
+              href="mailto:postbeamhq@gmail.com"
+              className="font-medium text-red-600 underline decoration-red-500/50 underline-offset-4 hover:text-red-500 dark:text-red-400"
+            >
+              postbeamhq@gmail.com
+            </a>
+            ,{" "}
             <Link
               href="/support"
               className="font-medium text-red-600 underline decoration-red-500/50 underline-offset-4 hover:text-red-500 dark:text-red-400"

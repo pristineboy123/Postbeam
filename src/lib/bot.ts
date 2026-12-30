@@ -25,13 +25,13 @@ const RULES: BotRule[] = [
   {
     keywords: ["talk to support", "human", "agent", "real person", "help me", "issue", "problem", "complaint"],
     reply:
-      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Your ticket goes straight to Postbeam Support and replies appear under My tickets on the Support page.",
+      "I can connect you with support. Open the Support page, pick a category, describe the issue, and you'll get a ticket number (like PB-4832) so it can be tracked. Your ticket goes straight to Postbeam Support and replies appear under My tickets on the Support page. You can also email postbeamhq@gmail.com.",
     action: { label: "Open Support", href: "/support" },
   },
   {
     keywords: ["cancel", "refund", "money back", "unsubscribe"],
     reply:
-      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Starter monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Pro, there is no discount offer. If something's wrong, open a support ticket and we'll sort it out.",
+      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Starter monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Pro, there is no discount offer. Cancelling does not refund the current paid period; duplicate charges, charges after cancellation and genuine billing errors are refunded, and other requests are reviewed case by case — see the Refund policy page linked in the footer, or email postbeamhq@gmail.com.",
     action: { label: "Open Support", href: "/support" },
   },
   {
@@ -73,7 +73,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["youtube"],
     reply:
-      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Accounts shows your channel and statistics, and you post from Create post — YouTube description, tags, Shorts/Long-form and privacy are set there. Accounts is only for connecting. Until Google audits Postbeam, YouTube may keep API uploads private even if you choose Public. YouTube is included in every plan, even Free.",
+      "YouTube is the first real connection. On the Accounts page, click Connect YouTube, choose the Google account that owns your channel, and approve access — Postbeam never sees your Google password. Once connected, Accounts shows your channel and statistics, and you post from Create post — YouTube description, tags, Shorts/Long-form and privacy are set there. Accounts is only for connecting. Google has approved Postbeam's YouTube access. YouTube is included in every plan, even Free.",
     action: { label: "Accounts page", href: "/accounts" },
   },
   {

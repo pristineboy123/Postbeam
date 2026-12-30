@@ -77,7 +77,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel my plan? What is the refund policy?",
     answer:
-      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Starter monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Pro, no discount offer appears. If you were ever charged by mistake, open a support ticket below and we will put it right.",
+      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Starter monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Pro, no discount offer appears. Cancelling does not refund the current paid period. Duplicate charges, charges after cancellation and other genuine billing errors are refunded; other requests are reviewed case by case. See the Refund policy page linked in the footer, then open a ticket below or email postbeamhq@gmail.com with the charge date and amount.",
   },
   {
     question: "My video didn't post. What went wrong?",
@@ -97,7 +97,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "How do I reach a human for help?",
     answer:
-      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also chat with Beam, the assistant at the bottom-right of every page, for instant answers. Tickets go straight to Postbeam Support and replies appear here under My tickets.",
+      "Use the contact form on this page: pick a category, describe the issue, and you will get a ticket number (like PB-4832) listed under \"My tickets\" so it can be tracked. You can also email postbeamhq@gmail.com, or chat with Beam, the assistant at the bottom-right of every page, for instant answers. Tickets go straight to Postbeam Support and replies appear here under My tickets.",
   },
 ];
 

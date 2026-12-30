@@ -1248,7 +1248,10 @@ function CancelConfirmModal({
           Keep my plan
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
-          No refund for the current paid period; you keep the plan until it ends.
+          No refund for the current paid period; you keep the plan until it ends.{" "}
+          <Link href="/refunds" className="font-medium text-red-600 underline underline-offset-4 dark:text-red-400">
+            Refund policy
+          </Link>
         </p>
       </div>
     </div>

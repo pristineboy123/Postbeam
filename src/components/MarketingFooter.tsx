@@ -54,6 +54,15 @@ export default function MarketingFooter() {
             Beam your videos to every platform — one upload, scheduled or
             posted instantly.
           </p>
+          <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">
+            Support:{" "}
+            <a
+              href="mailto:postbeamhq@gmail.com"
+              className="font-medium text-red-600 underline decoration-red-500/50 underline-offset-4 hover:text-red-500 dark:text-red-400"
+            >
+              postbeamhq@gmail.com
+            </a>
+          </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {PLATFORMS.map((platform) => (
               <a
@@ -83,6 +92,7 @@ export default function MarketingFooter() {
           title="Company"
           links={[
             { label: "Changelog", href: "/changelog" },
+            { label: "Contact", href: "/contact" },
             { label: "Support", href: "/support" },
             { label: "Status", href: "/status" },
           ]}
@@ -92,8 +102,8 @@ export default function MarketingFooter() {
           links={[
             { label: "Privacy policy", href: "/privacy" },
             { label: "Terms of service", href: "/terms" },
+            { label: "Refund policy", href: "/refunds" },
             { label: "Security", href: "/security" },
-            { label: "Support", href: "/support" },
           ]}
         />
       </div>
