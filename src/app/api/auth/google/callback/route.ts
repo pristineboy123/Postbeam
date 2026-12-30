@@ -49,7 +49,10 @@ export async function GET(request: NextRequest) {
     }
     const member = await getMemberForSession(session).catch(() => null);
     if (member?.blocked) return finish("/?blocked=1");
-    const response = finish("/dashboard?welcome=google");
+    const returnTo = request.cookies.get("postbeam_return_to")?.value ?? "";
+    const safeReturn = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/dashboard?welcome=google";
+    const response = finish(safeReturn);
+    clearCookie(response, request, "postbeam_return_to");
     await writeSession(response, request, session, config);
     return response;
   } catch {

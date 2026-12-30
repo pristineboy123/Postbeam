@@ -280,6 +280,93 @@ function StorageCard() {
   );
 }
 
+interface PartnerKeyInfo {
+  id: string; name: string; keyPrefix: string; scopes: string[];
+  redirectUris: string[]; rateLimitPerMin: number;
+  revokedAt: string | null; lastUsedAt: string | null; createdAt: string;
+}
+
+/** Owner-only partner API keys (CutX). Key shown once; only hash stored. */
+function PartnersCard() {
+  const [partners, setPartners] = useState<PartnerKeyInfo[]>([]);
+  const [name, setName] = useState("CutX");
+  const [redirectUri, setRedirectUri] = useState("");
+  const [newKey, setNewKey] = useState("");
+  const [msg, setMsg] = useState("");
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/partners", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setPartners(((await res.json()) as { partners: PartnerKeyInfo[] }).partners);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function create() {
+    setMsg(""); setNewKey("");
+    const res = await fetch("/api/admin/partners", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, redirectUris: redirectUri.trim() ? [redirectUri.trim()] : [] }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { setMsg(data.error ?? "Could not create key."); return; }
+    setNewKey(data.key);
+    setMsg(`Partner ID for connect links: ${data.partner.id} — copy the key now, it is shown once. Give it to the CutX server only, never in browser code or chat screenshots.`);
+    await load();
+  }
+  async function revoke(id: string) {
+    await fetch("/api/admin/partners", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "revoke", id }),
+    }).catch(() => null);
+    await load();
+  }
+  return (
+    <section className={`${cardClass} mt-6`} aria-label="Partner API keys">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold text-zinc-900 dark:text-white">Partner API keys (CutX)</h2>
+        <RealBadge />
+      </div>
+      <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+        Create a key for CutX, add its https redirect address, then CutX users approve
+        connection on Postbeam and publish from the editor. Docs: /developers
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Partner name"
+          className="rounded-xl border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+        <input value={redirectUri} onChange={(e) => setRedirectUri(e.target.value)}
+          placeholder="https://cutx.example/postbeam/callback"
+          className="rounded-xl border border-zinc-900/15 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+      </div>
+      <button type="button" onClick={() => void create()}
+        className="mt-3 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white">
+        Create partner key
+      </button>
+      {newKey && (
+        <p className="mt-3 break-all rounded-xl bg-zinc-900/[0.04] p-3 font-mono text-xs dark:bg-white/[0.06]">{newKey}</p>
+      )}
+      {msg && <p className="mt-2 text-xs leading-relaxed text-zinc-500">{msg}</p>}
+      <ul className="mt-4 space-y-2">
+        {partners.map((partner) => (
+          <li key={partner.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              <strong>{partner.name}</strong> · {partner.keyPrefix}… · {partner.id}
+              {partner.revokedAt ? " · revoked" : ""}
+              {partner.lastUsedAt ? ` · last used ${new Date(partner.lastUsedAt).toLocaleString()}` : " · never used"}
+              <span className="block text-xs text-zinc-500">
+                {partner.scopes.join(", ")} · {partner.rateLimitPerMin}/min
+                {partner.redirectUris.length ? ` · ${partner.redirectUris.join(", ")}` : " · no redirect URI yet"}
+              </span>
+            </span>
+            {!partner.revokedAt && (
+              <button type="button" onClick={() => void revoke(partner.id)}
+                className="rounded-full border border-zinc-900/15 px-3 py-1 text-xs font-semibold dark:border-white/15">
+                Revoke
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function AdminPage() {
   const posts = usePosts();
   const profile = useProfile();
@@ -626,6 +713,7 @@ export default function AdminPage() {
       </div>
 
       {isOwner && <StorageCard />}
+      {isOwner && <PartnersCard />}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <section className={cardClass} aria-label="Plan distribution">

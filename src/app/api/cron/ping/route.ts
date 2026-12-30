@@ -3,6 +3,7 @@ import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
 import { hasDuePosts, tryAcquireSchedulerSlot } from "@/lib/server/scheduled";
 import { processConnectNudges } from "@/lib/server/db";
 import { runStorageCleanup } from "@/lib/server/storageCleanup";
+import { processApiWebhooks } from "@/lib/server/partnerApi";
 
 export const maxDuration = 300;
 
@@ -27,16 +28,16 @@ async function runStorageSweep() {
 // /api/cron/publish-scheduled for Vercel Cron / external cron services.
 async function run(request: NextRequest) {
   if (!(await hasDuePosts().catch(() => false))) {
-    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep()]); });
+    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep(), processApiWebhooks().catch(() => 0)]); });
     return NextResponse.json({ ok: true, claimed: 0 });
   }
   if (!(await tryAcquireSchedulerSlot(45).catch(() => false))) {
-    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep()]); });
+    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep(), processApiWebhooks().catch(() => 0)]); });
     return NextResponse.json({ ok: true, skipped: "cooldown" });
   }
   if (request.nextUrl.searchParams.get("wait") === "1") {
     const summary = await processDueScheduledPosts(request, 3);
-    await Promise.allSettled([runConnectNudges(), runStorageSweep()]);
+    await Promise.allSettled([runConnectNudges(), runStorageSweep(), processApiWebhooks().catch(() => 0)]);
     return NextResponse.json({ ok: true, ...summary });
   }
   // Publish in the background after responding: a large multi-platform
@@ -48,6 +49,7 @@ async function run(request: NextRequest) {
       processDueScheduledPosts(request, 3),
       runConnectNudges(),
       runStorageSweep(),
+      processApiWebhooks().catch(() => 0),
     ]);
   });
   return NextResponse.json({ ok: true, started: true });

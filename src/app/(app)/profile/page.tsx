@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
@@ -333,6 +333,8 @@ function ProfileForm({
           <AccountSettingsSection form={form} update={update} />
 
           <TeamSection />
+
+          <ConnectedAppsSection />
 
         </div>
 
@@ -957,6 +959,51 @@ function SocialHandlesSection({
           ? `Opens /u/${form.username} — save first if you just changed your username or handles.`
           : "Set a username above to enable your /u/yourusername link-in-bio page."}
       </p>
+    </section>
+  );
+}
+
+function ConnectedAppsSection() {
+  const [tokens, setTokens] = useState<Array<{ id: string; partnerName: string; scopes: string[]; createdAt: string | null; lastUsedAt: string | null }>>([]);
+  const load = useCallback(async () => {
+    const res = await fetch("/api/profile/partner-tokens", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setTokens(((await res.json()) as { tokens: typeof tokens }).tokens);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  async function revoke(id: string) {
+    await fetch("/api/profile/partner-tokens", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "revoke", id }),
+    }).catch(() => null);
+    await load();
+  }
+  return (
+    <section className={cardClass}>
+      <h2 className="font-semibold text-zinc-900 dark:text-white">Connected apps</h2>
+      <p className="mt-1 text-sm text-zinc-500">
+        Apps like CutX that you approved to send videos to Postbeam. Revoke anytime.
+      </p>
+      {tokens.length === 0 ? (
+        <p className="mt-3 text-sm text-zinc-500">No connected apps yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {tokens.map((t) => (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                <strong>{t.partnerName}</strong>
+                <span className="block text-xs text-zinc-500">
+                  {t.scopes.join(", ")}
+                  {t.lastUsedAt ? ` · last used ${new Date(t.lastUsedAt).toLocaleString()}` : ""}
+                </span>
+              </span>
+              <button type="button" onClick={() => void revoke(t.id)}
+                className="rounded-full border border-zinc-900/15 px-3 py-1 text-xs font-semibold dark:border-white/15">
+                Revoke
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

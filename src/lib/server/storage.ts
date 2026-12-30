@@ -319,6 +319,18 @@ export async function deleteStored(storedPath: string | null | undefined): Promi
   }
 }
 
+/** Size of one stored object, or null when it has not landed. */
+export async function storedObjectSize(storedPath: string): Promise<number | null> {
+  const { provider, key } = parseStoredPath(storedPath);
+  if (provider !== "r2") return null;
+  const config = getR2Config();
+  if (!config) return null;
+  const res = await r2Fetch(config, "HEAD", key).catch(() => null);
+  if (!res || !res.ok) return null;
+  const length = Number(res.headers.get("content-length") ?? NaN);
+  return Number.isFinite(length) ? length : null;
+}
+
 // ---- Usage + orphan cleanup (owner Admin) ----
 
 export interface StoredObjectInfo {

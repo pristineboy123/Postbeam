@@ -96,6 +96,11 @@ export async function ensureScheduledTables(
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS youtube_options JSONB`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS facebook_destination TEXT`;
       await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS manual_expires_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS api_partner_id TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS api_callback_url TEXT`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS api_webhook_attempts INTEGER NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS api_webhook_sent_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE scheduled_posts ADD COLUMN IF NOT EXISTS api_webhook_next_at TIMESTAMPTZ`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_due_idx ON scheduled_posts (status, scheduled_at)`;
       await sql`CREATE INDEX IF NOT EXISTS scheduled_posts_member_idx ON scheduled_posts (member_id, scheduled_at DESC)`;
       await sql`
@@ -246,9 +251,11 @@ export async function createScheduledPost(input: {
   tiktokOptions?: TikTokPostOptions | null;
   youtubeOptions?: YouTubePostOptions | null;
   facebookDestination?: "page" | "profile" | null;
-  status?: "scheduled" | "manual";
+  status?: "scheduled" | "manual" | "draft";
   results?: Record<string, PublishResult>;
   manualExpiresAt?: string | null;
+  apiPartnerId?: string | null;
+  apiCallbackUrl?: string | null;
 }): Promise<ScheduledPostRow> {
   const sql = getScheduledSql();
   if (!sql) throw new Error("Database is not configured.");
@@ -258,7 +265,7 @@ export async function createScheduledPost(input: {
       (id, member_id, title, caption, first_comment, platforms, status, scheduled_at,
        video_pathname, video_name, video_size, video_type,
        thumbnail_pathname, thumbnail_name, thumbnail_size, thumbnail_type, tiktok_options, youtube_options,
-       facebook_destination, results, manual_expires_at)
+       facebook_destination, results, manual_expires_at, api_partner_id, api_callback_url)
     VALUES (${input.id}, ${input.memberId}, ${input.title}, ${input.caption},
       ${input.firstComment ?? null}, ${JSON.stringify(input.platforms)}::jsonb, ${input.status ?? "scheduled"},
       ${input.scheduledAt}, ${input.videoPathname}, ${input.videoName}, ${input.videoSize}, ${input.videoType},
@@ -268,7 +275,8 @@ export async function createScheduledPost(input: {
       ${input.youtubeOptions ? JSON.stringify(input.youtubeOptions) : null}::jsonb,
       ${input.facebookDestination ?? null},
       ${JSON.stringify(input.results ?? {})}::jsonb,
-      ${input.manualExpiresAt ?? null})
+      ${input.manualExpiresAt ?? null}, ${input.apiPartnerId ?? null},
+      ${input.apiCallbackUrl ?? null})
     RETURNING *`) as Array<Record<string, unknown>>;
   return mapRow(rows[0]);
 }
@@ -499,7 +507,7 @@ export async function listReferencedStoredPaths(): Promise<Set<string>> {
   await ensureScheduledTables(sql);
   const rows = (await sql`
     SELECT
-      CASE WHEN status IN ('scheduled', 'publishing', 'manual')
+      CASE WHEN status IN ('scheduled', 'publishing', 'manual', 'draft')
         OR (status = 'failed' AND attempts < 5)
         OR results->'facebook'->>'manual' = 'pending'
         THEN video_pathname ELSE NULL END AS video_pathname,
@@ -580,4 +588,27 @@ export async function getLastStorageCleanup(): Promise<{ at: string; result: str
     .catch(() => [])) as Array<{ last_run_at: unknown; last_result: string | null }>;
   if (!rows[0]) return null;
   return { at: iso(rows[0].last_run_at), result: String(rows[0].last_result ?? "") };
+}
+
+/** Atomically move an API draft to scheduled (publish now = due immediately). */
+export async function publishDraftPost(input: {
+  memberId: string; id: string; scheduledAt: string;
+  platforms: PlatformId[]; facebookDestination: "page" | "profile" | null;
+  tiktokOptions?: TikTokPostOptions | null; youtubeOptions?: YouTubePostOptions | null;
+  callbackUrl?: string | null;
+}): Promise<ScheduledPostRow | null> {
+  const sql = getScheduledSql();
+  if (!sql) return null;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    UPDATE scheduled_posts SET status = 'scheduled', scheduled_at = ${input.scheduledAt},
+      platforms = ${JSON.stringify(input.platforms)}::jsonb,
+      facebook_destination = ${input.facebookDestination},
+      tiktok_options = ${input.tiktokOptions ? JSON.stringify(input.tiktokOptions) : null}::jsonb,
+      youtube_options = ${input.youtubeOptions ? JSON.stringify(input.youtubeOptions) : null}::jsonb,
+      api_callback_url = COALESCE(${input.callbackUrl ?? null}, api_callback_url),
+      attempts = 0, next_attempt_at = NULL, error = NULL, updated_at = now()
+    WHERE id = ${input.id} AND member_id = ${input.memberId} AND status = 'draft'
+    RETURNING *`) as Array<Record<string, unknown>>;
+  return rows[0] ? mapRow(rows[0]) : null;
 }

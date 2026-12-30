@@ -107,6 +107,12 @@ const RULES: BotRule[] = [
     action: { label: "Accounts page", href: "/accounts" },
   },
   {
+    keywords: ["cutx", "api key", "partner api", "developer", "publish from"],
+    reply:
+      "Yes — CutX and other editors can publish through Postbeam's Partner API. You approve the connection once on Postbeam, then the editor transfers your finished video, title, caption and hashtags as a draft and posts instantly or schedules it under your normal plan. It never sees your password; revoke it anytime in Profile → Connected apps. Developer docs: /developers.",
+    action: { label: "Developer docs", href: "/developers" },
+  },
+  {
     keywords: ["connect", "not connected", "link account", "api", "approval", "phase 2"],
     reply:
       "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). X and LinkedIn are coming soon and locked for now; both will be included in Pro at launch.",

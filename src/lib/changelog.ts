@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "30 December 2026",
+    title: "CutX partner API: publish from your editor",
+    tag: "New",
+    points: [
+      "Editors like CutX can now connect to Postbeam: the creator approves the connection on Postbeam, then the editor uploads the finished video with its title, caption and hashtags, creates a draft, and publishes instantly or schedules it — with per-platform status, links and errors back through the API or a signed webhook.",
+      "Partner keys are created by the owner in Admin (shown once, stored hashed, revocable, rate-limited); members approve each app themselves and can revoke it in Profile → Connected apps. Plan limits, connected-account checks, TikTok private-until-audit and Facebook profile manual-share all apply exactly as in Postbeam. Developer docs live at /developers.",
+    ],
+  },
+  {
+    date: "30 December 2026",
     title: "Videos auto-delete from storage after posting",
     tag: "Improved",
     points: [

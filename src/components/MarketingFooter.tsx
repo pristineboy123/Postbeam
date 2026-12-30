@@ -92,6 +92,7 @@ export default function MarketingFooter() {
           title="Company"
           links={[
             { label: "Changelog", href: "/changelog" },
+            { label: "Developers", href: "/developers" },
             { label: "Contact", href: "/contact" },
             { label: "Support", href: "/support" },
             { label: "Status", href: "/status" },

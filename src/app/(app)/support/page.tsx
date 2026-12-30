@@ -20,6 +20,10 @@ import { useToasts } from "@/components/Toasts";
 
 const FAQS: { question: string; answer: string }[] = [
   {
+    question: "Can CutX or another editor publish to my Postbeam?",
+    answer: "Yes. When you tap Publish in CutX, it sends you to Postbeam to approve the connection once. After that, CutX can transfer your finished video, title, caption and hashtags to Postbeam as a draft, then post instantly or schedule it to platforms you connected, under your normal plan limits. CutX never sees your password, and you can revoke it anytime in Profile → Connected apps. Developers: see postbeamhq.com/developers.",
+  },
+  {
     question: "Does Postbeam delete my video from storage after posting?",
     answer: "Postbeam deletes its stored copy automatically. Post now: the staging copy is deleted right after posting. Scheduled/Bulk: the large video is deleted as soon as the post finishes — your post record stays with title, caption, date, platforms, status, platform links and the small cover thumbnail — posted, or finally failed after all retries. They are kept only while the post is scheduled, publishing or retrying, or while a Facebook manual-share package is waiting (kept until you mark it shared, dismiss it, or 30 days pass). Abandoned uploads are swept automatically after 24 hours. Deleting Postbeam's copy never deletes the video already published on YouTube/TikTok/Instagram/Facebook.",
   },

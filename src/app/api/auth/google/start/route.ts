@@ -34,5 +34,9 @@ export async function GET(request: NextRequest) {
     verifier,
     cookieOptions(request, 60 * 10),
   );
+  const returnTo = request.nextUrl.searchParams.get("returnTo") ?? "";
+  if (returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+    response.cookies.set("postbeam_return_to", returnTo.slice(0, 500), cookieOptions(request, 60 * 10));
+  }
   return response;
 }
