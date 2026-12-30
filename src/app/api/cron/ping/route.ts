@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
 import { hasDuePosts, tryAcquireSchedulerSlot } from "@/lib/server/scheduled";
 import { processConnectNudges } from "@/lib/server/db";
+import { runStorageCleanup } from "@/lib/server/storageCleanup";
 
 export const maxDuration = 300;
 
@@ -14,22 +15,28 @@ async function runConnectNudges() {
   await processConnectNudges().catch(() => undefined);
 }
 
+// Storage auto-delete sweep piggybacks the same ping: DB-throttled to
+// once per 6 hours, background only, never delays publishing.
+async function runStorageSweep() {
+  await runStorageCleanup().catch(() => undefined);
+}
+
 // Public due-only trigger: it can only publish posts whose scheduled time has
 // already arrived (never early), claims are atomic, and a DB cooldown caps
 // runs to about once a minute. The secret-protected endpoint remains
 // /api/cron/publish-scheduled for Vercel Cron / external cron services.
 async function run(request: NextRequest) {
   if (!(await hasDuePosts().catch(() => false))) {
-    after(runConnectNudges);
+    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep()]); });
     return NextResponse.json({ ok: true, claimed: 0 });
   }
   if (!(await tryAcquireSchedulerSlot(45).catch(() => false))) {
-    after(runConnectNudges);
+    after(async () => { await Promise.allSettled([runConnectNudges(), runStorageSweep()]); });
     return NextResponse.json({ ok: true, skipped: "cooldown" });
   }
   if (request.nextUrl.searchParams.get("wait") === "1") {
     const summary = await processDueScheduledPosts(request, 3);
-    await runConnectNudges();
+    await Promise.allSettled([runConnectNudges(), runStorageSweep()]);
     return NextResponse.json({ ok: true, ...summary });
   }
   // Publish in the background after responding: a large multi-platform
@@ -40,6 +47,7 @@ async function run(request: NextRequest) {
     await Promise.allSettled([
       processDueScheduledPosts(request, 3),
       runConnectNudges(),
+      runStorageSweep(),
     ]);
   });
   return NextResponse.json({ ok: true, started: true });

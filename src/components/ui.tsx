@@ -140,6 +140,10 @@ export function PostCard({
   return (
     <article className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
       <div className="flex items-start justify-between gap-3">
+        {post.coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.coverUrl} alt="" className="h-20 w-14 shrink-0 rounded-xl object-cover" loading="lazy" />
+        )}
         <div className="min-w-0 flex-1">
           <h3 className="break-words font-medium text-zinc-900 dark:text-white">{post.title}</h3>
           {post.caption && (

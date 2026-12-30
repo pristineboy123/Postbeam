@@ -223,6 +223,7 @@ export function toClientPost(row: ScheduledPostRow): ScheduledPost {
     facebookDestination: row.facebookDestination,
     youtubeOptions: row.youtubeOptions,
     manualExpiresAt: row.manualExpiresAt,
+    coverUrl: row.thumbnailPathname ? `/api/posts/${row.id}/thumbnail` : null,
   };
 }
 
@@ -378,7 +379,6 @@ export async function finishScheduledPost(
       next_attempt_at = ${outcome.nextAttemptAt},
       locked_at = NULL,
       video_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE video_pathname END,
-      thumbnail_pathname = CASE WHEN ${outcome.clearVideo ?? false} THEN NULL ELSE thumbnail_pathname END,
       manual_expires_at = ${outcome.manualExpiresAt ?? null},
       published_at = CASE WHEN ${outcome.status} = 'posted' THEN now() ELSE published_at END,
       updated_at = now()
@@ -465,7 +465,7 @@ export async function resolveManualShare(
   const status = statusAfterManualResolution(results);
   const updated = (await sql`
     UPDATE scheduled_posts SET status = ${status}, results = ${JSON.stringify(results)}::jsonb,
-      manual_expires_at = NULL, video_pathname = NULL, thumbnail_pathname = NULL,
+      manual_expires_at = NULL, video_pathname = NULL,
       error = NULL, updated_at = now(),
       published_at = CASE WHEN ${status} = 'posted' THEN now() ELSE published_at END
     WHERE id = ${id} AND member_id = ${memberId}
@@ -486,13 +486,25 @@ export async function listExpiredManualShares(limit = 20): Promise<ScheduledPost
   return rows.map(mapRow);
 }
 
-/** Every stored video/thumbnail path a post still references (cleanup guard). */
+/**
+ * Stored paths a live post still needs — the cleanup guard. Kept only
+ * while scheduled, publishing, failed-but-retrying (attempts < 5), or a
+ * Facebook manual-share package is pending. Posted/finally-failed rows
+ * never guard a file, so finished uploads always free their space.
+ * Drafts hold no stored file (they are local until scheduled/posted).
+ */
 export async function listReferencedStoredPaths(): Promise<Set<string>> {
   const sql = getScheduledSql();
   if (!sql) return new Set();
   await ensureScheduledTables(sql);
   const rows = (await sql`
-    SELECT video_pathname, thumbnail_pathname FROM scheduled_posts
+    SELECT
+      CASE WHEN status IN ('scheduled', 'publishing', 'manual')
+        OR (status = 'failed' AND attempts < 5)
+        OR results->'facebook'->>'manual' = 'pending'
+        THEN video_pathname ELSE NULL END AS video_pathname,
+      thumbnail_pathname
+    FROM scheduled_posts
     WHERE video_pathname IS NOT NULL OR thumbnail_pathname IS NOT NULL`) as Array<{
     video_pathname: string | null;
     thumbnail_pathname: string | null;
@@ -503,4 +515,69 @@ export async function listReferencedStoredPaths(): Promise<Set<string>> {
     if (row.thumbnail_pathname) paths.add(row.thumbnail_pathname);
   }
   return paths;
+}
+
+/**
+ * Atomically detach stored files from finished posts (posted, or failed
+ * with retries exhausted and no manual package pending) so cleanup can
+ * delete them immediately, whatever their age. Returns detached paths.
+ */
+export async function claimTerminalStoredPaths(limit = 50): Promise<string[]> {
+  const sql = getScheduledSql();
+  if (!sql) return [];
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    WITH terminal AS (
+      SELECT id, video_pathname FROM scheduled_posts
+      WHERE video_pathname IS NOT NULL
+        AND COALESCE(results->'facebook'->>'manual', '') <> 'pending'
+        AND (status = 'posted' OR (status = 'failed' AND attempts >= 5))
+      ORDER BY updated_at ASC LIMIT ${limit}
+      FOR UPDATE SKIP LOCKED
+    ), cleared AS (
+      UPDATE scheduled_posts p SET video_pathname = NULL, updated_at = now()
+      FROM terminal t WHERE p.id = t.id
+      RETURNING t.video_pathname
+    )
+    SELECT video_pathname FROM cleared`) as Array<{
+    video_pathname: string | null;
+  }>;
+  return rows.map((r) => r.video_pathname).filter((v): v is string => Boolean(v));
+}
+
+/** DB throttle for automatic storage cleanup: true at most once per `hours`. */
+export async function tryAcquireStorageCleanupSlot(hours = 6): Promise<boolean> {
+  const sql = getScheduledSql();
+  if (!sql) return false;
+  await ensureScheduledTables(sql);
+  const rows = (await sql`
+    INSERT INTO scheduler_state (id, last_run_at, last_result)
+    VALUES (2, now(), 'storage-cleanup-running')
+    ON CONFLICT (id) DO UPDATE SET last_run_at = now(), last_result = 'storage-cleanup-running'
+    WHERE scheduler_state.last_run_at IS NULL
+       OR scheduler_state.last_run_at < now() - make_interval(hours => ${hours})
+    RETURNING id`) as unknown[];
+  return rows.length > 0;
+}
+
+export async function recordStorageCleanup(result: string): Promise<void> {
+  const sql = getScheduledSql();
+  if (!sql) return;
+  await ensureScheduledTables(sql).catch(() => undefined);
+  await sql`
+    INSERT INTO scheduler_state (id, last_run_at, last_result)
+    VALUES (2, now(), ${result.slice(0, 500)})
+    ON CONFLICT (id) DO UPDATE SET last_result = EXCLUDED.last_result`
+    .catch(() => undefined);
+}
+
+export async function getLastStorageCleanup(): Promise<{ at: string; result: string } | null> {
+  const sql = getScheduledSql();
+  if (!sql) return null;
+  await ensureScheduledTables(sql).catch(() => undefined);
+  const rows = (await sql`
+    SELECT last_run_at, last_result FROM scheduler_state WHERE id = 2 LIMIT 1`
+    .catch(() => [])) as Array<{ last_run_at: unknown; last_result: string | null }>;
+  if (!rows[0]) return null;
+  return { at: iso(rows[0].last_run_at), result: String(rows[0].last_result ?? "") };
 }

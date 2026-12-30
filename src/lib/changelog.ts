@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "30 December 2026",
+    title: "Videos auto-delete from storage after posting",
+    tag: "Improved",
+    points: [
+      "Postbeam now frees storage automatically: the stored video is deleted as soon as a scheduled or Bulk post finishes — posted, partially posted after retries, or finally failed — and Post-now staging copies are deleted right after posting.",
+      "Your post record stays in Posts, Calendar and Dashboard with its title, caption, date, platforms, status, platform links and small cover thumbnail — only the large video file is deleted. Files are kept only while a post is scheduled, publishing or retrying, or while a Facebook manual-share package is waiting (until shared, dismissed or 30-day expiry). An automatic sweep every 6 hours also removes abandoned uploads older than 24 hours from Cloudflare R2 and legacy Vercel Blob, and Admin shows the auto-delete policy and last cleanup.",
+    ],
+  },
+  {
+    date: "30 December 2026",
     title: "Connect reminder for new members",
     tag: "New",
     points: [

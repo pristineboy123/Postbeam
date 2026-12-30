@@ -525,11 +525,16 @@ export default function CalendarPage() {
                       className="rounded-2xl border border-zinc-900/10 p-4 dark:border-white/10"
                     >
                       <div className="flex gap-3">
-                        <div className="flex h-16 w-14 shrink-0 flex-wrap content-center items-center justify-center gap-1 rounded-xl bg-zinc-900/[0.04] p-1.5 dark:bg-white/[0.06]">
-                          {post.platforms.map((id) => (
-                            <PlatformIcon key={id} id={id} size={18} />
-                          ))}
-                        </div>
+                        {post.coverUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={post.coverUrl} alt="" className="h-16 w-14 shrink-0 rounded-xl object-cover" loading="lazy" />
+                        ) : (
+                          <div className="flex h-16 w-14 shrink-0 flex-wrap content-center items-center justify-center gap-1 rounded-xl bg-zinc-900/[0.04] p-1.5 dark:bg-white/[0.06]">
+                            {post.platforms.map((id) => (
+                              <PlatformIcon key={id} id={id} size={18} />
+                            ))}
+                          </div>
+                        )}
                         <div className="min-w-0 flex-1">
                           <h3 className="break-words text-sm font-semibold text-zinc-900 dark:text-white">
                             {post.title}

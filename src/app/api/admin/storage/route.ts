@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGoogleAuthConfig, isOwnerSession, readSession } from "@/lib/server/auth";
 import { assertSameOrigin } from "@/lib/server/oauthShared";
-import { listReferencedStoredPaths } from "@/lib/server/scheduled";
-import {
-  cleanupOrphanedStorage,
-  listStoredObjects,
-  r2Configured,
-} from "@/lib/server/storage";
+import { getLastStorageCleanup, listReferencedStoredPaths } from "@/lib/server/scheduled";
+import { runStorageCleanup } from "@/lib/server/storageCleanup";
+import { listStoredObjects, r2Configured } from "@/lib/server/storage";
 
 export const maxDuration = 120;
 
@@ -25,9 +22,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   try {
-    const [{ provider, objects, totalBytes }, referenced] = await Promise.all([
+    const [{ provider, objects, totalBytes, providerErrors }, referenced, lastCleanup] = await Promise.all([
       listStoredObjects(),
       listReferencedStoredPaths(),
+      getLastStorageCleanup().catch(() => null),
     ]);
     const orphanBytes = objects
       .filter((o) => !referenced.has(o.storedPath))
@@ -41,6 +39,8 @@ export async function GET(request: NextRequest) {
         referencedCount: objects.filter((o) => referenced.has(o.storedPath)).length,
         orphanBytes,
         freeLimitBytes: provider === "r2" ? 10 * 1024 * 1024 * 1024 : 1024 * 1024 * 1024,
+        providerErrors,
+        lastCleanup,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -61,8 +61,8 @@ export async function POST(request: NextRequest) {
   }
   const body = (await request.json().catch(() => ({}))) as { dryRun?: boolean };
   try {
-    const referenced = await listReferencedStoredPaths();
-    const result = await cleanupOrphanedStorage(referenced, {
+    const result = await runStorageCleanup({
+      force: true,
       dryRun: body.dryRun !== false,
     });
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });

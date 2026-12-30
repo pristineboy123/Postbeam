@@ -67,8 +67,7 @@ export async function POST(
   const row = await resolveManualShare(auth.memberId, id, body.action).catch(() => null);
   if (!row) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   if (wasPending) {
-    await deleteStored(before.videoPathname);
-    await deleteStored(before.thumbnailPathname);
+    await deleteStored(before.videoPathname); // history record + cover thumbnail stay
   }
   return NextResponse.json({ post: toClientPost(row) });
 }

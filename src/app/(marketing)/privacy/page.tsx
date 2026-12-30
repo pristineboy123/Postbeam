@@ -139,9 +139,15 @@ export default function PrivacyPage() {
                 the platform, for TikTok — only to publish it to the
                 platforms you chose. Scheduled and manual-share videos are
                 kept in Postbeam&apos;s private cloud storage (Cloudflare R2
-                or Vercel Blob) only until they publish, you mark a manual
-                share shared/dismissed, or the manual-share package expires
-                after 30 days — then the stored copy is deleted.
+                or Vercel Blob) only while scheduled, publishing or
+                retrying, or while a manual-share package waits. The stored
+                video is deleted automatically as soon as a
+                post finishes (posted or finally failed after retries),
+                when you mark a manual share shared/dismissed, or when the
+                manual-share package expires after 30 days. Abandoned
+                uploads are swept after 24 hours. The post record and its
+                small cover thumbnail remain in your account history until
+                you delete the post.
               </p>
             </>
           ),

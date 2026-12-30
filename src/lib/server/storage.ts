@@ -301,19 +301,21 @@ export async function presignStoredGet(
   return presigned.presignedUrl;
 }
 
-export async function deleteStored(storedPath: string | null | undefined): Promise<void> {
-  if (!storedPath) return;
+export async function deleteStored(storedPath: string | null | undefined): Promise<boolean> {
+  if (!storedPath) return true;
   const { provider, key } = parseStoredPath(storedPath);
   try {
     if (provider === "r2") {
       const config = getR2Config();
-      if (!config) return;
-      await r2Fetch(config, "DELETE", key);
-    } else {
-      await del(key);
+      if (!config) return false;
+      const res = await r2Fetch(config, "DELETE", key);
+      return res.ok || res.status === 404;
     }
+    await del(key);
+    return true;
   } catch {
     // Best effort: orphan cleanup is the backstop.
+    return false;
   }
 }
 
@@ -325,37 +327,28 @@ export interface StoredObjectInfo {
   uploadedAt: string | null;
 }
 
-export async function listStoredObjects(): Promise<{
-  provider: "r2" | "blob";
-  objects: StoredObjectInfo[];
-  totalBytes: number;
-}> {
-  const config = getR2Config();
-  if (config) {
-    const objects: StoredObjectInfo[] = [];
-    let continuationToken: string | undefined;
-    for (let page = 0; page < 50; page += 1) {
-      // ListObjectsV2 is a bucket-level GET: key "" => /{bucket}
-      const query: Record<string, string> = { "list-type": "2", "max-keys": "1000" };
-      if (continuationToken) query["continuation-token"] = continuationToken;
-      const res = await r2Fetch(config, "GET", "", { query });
-      if (!res.ok) throw await r2Error(res, "list");
-      const xml = await res.text();
-      for (const block of xml.match(/<Contents>[\s\S]*?<\/Contents>/g) ?? []) {
-        const key = xmlTag(block, "Key");
-        if (!key) continue;
-        objects.push({
-          storedPath: `r2:${key}`,
-          size: Number(xmlTag(block, "Size") ?? 0),
-          uploadedAt: xmlTag(block, "LastModified"),
-        });
-      }
-      if (xmlTag(xml, "IsTruncated") !== "true") break;
-      continuationToken = xmlTag(xml, "NextContinuationToken") ?? undefined;
-      if (!continuationToken) break;
+async function listR2Objects(config: R2Config): Promise<StoredObjectInfo[]> {
+  const objects: StoredObjectInfo[] = [];
+  let continuationToken: string | undefined;
+  for (let page = 0; page < 50; page += 1) {
+    const query: Record<string, string> = { "list-type": "2", "max-keys": "1000" };
+    if (continuationToken) query["continuation-token"] = continuationToken;
+    const res = await r2Fetch(config, "GET", "", { query });
+    if (!res.ok) throw await r2Error(res, "list");
+    const xml = await res.text();
+    for (const block of xml.match(/<Contents>[\s\S]*?<\/Contents>/g) ?? []) {
+      const key = xmlTag(block, "Key");
+      if (!key) continue;
+      objects.push({ storedPath: `r2:${key}`, size: Number(xmlTag(block, "Size") ?? 0), uploadedAt: xmlTag(block, "LastModified") });
     }
-    return { provider: "r2", objects, totalBytes: objects.reduce((s, o) => s + o.size, 0) };
+    if (xmlTag(xml, "IsTruncated") !== "true") break;
+    continuationToken = xmlTag(xml, "NextContinuationToken") ?? undefined;
+    if (!continuationToken) break;
   }
+  return objects;
+}
+
+async function listBlobObjects(): Promise<StoredObjectInfo[]> {
   const objects: StoredObjectInfo[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < 50; page += 1) {
@@ -370,36 +363,77 @@ export async function listStoredObjects(): Promise<{
     if (!result.hasMore || !result.cursor) break;
     cursor = result.cursor;
   }
-  return { provider: "blob", objects, totalBytes: objects.reduce((s, o) => s + o.size, 0) };
+  return objects;
 }
 
 /**
- * Delete objects no scheduled/manual post references and older than
- * `minAgeHours` (staging uploads from abandoned Post-now attempts).
- * Referenced objects — including pending manual-share packages — are
- * never touched. Returns what was (or would be, when dryRun) removed.
+ * List BOTH stores: new R2 uploads and legacy Vercel Blob files. A paused
+ * legacy Blob store must not hide R2 usage (or vice versa), so each
+ * provider is read independently and failures are reported, not fatal —
+ * unless every configured provider failed.
+ */
+export async function listStoredObjects(): Promise<{
+  provider: "r2" | "blob";
+  objects: StoredObjectInfo[];
+  totalBytes: number;
+  providerErrors: string[];
+}> {
+  const config = getR2Config();
+  const providerErrors: string[] = [];
+  const objects: StoredObjectInfo[] = [];
+  let anyOk = false;
+  if (config) {
+    try { objects.push(...await listR2Objects(config)); anyOk = true; }
+    catch (e) { providerErrors.push(`Cloudflare R2: ${e instanceof Error ? e.message : "list failed"}`); }
+  }
+  try { objects.push(...await listBlobObjects()); anyOk = true; }
+  catch (e) { providerErrors.push(`Vercel Blob: ${e instanceof Error ? e.message : "list failed"}`); }
+  if (!anyOk) throw new Error(providerErrors.join(" ") || "Storage could not be read.");
+  return {
+    provider: config ? "r2" : "blob",
+    objects,
+    totalBytes: objects.reduce((sum, o) => sum + o.size, 0),
+    providerErrors,
+  };
+}
+
+/** Pure orphan rule (unit-tested): unreferenced scheduled/ staging > age. */
+export function selectOrphanedObjects(
+  objects: StoredObjectInfo[],
+  referenced: Set<string>,
+  minAgeHours = 24,
+  now = Date.now(),
+): StoredObjectInfo[] {
+  const minAgeMs = minAgeHours * 3600 * 1000;
+  return objects.filter((o) => {
+    if (referenced.has(o.storedPath)) return false;
+    if (!parseStoredPath(o.storedPath).key.startsWith("scheduled/")) return false;
+    const uploaded = o.uploadedAt ? Date.parse(o.uploadedAt) : NaN;
+    return Number.isFinite(uploaded) && now - uploaded > minAgeMs;
+  });
+}
+
+/**
+ * Delete objects no live post references and older than `minAgeHours`
+ * (staging uploads from abandoned Post-now/schedule attempts), in both
+ * R2 and legacy Blob. Referenced objects — scheduled, publishing,
+ * retrying, pending manual-share — are never touched.
  */
 export async function cleanupOrphanedStorage(
   referenced: Set<string>,
   options: { minAgeHours?: number; dryRun?: boolean } = {},
-): Promise<{ provider: string; scanned: number; removed: number; freedBytes: number; dryRun: boolean }> {
-  const minAgeMs = (options.minAgeHours ?? 24) * 3600 * 1000;
-  const { provider, objects } = await listStoredObjects();
-  const now = Date.now();
-  const orphans = objects.filter((o) => {
-    if (referenced.has(o.storedPath)) return false;
-    if (!o.storedPath.includes("scheduled/")) return false;
-    const uploaded = o.uploadedAt ? Date.parse(o.uploadedAt) : NaN;
-    return Number.isFinite(uploaded) && now - uploaded > minAgeMs;
-  });
-  if (!options.dryRun) {
-    for (const orphan of orphans) await deleteStored(orphan.storedPath);
+): Promise<{ provider: string; scanned: number; removed: number; freedBytes: number; dryRun: boolean; providerErrors: string[] }> {
+  const { provider, objects, providerErrors } = await listStoredObjects();
+  const orphans = selectOrphanedObjects(objects, referenced, options.minAgeHours ?? 24);
+  let removed = 0;
+  let freedBytes = 0;
+  if (options.dryRun) {
+    removed = orphans.length;
+    freedBytes = orphans.reduce((sum, o) => sum + o.size, 0);
+  } else {
+    for (const orphan of orphans) {
+      if (await deleteStored(orphan.storedPath)) { removed += 1; freedBytes += orphan.size; }
+    }
   }
-  return {
-    provider,
-    scanned: objects.length,
-    removed: orphans.length,
-    freedBytes: orphans.reduce((s, o) => s + o.size, 0),
-    dryRun: Boolean(options.dryRun),
-  };
+  return { provider, scanned: objects.length, removed, freedBytes, dryRun: Boolean(options.dryRun), providerErrors };
 }

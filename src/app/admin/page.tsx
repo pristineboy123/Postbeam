@@ -192,6 +192,8 @@ interface StorageUsage {
   referencedCount: number;
   orphanBytes: number;
   freeLimitBytes: number;
+  providerErrors?: string[];
+  lastCleanup?: { at: string; result: string } | null;
 }
 
 /** Owner-only video storage usage + orphan cleanup (never referenced files). */
@@ -214,12 +216,12 @@ function StorageCard() {
         body: JSON.stringify({ dryRun }),
       });
       const data = (await res.json().catch(() => ({}))) as {
-        removed?: number; freedBytes?: number; error?: string;
+        removed?: number; orphanRemoved?: number; terminalRemoved?: number; freedBytes?: number; error?: string;
       };
       if (!res.ok) throw new Error(data.error ?? "Cleanup failed.");
       setMsg(dryRun
-        ? `${data.removed ?? 0} orphaned file(s), ${formatBytes(data.freedBytes ?? 0)} can be freed. Scheduled and manual-share videos are never touched.`
-        : `Freed ${formatBytes(data.freedBytes ?? 0)} from ${data.removed ?? 0} orphaned file(s).`);
+        ? `${data.orphanRemoved ?? 0} orphaned file(s), ${formatBytes(data.freedBytes ?? 0)} can be freed. Scheduled, retrying and manual-share videos are never touched.`
+        : `Freed ${formatBytes(data.freedBytes ?? 0)} from ${data.orphanRemoved ?? 0} orphaned file(s) and removed ${data.terminalRemoved ?? 0} finished-post file(s).`);
       await load();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Cleanup failed.");
@@ -247,6 +249,18 @@ function StorageCard() {
           <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-zinc-900/[0.06] dark:bg-white/[0.06]">
             <div className={`h-full rounded-full ${pct >= 90 ? "bg-red-600" : "bg-emerald-500"}`} style={{ width: `${Math.max(2, pct)}%` }} />
           </div>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-500">
+            Auto-delete is on: the large video is deleted as soon as a post finishes; the post record and small cover thumbnail stay in Posts/Calendar/Dashboard
+            (posted, or finally failed after retries) and Post-now staging is deleted right
+            after posting. Files are kept only while a post is scheduled, publishing,
+            retrying, or waiting as a Facebook manual-share package (until shared,
+            dismissed or 30-day expiry). An automatic sweep every 6 hours also removes
+            abandoned uploads older than 24 hours from R2 and legacy Blob.
+            {usage.lastCleanup
+              ? ` Last automatic cleanup: ${new Date(usage.lastCleanup.at).toLocaleString()}.`
+              : " No automatic cleanup has run yet."}
+            {usage.providerErrors?.length ? ` Storage warning: ${usage.providerErrors.join(" ")}` : ""}
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => void cleanup(true)}
               className="rounded-full border border-zinc-900/15 dark:border-white/15 px-4 py-2 text-sm font-semibold disabled:opacity-50">

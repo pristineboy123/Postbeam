@@ -336,8 +336,7 @@ export async function processDueScheduledPosts(
   // Expire stale manual-share packages and free their stored video.
   for (const stale of await listExpiredManualShares().catch(() => [])) {
     await resolveManualShare(stale.memberId, stale.id, "expired").catch(() => null);
-    if (stale.videoPathname) await deleteStored(stale.videoPathname);
-    if (stale.thumbnailPathname) await deleteStored(stale.thumbnailPathname);
+    if (stale.videoPathname) await deleteStored(stale.videoPathname); // cover thumbnail kept for history
   }
   const due = await claimDuePosts(limit);
   const summary: SchedulerSummary = { claimed: due.length, posted: 0, failed: 0, dryRun: 0 };
@@ -424,20 +423,26 @@ export async function processDueScheduledPosts(
         nextAttemptAt: null,
         clearVideo: true,
       });
-      if (post.videoPathname) await deleteStored(post.videoPathname);
-      if (post.thumbnailPathname) await deleteStored(post.thumbnailPathname);
+      if (post.videoPathname) await deleteStored(post.videoPathname); // record + cover stay
     } else {
       summary.failed += 1;
       const retryAt = attempts < MAX_ATTEMPTS
         ? new Date(Date.now() + attempts * 2 * 60 * 1000).toISOString()
         : null;
+      // Retries left: keep video+thumbnail for the next attempt.
+      // Retries exhausted: finished — delete the large video now; record + small cover stay.
+      const finalFailure = attempts >= MAX_ATTEMPTS;
       await finishScheduledPost(post.id, {
         status: "failed",
         results,
         error: errors.join(" ") || "Publishing failed.",
         attempts,
         nextAttemptAt: retryAt,
+        clearVideo: finalFailure,
       });
+      if (finalFailure) {
+        if (post.videoPathname) await deleteStored(post.videoPathname);
+      }
     }
   }
   await recordSchedulerRun(JSON.stringify(summary));

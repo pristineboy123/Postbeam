@@ -119,6 +119,10 @@ const RULES: BotRule[] = [
     action: { label: "Open Support", href: "/support" },
   },
   {
+    keywords: ["storage", "delete my video", "auto-delete", "auto delete", "free up space", "stored copy"],
+    reply: "Postbeam deletes its stored copy automatically. Post now: the staging copy is deleted right after posting. Scheduled/Bulk: the large video is deleted as soon as the post finishes — your post record stays with title, caption, date, platforms, status, platform links and the small cover thumbnail — posted, or finally failed after all retries. They are kept only while the post is scheduled, publishing or retrying, or while a Facebook manual-share package is waiting (kept until you mark it shared, dismiss it, or 30 days pass). Abandoned uploads are swept automatically after 24 hours. Deleting Postbeam's copy never deletes the video already published on YouTube/TikTok/Instagram/Facebook.",
+  },
+  {
     keywords: ["schedule", "post", "upload", "publish", "create", "video"],
     reply:
       "To schedule a post: go to Create post, upload your video (you'll see a preview), write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar. Honest note: YouTube, TikTok and Facebook publish once connected; automatic scheduled publishing switches on with cloud storage, so scheduled posts are saved in Postbeam until then.",

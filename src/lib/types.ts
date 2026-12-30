@@ -47,6 +47,8 @@ export interface ScheduledPost {
   facebookDestination?: "page" | "profile" | null;
   youtubeOptions?: import("./youtubeOptions").YouTubePostOptions | null;
   manualExpiresAt?: string | null;
+  /** Small cover image kept for history after the large video file is auto-deleted. */
+  coverUrl?: string | null;
 }
 
 export interface PlatformInfo {

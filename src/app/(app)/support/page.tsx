@@ -20,6 +20,10 @@ import { useToasts } from "@/components/Toasts";
 
 const FAQS: { question: string; answer: string }[] = [
   {
+    question: "Does Postbeam delete my video from storage after posting?",
+    answer: "Postbeam deletes its stored copy automatically. Post now: the staging copy is deleted right after posting. Scheduled/Bulk: the large video is deleted as soon as the post finishes — your post record stays with title, caption, date, platforms, status, platform links and the small cover thumbnail — posted, or finally failed after all retries. They are kept only while the post is scheduled, publishing or retrying, or while a Facebook manual-share package is waiting (kept until you mark it shared, dismiss it, or 30 days pass). Abandoned uploads are swept automatically after 24 hours. Deleting Postbeam's copy never deletes the video already published on YouTube/TikTok/Instagram/Facebook.",
+  },
+  {
     question: "How does scheduling work in Postbeam?",
     answer:
       "Go to Create post, upload your video, write a title and caption, tick the platforms, then choose Post now, Schedule (pick a date + time), or Save as draft. Scheduled posts appear on your Calendar, and everything is listed on the Posts page. Scheduled posts are stored on Postbeam's server and publish automatically at the set time — you do not need to keep Postbeam open. Platform limits still apply: Instagram publishing waits on Meta App Review, and TikTok direct posts stay private until TikTok's Content Posting audit passes.",
