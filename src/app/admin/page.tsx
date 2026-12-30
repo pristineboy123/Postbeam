@@ -266,6 +266,75 @@ function StorageCard() {
   );
 }
 
+interface WelcomeBacklog {
+  configured: boolean;
+  totalMembers: number;
+  alreadySent: number;
+  blockedSkipped: number;
+  pending: number;
+}
+
+/** Owner-only welcome email: dry-run count + one-time backlog send. */
+function WelcomeEmailCard() {
+  const [info, setInfo] = useState<WelcomeBacklog | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const res = await fetch("/api/admin/welcome-email", { cache: "no-store" }).catch(() => null);
+    if (res?.ok) setInfo((await res.json()) as WelcomeBacklog);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const send = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/admin/welcome-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dryRun: false }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        sent?: number; failed?: number; pendingAfter?: number; error?: string;
+      };
+      if (!res.ok) throw new Error(data.error ?? "Welcome email send failed.");
+      setMsg(`Sent ${data.sent ?? 0} welcome email(s)${data.failed ? `, ${data.failed} failed (safe to retry)` : ""}. ${data.pendingAfter ?? 0} still pending. Nobody gets it twice.`);
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Welcome email send failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={`${cardClass} mt-6`} aria-label="Welcome email">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold text-zinc-900 dark:text-white">Welcome email</h2>
+        <RealBadge />
+      </div>
+      {info ? (
+        <>
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+            {info.configured
+              ? "Email sending is on. Every new member gets the welcome email once, automatically."
+              : "Email sending is not set up yet (Resend key missing in Vercel) — nothing has been sent. New members are queued below, nobody is missed."}
+            {" · "}{info.alreadySent} sent · {info.pending} waiting · {info.totalMembers} member(s) total
+            {info.blockedSkipped > 0 ? ` · ${info.blockedSkipped} blocked (skipped)` : ""}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" disabled={busy || !info.configured || info.pending === 0} onClick={() => void send()}
+              className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Send welcome email to {info.pending} waiting member(s)
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-zinc-500">Loading welcome email status…</p>
+      )}
+      {msg && <p className="mt-3 text-xs leading-relaxed text-zinc-500">{msg}</p>}
+    </section>
+  );
+}
+
 export default function AdminPage() {
   const posts = usePosts();
   const profile = useProfile();
@@ -612,6 +681,7 @@ export default function AdminPage() {
       </div>
 
       {isOwner && <StorageCard />}
+      {isOwner && <WelcomeEmailCard />}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <section className={cardClass} aria-label="Plan distribution">
