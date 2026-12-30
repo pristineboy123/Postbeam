@@ -10,11 +10,20 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "30 December 2026",
+    title: "Connect reminder for new members",
+    tag: "New",
+    points: [
+      "New members who have not connected any account get one gentle reminder about a day after joining: your first post is waiting, connecting is safe through each platform's official login, and fixes for the common stuck points. It sends once only, never to existing members, and never if you already connected something.",
+      "Email sending switches on once the final email key is added; until then the reminder waits safely and nobody is skipped or emailed twice.",
+    ],
+  },
+  {
+    date: "30 December 2026",
     title: "Welcome email for new members",
     tag: "New",
     points: [
       "New members now get a welcome email from Pristine, Founder & CEO: connect your accounts, why connecting is safe (official platform login, Postbeam never sees your password), and fixes for the three common stuck points. It sends once per member, never twice, and replies go to support.",
-      "Welcome email is for new members only — existing members will not be emailed. Sending switches on once the email domain setup is finished; members who join before then receive it on a later sign-in after setup.",
+      "Welcome email is for new members only — existing members will not be emailed. The sending domain is verified; sending switches on once the final email key is added, and members who join before then receive it on a later sign-in after setup.",
     ],
   },
   {

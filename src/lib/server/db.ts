@@ -6,7 +6,7 @@ import type { PostbeamSession } from "./auth";
 import { creditPurchasePriceUsd } from "../xCredits";
 import { normalizeBachsAmountUsd } from "./bachsShared";
 import { computeGrantExpiry, grantIsActive, resolveEffectivePlan, type PlanSource } from "../planGrant";
-import { emailConfigured, sendWelcomeEmail } from "./email";
+import { emailConfigured, sendConnectNudgeEmail, sendWelcomeEmail } from "./email";
 
 export interface MemberRow {
   id: string;
@@ -98,6 +98,24 @@ async function ensureMembersTable(
       // false and are never emailed; only rows inserted after this
       // column exists are explicitly marked eligible at creation.
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_eligible BOOLEAN NOT NULL DEFAULT false`;
+      // Connect-nudge email (2026-12-30): same new-members-only cutoff
+      // (welcome_email_eligible), sent ~1 day after signup only if the
+      // member connected nothing. Claim/sent stamps mirror the welcome.
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS connect_nudge_sent_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS connect_nudge_claimed_at TIMESTAMPTZ`;
+      await sql`CREATE INDEX IF NOT EXISTS members_connect_nudge_idx ON members (created_at) WHERE welcome_email_eligible = true AND connect_nudge_sent_at IS NULL`;
+      // platform_connections is owned by scheduled.ts; creating it here
+      // too (identical schema) lets the nudge check connections safely
+      // even before any scheduled-post code has run.
+      await sql`
+        CREATE TABLE IF NOT EXISTS platform_connections (
+          member_id TEXT NOT NULL,
+          platform TEXT NOT NULL,
+          sealed TEXT NOT NULL,
+          account_label TEXT,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (member_id, platform)
+        )`;
       await sql`
         CREATE TABLE IF NOT EXISTS referrals (
           id TEXT PRIMARY KEY,
@@ -261,7 +279,7 @@ export async function upsertMemberDetailed(
         plan = COALESCE(${planValue}, members.plan),
         last_seen_at = now()
       WHERE id = ${session.sub} OR email = ${email}
-      RETURNING id, welcome_email_eligible, welcome_email_sent_at`) as Array<Record<string, unknown>>;
+      RETURNING id, welcome_email_eligible, welcome_email_sent_at, connect_nudge_sent_at, created_at`) as Array<Record<string, unknown>>;
     if (updated.length === 0) {
       await sql`
         INSERT INTO members (id, email, name, avatar_url, plan, status, last_seen_at, welcome_email_eligible)
@@ -285,6 +303,22 @@ export async function upsertMemberDetailed(
         String(pendingRow?.id ?? session.sub),
         email,
       ).catch(() => undefined);
+    }
+    // Connect nudge retry on sign-in: only for an eligible member at
+    // least a day old who has not been nudged yet, so no extra query
+    // for anyone else. sendConnectNudgeOnce re-checks connections,
+    // blocked state and the claim atomically before sending, and
+    // permanently suppresses members who did connect. The scheduler
+    // ping covers members who never sign back in.
+    const nudgeRow = updated.find((row) => {
+      if (row.welcome_email_eligible !== true || row.connect_nudge_sent_at) return false;
+      const created = row.created_at instanceof Date
+        ? row.created_at.getTime()
+        : Date.parse(String(row.created_at ?? ""));
+      return Number.isFinite(created) && created <= Date.now() - 24 * 60 * 60 * 1000;
+    });
+    if (nudgeRow && emailConfigured()) {
+      void sendConnectNudgeOnce(String(nudgeRow.id)).catch(() => undefined);
     }
     return { ok: true, error: null };
   } catch (error) {
@@ -336,6 +370,99 @@ export async function sendWelcomeEmailOnce(
   await sql`UPDATE members SET welcome_email_claimed_at = NULL WHERE id = ${memberId}`;
   console.error("[postbeam] welcome email failed:", result.error);
   return { sent: false, skipped: false, error: result.error };
+}
+
+
+/**
+ * Connect-nudge email, exactly once per member, ~1 day after signup
+ * and only if the member has connected nothing. Same new-members-only
+ * cutoff as the welcome email (welcome_email_eligible); existing
+ * members are never nudged. Dormant until RESEND_API_KEY is set: no
+ * claim is taken while unconfigured, so nobody is skipped. A member
+ * who did connect by send time is permanently suppressed (sent stamp
+ * set without sending), so they can never be nudged later either.
+ * Blocked members are skipped without suppression, so an unblocked
+ * member can still be nudged on a later pass.
+ */
+export async function sendConnectNudgeOnce(
+  memberId: string,
+): Promise<{ sent: boolean; skipped: boolean; error: string | null }> {
+  if (!emailConfigured()) return { sent: false, skipped: true, error: "Email provider not configured." };
+  const sql = getSql();
+  if (!sql) return { sent: false, skipped: true, error: "Database not configured." };
+  await ensureMembersTable(sql);
+  // Suppress anyone who connected something by now: stamp as done
+  // without sending, in the same due/eligible window.
+  await sql`
+    UPDATE members SET connect_nudge_sent_at = now(), connect_nudge_claimed_at = NULL
+    WHERE id = ${memberId}
+      AND welcome_email_eligible = true AND connect_nudge_sent_at IS NULL
+      AND created_at <= now() - interval '1 day'
+      AND EXISTS (SELECT 1 FROM platform_connections pc WHERE pc.member_id = members.id)`;
+  const claimed = (await sql`
+    UPDATE members SET connect_nudge_claimed_at = now()
+    WHERE id = ${memberId}
+      AND blocked = false AND welcome_email_eligible = true
+      AND connect_nudge_sent_at IS NULL
+      AND created_at <= now() - interval '1 day'
+      AND (connect_nudge_claimed_at IS NULL
+           OR connect_nudge_claimed_at < now() - interval '15 minutes')
+      AND NOT EXISTS (SELECT 1 FROM platform_connections pc WHERE pc.member_id = members.id)
+    RETURNING id, email, name`) as Array<Record<string, unknown>>;
+  if (claimed.length === 0) return { sent: false, skipped: true, error: null };
+  const row = claimed[0];
+  const result = await sendConnectNudgeEmail(
+    String(row.email).toLowerCase(),
+    memberId,
+    typeof row.name === "string" ? row.name : null,
+  );
+  if (result.ok) {
+    await sql`UPDATE members SET connect_nudge_sent_at = now(), connect_nudge_claimed_at = NULL WHERE id = ${memberId}`;
+    return { sent: true, skipped: false, error: null };
+  }
+  await sql`UPDATE members SET connect_nudge_claimed_at = NULL WHERE id = ${memberId}`;
+  console.error("[postbeam] connect nudge email failed:", result.error);
+  return { sent: false, skipped: false, error: result.error };
+}
+
+let lastConnectNudgeRunAt = 0;
+
+/**
+ * Batch pass for members who never sign back in, piggybacking the
+ * existing scheduler ping (no new polling). Cheap by design: returns
+ * instantly with no DB query while email is unconfigured, throttles
+ * to at most one run per hour per warm instance, uses the partial
+ * index on eligible unsent members, and caps each batch. The claim
+ * in sendConnectNudgeOnce keeps concurrent passes exactly-once.
+ */
+export async function processConnectNudges(
+  limit = 20,
+): Promise<{ sent: number; skipped: number; configured: boolean }> {
+  if (!emailConfigured()) return { sent: 0, skipped: 0, configured: false };
+  const now = Date.now();
+  if (now - lastConnectNudgeRunAt < 60 * 60 * 1000) {
+    return { sent: 0, skipped: 0, configured: true };
+  }
+  lastConnectNudgeRunAt = now;
+  const sql = getSql();
+  if (!sql) return { sent: 0, skipped: 0, configured: true };
+  await ensureMembersTable(sql);
+  const candidates = (await sql`
+    SELECT id FROM members
+    WHERE welcome_email_eligible = true AND blocked = false
+      AND connect_nudge_sent_at IS NULL
+      AND created_at <= now() - interval '1 day'
+      AND NOT EXISTS (SELECT 1 FROM platform_connections pc WHERE pc.member_id = members.id)
+    ORDER BY created_at ASC
+    LIMIT ${Math.max(1, Math.min(limit, 50))}`) as Array<Record<string, unknown>>;
+  let sent = 0;
+  let skipped = 0;
+  for (const row of candidates) {
+    const result = await sendConnectNudgeOnce(String(row.id)).catch(() => null);
+    if (result?.sent) sent++;
+    else skipped++;
+  }
+  return { sent, skipped, configured: true };
 }
 
 export function effectivePlanDetailsOf(row: {
