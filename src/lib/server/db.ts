@@ -94,6 +94,10 @@ async function ensureMembersTable(
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_granted_by TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_sent_at TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_claimed_at TIMESTAMPTZ`;
+      // New-members-only cutoff (2026-12-30): existing rows default to
+      // false and are never emailed; only rows inserted after this
+      // column exists are explicitly marked eligible at creation.
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_eligible BOOLEAN NOT NULL DEFAULT false`;
       await sql`
         CREATE TABLE IF NOT EXISTS referrals (
           id TEXT PRIMARY KEY,
@@ -257,17 +261,30 @@ export async function upsertMemberDetailed(
         plan = COALESCE(${planValue}, members.plan),
         last_seen_at = now()
       WHERE id = ${session.sub} OR email = ${email}
-      RETURNING id`) as unknown[];
+      RETURNING id, welcome_email_eligible, welcome_email_sent_at`) as Array<Record<string, unknown>>;
     if (updated.length === 0) {
       await sql`
-        INSERT INTO members (id, email, name, avatar_url, plan, status, last_seen_at)
+        INSERT INTO members (id, email, name, avatar_url, plan, status, last_seen_at, welcome_email_eligible)
         VALUES (${session.sub}, ${email}, ${session.name ?? ""},
-          ${session.picture ?? null}, ${insertPlan}, 'Active', now())`;
-      // First creation only: welcome email (once ever, claim-flagged).
-      // Fire-and-forget so sign-in never waits on / fails from email;
-      // dormant (no claim taken) until RESEND_API_KEY is configured, so
-      // members who joined before setup stay in the Admin backlog.
-      void sendWelcomeEmailOnce(session.sub, email).catch(() => undefined);
+          ${session.picture ?? null}, ${insertPlan}, 'Active', now(), true)`;
+    }
+    // Welcome email: NEW members only. Eligibility is set at first
+    // creation above; members who already existed when the eligibility
+    // column was added default to false and are never emailed, even
+    // after Resend is switched on. Retrying on sign-in (only while an
+    // eligible member is still unsent, so no extra query otherwise)
+    // lets a post-cutoff joiner who arrived while email setup was
+    // pending receive it later; the claim flag keeps it once-only.
+    // Fire-and-forget so sign-in never waits on / fails from email.
+    const pendingRow = updated.find(
+      (row) =>
+        row.welcome_email_eligible === true && !row.welcome_email_sent_at,
+    );
+    if (updated.length === 0 || pendingRow) {
+      void sendWelcomeEmailOnce(
+        String(pendingRow?.id ?? session.sub),
+        email,
+      ).catch(() => undefined);
     }
     return { ok: true, error: null };
   } catch (error) {
@@ -285,12 +302,14 @@ export async function upsertMember(
 
 /**
  * Welcome email, exactly once per member. Claim-first: the conditional
- * UPDATE is the lock, so concurrent sign-ins / backlog runs can never
+ * UPDATE is the lock, so concurrent sign-ins can never
  * double-send. A claim older than 15 minutes with no sent stamp is
  * reclaimable (crashed sender); Resend's per-member Idempotency-Key
  * covers the crash-after-provider-accept window. Blocked members are
- * never emailed. Owner is included (he is a real member and receives
- * his own copy as proof it works).
+ * never emailed. Members who existed before the new-members-only
+ * cutoff (welcome_email_eligible = false, the column default) are
+ * never emailed either; only members created after the cutoff are
+ * eligible. The owner already existed, so he gets no copy.
  */
 export async function sendWelcomeEmailOnce(
   memberId: string,
@@ -303,7 +322,8 @@ export async function sendWelcomeEmailOnce(
   const claimed = (await sql`
     UPDATE members SET welcome_email_claimed_at = now()
     WHERE id = ${memberId} AND lower(email) = ${email.toLowerCase()}
-      AND blocked = false AND welcome_email_sent_at IS NULL
+      AND blocked = false AND welcome_email_eligible = true
+      AND welcome_email_sent_at IS NULL
       AND (welcome_email_claimed_at IS NULL
            OR welcome_email_claimed_at < now() - interval '15 minutes')
     RETURNING id`) as unknown[];
@@ -316,59 +336,6 @@ export async function sendWelcomeEmailOnce(
   await sql`UPDATE members SET welcome_email_claimed_at = NULL WHERE id = ${memberId}`;
   console.error("[postbeam] welcome email failed:", result.error);
   return { sent: false, skipped: false, error: result.error };
-}
-
-export interface WelcomeBacklog {
-  configured: boolean;
-  totalMembers: number;
-  alreadySent: number;
-  blockedSkipped: number;
-  pending: number;
-}
-
-/** Dry-run counts for the Admin welcome-email backlog (no addresses). */
-export async function welcomeEmailBacklog(): Promise<WelcomeBacklog> {
-  const sql = getSql();
-  if (!sql) return { configured: emailConfigured(), totalMembers: 0, alreadySent: 0, blockedSkipped: 0, pending: 0 };
-  await ensureMembersTable(sql);
-  const rows = (await sql`
-    SELECT
-      count(*)::int AS total,
-      count(*) FILTER (WHERE welcome_email_sent_at IS NOT NULL)::int AS sent,
-      count(*) FILTER (WHERE blocked = true AND welcome_email_sent_at IS NULL)::int AS blocked,
-      count(DISTINCT lower(email)) FILTER (WHERE blocked = false AND welcome_email_sent_at IS NULL)::int AS pending
-    FROM members`) as Array<Record<string, unknown>>;
-  const r = rows[0] ?? {};
-  return {
-    configured: emailConfigured(),
-    totalMembers: Number(r.total ?? 0),
-    alreadySent: Number(r.sent ?? 0),
-    blockedSkipped: Number(r.blocked ?? 0),
-    pending: Number(r.pending ?? 0),
-  };
-}
-
-/** Send the welcome email to every existing member who has not had it. */
-export async function sendWelcomeEmailBacklog(limit = 100): Promise<{
-  configured: boolean; attempted: number; sent: number; failed: number; skipped: number;
-}> {
-  const sql = getSql();
-  if (!sql || !emailConfigured()) {
-    return { configured: emailConfigured(), attempted: 0, sent: 0, failed: 0, skipped: 0 };
-  }
-  await ensureMembersTable(sql);
-  const rows = (await sql`
-    SELECT DISTINCT ON (lower(email)) id, lower(email) AS email
-    FROM members
-    WHERE blocked = false AND welcome_email_sent_at IS NULL
-    ORDER BY lower(email), created_at ASC
-    LIMIT ${limit}`) as Array<Record<string, unknown>>;
-  let sent = 0, failed = 0, skipped = 0;
-  for (const row of rows) {
-    const r = await sendWelcomeEmailOnce(String(row.id), String(row.email));
-    if (r.sent) sent++; else if (r.skipped) skipped++; else failed++;
-  }
-  return { configured: true, attempted: rows.length, sent, failed, skipped };
 }
 
 export function effectivePlanDetailsOf(row: {

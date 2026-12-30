@@ -14,7 +14,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     tag: "New",
     points: [
       "New members now get a welcome email from Pristine, Founder & CEO: connect your accounts, why connecting is safe (official platform login, Postbeam never sees your password), and fixes for the three common stuck points. It sends once per member, never twice, and replies go to support.",
-      "Existing members are queued for the same welcome email from Admin. Sending switches on once the email domain setup is finished; until then nobody is emailed and nobody in the queue is missed.",
+      "Welcome email is for new members only — existing members will not be emailed. Sending switches on once the email domain setup is finished; members who join before then receive it on a later sign-in after setup.",
     ],
   },
   {

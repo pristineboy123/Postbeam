@@ -1,5 +1,6 @@
 // Welcome email copy tests. Run: node scripts/test-welcome-email.mjs
 import assert from "node:assert";
+import { existsSync, readFileSync } from "node:fs";
 import {
   WELCOME_CONNECT_URL,
   WELCOME_EMAIL_SUBJECT,
@@ -37,4 +38,18 @@ check("no placeholder or fake claims", () => {
   const all = welcomeEmailText() + welcomeEmailHtml();
   assert.ok(!all.includes("[Name]") && !all.includes("Lorem"));
 });
-console.log(`\n${passed}/4 welcome email tests passed`);
+check("new members only: existing members never emailed, no backlog send", () => {
+  const db = readFileSync(new URL("../src/lib/server/db.ts", import.meta.url), "utf8");
+  const admin = readFileSync(new URL("../src/app/admin/page.tsx", import.meta.url), "utf8");
+  const changelog = readFileSync(new URL("../src/lib/changelog.ts", import.meta.url), "utf8");
+  // Existing rows default ineligible; only first creation marks eligible.
+  assert.ok(db.includes("welcome_email_eligible BOOLEAN NOT NULL DEFAULT false"));
+  assert.ok(db.includes("welcome_email_eligible)"));
+  assert.ok(db.includes("welcome_email_eligible = true"));
+  // No backlog sender, Admin card/button, or endpoint.
+  assert.ok(!db.includes("sendWelcomeEmailBacklog"));
+  assert.ok(!admin.includes("WelcomeEmailCard"));
+  assert.ok(!existsSync(new URL("../src/app/api/admin/welcome-email/route.ts", import.meta.url)));
+  assert.ok(changelog.includes("existing members will not be emailed"));
+});
+console.log(`\n${passed}/5 welcome email tests passed`);
