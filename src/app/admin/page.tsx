@@ -15,6 +15,7 @@ import {
   type PlanId,
 } from "@/lib/plan";
 import { clearLegacyOwnerUnlock, OWNER_EMAIL } from "@/lib/owner";
+import { SUPPORT_POLL_MS } from "@/lib/polling";
 import { useSession } from "@/lib/useSession";
 import { fetchSupportTickets, postSupportTicketAction, type SupportTicket, type SupportTicketCounts } from "@/lib/support";
 import { useBillingPeriod, usePlan } from "@/lib/usePlan";
@@ -477,7 +478,7 @@ export default function AdminPage() {
     if (!isAdmin) return;
     void refreshTickets();
     const onFocus = () => { void refreshTickets(); };
-    const timer = window.setInterval(onFocus, 30000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") onFocus(); }, SUPPORT_POLL_MS);
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(timer);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { X_CREDITS_POLL_MS } from "./polling";
 
 export interface XCreditHistoryEntry {
   id: string;
@@ -92,7 +93,7 @@ export function purchaseConfirmed(
  * purchases, admin adjustments and (once X launches) post deductions show
  * without a hard refresh.
  */
-export function useXCredits(pollMs = 8000) {
+export function useXCredits(pollMs = X_CREDITS_POLL_MS) {
   const [xCredits, setXCredits] = useState<XCreditsState | null>(null);
   const inFlight = useRef(false);
 

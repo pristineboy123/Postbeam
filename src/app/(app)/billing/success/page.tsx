@@ -13,6 +13,7 @@ import {
   useXCredits,
   type PendingCreditPurchase,
 } from "@/lib/useXCredits";
+import { X_CREDITS_POLL_MS } from "@/lib/polling";
 
 interface BillingStatus {
   plan?: string;
@@ -30,7 +31,7 @@ export default function BillingSuccessPage() {
   const [creditTimedOut, setCreditTimedOut] = useState(false);
   const [creditPollCycle, setCreditPollCycle] = useState(0);
   // Fast live polling while confirming a credit purchase.
-  const { xCredits, refreshXCredits } = useXCredits(creditMode ? 2500 : 30000);
+  const { xCredits, refreshXCredits } = useXCredits(creditMode ? 2500 : X_CREDITS_POLL_MS);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

@@ -42,6 +42,7 @@ import {
   useXCredits,
   type PendingCreditPurchase,
 } from "@/lib/useXCredits";
+import { X_CREDITS_PENDING_POLL_MS, X_CREDITS_POLL_MS } from "@/lib/polling";
 
 export default function BillingPage() {
   const { toast } = useToasts();
@@ -87,7 +88,7 @@ export default function BillingPage() {
   const [pendingPurchase, setPendingPurchase] = useState<PendingCreditPurchase | null>(null);
   // Live balance/history: gentle polling while visible + refresh on
   // focus/return; faster while a checkout grant is being confirmed.
-  const { xCredits, refreshXCredits } = useXCredits(pendingPurchase ? 3000 : 8000);
+  const { xCredits, refreshXCredits } = useXCredits(pendingPurchase ? X_CREDITS_PENDING_POLL_MS : X_CREDITS_POLL_MS);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is browser-only
     setPendingPurchase(loadPendingCreditPurchase());

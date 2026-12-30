@@ -15,6 +15,7 @@ import {
   type TicketCategory,
 } from "@/lib/support";
 import { useSession, GOOGLE_SIGN_IN_URL } from "@/lib/useSession";
+import { SUPPORT_POLL_MS } from "@/lib/polling";
 import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
 
@@ -185,7 +186,7 @@ export default function SupportPage() {
     if (!session.signedIn) { setTicketsLoading(false); return; }
     void refreshTickets();
     const onFocus = () => { void refreshTickets(); };
-    const timer = window.setInterval(onFocus, 30000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") onFocus(); }, SUPPORT_POLL_MS);
     window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(timer);

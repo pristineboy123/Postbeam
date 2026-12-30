@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "30 December 2026",
+    title: "Lighter background refresh",
+    tag: "Improved",
+    points: [
+      "Postbeam now checks for updates less often in the background, so it stays inside its free hosting limits: X-credit balance every minute (still instant when you return to the tab, and fast while a purchase is confirming), support and Admin tickets every minute, and your posts every 5 minutes when nothing is due — tightening to every minute around a scheduled or publishing post. Hidden tabs no longer poll.",
+      "Scheduled posts still fire on time server-side with Postbeam closed; this only slows how often an open page re-checks.",
+    ],
+  },
+  {
+    date: "30 December 2026",
     title: "CutX partner API: publish from your editor",
     tag: "New",
     points: [
