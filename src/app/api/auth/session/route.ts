@@ -55,6 +55,8 @@ export async function GET(request: NextRequest) {
       rewardUntil: member?.rewardUntil && new Date(member.rewardUntil).getTime() > Date.now() ? member.rewardUntil : null,
       grantedPlan: member?.grantedPlan && (!member.grantUntil || new Date(member.grantUntil).getTime() > Date.now()) ? member.grantedPlan : null,
       grantUntil: member?.grantedPlan && member.grantUntil && new Date(member.grantUntil).getTime() > Date.now() ? member.grantUntil : null,
+      prepaidPlan: member?.prepaidUntil && new Date(member.prepaidUntil).getTime() > Date.now() ? member.prepaidPlan : null,
+      prepaidUntil: member?.prepaidUntil && new Date(member.prepaidUntil).getTime() > Date.now() ? member.prepaidUntil : null,
       planSource: member?.planSource ?? null,
       planUntil: member?.planUntil ?? null,
       referralCode: member?.referralCode ?? null,

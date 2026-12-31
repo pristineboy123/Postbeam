@@ -124,4 +124,13 @@ check("countdown wording", () => {
   assert.equal(grantCountdown(iso(now + 60 * day), now), "about 2 months left");
 });
 
+check("NGN prepaid pass grants plan until expiry, then falls back", () => {
+  const live = resolveEffectivePlan({ paidPlan: "free", prepaidPlan: "creator", prepaidUntil: iso(now + 30 * day), now });
+  assert.equal(live.plan, "creator"); assert.equal(live.source, "prepaid");
+  const expired = resolveEffectivePlan({ paidPlan: "free", prepaidPlan: "creator", prepaidUntil: iso(now - day), now });
+  assert.equal(expired.plan, "free"); assert.equal(expired.source, "free");
+  const underPaid = resolveEffectivePlan({ paidPlan: "professional", prepaidPlan: "basic", prepaidUntil: iso(now + day), now });
+  assert.equal(underPaid.plan, "professional"); assert.equal(underPaid.source, "paid");
+});
+
 console.log(`\n${passed} plan-grant checks passed`);

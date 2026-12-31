@@ -10,12 +10,17 @@ import {
   catalogItem,
   extractAmount,
   normalizeBachsAmountUsd,
+  isRegionalCurrency,
+  ngnSku,
+  paymentMethodTypesFor,
+  REGIONAL_CURRENCIES,
   parseCreditPurchaseEvent,
+  parsePrepaidPlanEvent,
   standardSku,
   subscriptionGrantsAccess,
   verifyBachsSignature,
 } from "../src/lib/server/bachsShared.ts";
-import { amountToUsd, formatUsdInCurrency } from "../src/lib/currencyRates.ts";
+import { amountToUsd, checkoutCurrencyFor, CURRENCIES, formatUsdInCurrency } from "../src/lib/currencyRates.ts";
 import { creditPurchasePriceUsd } from "../src/lib/xCredits.ts";
 
 let passed = 0;
@@ -206,6 +211,74 @@ check("local-currency settlement amount never stored/shown as USD", () => {
   assert.equal(amountToUsd(31000, "NGN"), 20);
   assert.equal(normalizeBachsAmountUsd({ amount: 12400, currency: "NGN", kind: "invoice" }), 8);
   assert.equal(normalizeBachsAmountUsd({ amount: 8, currency: "USD", kind: "invoice" }), 8);
+});
+
+check("Nigeria NGN plan passes are one-time at exact displayed naira prices", () => {
+  const bySku = Object.fromEntries(BACHS_CATALOG.map((i) => [i.sku, i]));
+  assert.equal(bySku["basic-intro-monthly-ngn"].amount, "1600.00");
+  assert.equal(bySku["basic-monthly-ngn"].amount, "12400.00");
+  assert.equal(bySku["basic-yearly-ngn"].amount, "89300.00");
+  assert.equal(bySku["creator-monthly-ngn"].amount, "32600.00");
+  assert.equal(bySku["creator-yearly-ngn"].amount, "234400.00");
+  assert.equal(bySku["professional-monthly-ngn"].amount, "77500.00");
+  assert.equal(bySku["professional-yearly-ngn"].amount, "558000.00");
+  assert.equal(bySku["x-credits-100-ngn"].amount, "15500.00");
+  for (const item of BACHS_CATALOG.filter((i) => i.currency === "NGN")) {
+    assert.equal(item.interval, "one_time", item.sku); // NGN cannot recur on Bachs
+    // Charged naira equals the pricing-card display of the USD price.
+    assert.equal(formatUsdInCurrency(Number(item.usdAmount), "NGN"), `₦${Number(item.amount).toLocaleString("en-US")}`, item.sku);
+  }
+  assert.equal(bySku["basic-monthly-ngn"].accessDays, 30);
+  assert.equal(bySku["basic-yearly-ngn"].accessDays, 365);
+  assert.equal(ngnSku("creator-monthly"), "creator-monthly-ngn");
+  assert.equal(bySku["basic-retention-monthly-ngn"], undefined);
+});
+
+check("NGN plan pass event parses from metadata and from reference alone", () => {
+  const ref = "ngn-plan-member-123-basic-monthly-123e4567-e89b-12d3-a456-426614174000";
+  const a = parsePrepaidPlanEvent("checkout.completed", {
+    status: "completed", payment_status: "paid", reference: ref,
+    metadata: { kind: "prepaid_plan", sku: "basic-intro-monthly-ngn", member_id: "member-123", plan: "basic", period: "monthly" },
+  });
+  assert.equal(a.paid, true); assert.equal(a.plan, "basic");
+  assert.equal(a.intro, true); assert.equal(a.amountUsd, 1); assert.equal(a.reference, ref);
+  // collection.succeeded may carry no checkout metadata.
+  const b = parsePrepaidPlanEvent("collection.succeeded", { status: "SUCCEEDED", reference: ref, amount: "1600.00", currency: "NGN" });
+  assert.equal(b.isPrepaidPlan, true); assert.equal(b.plan, "basic");
+  assert.equal(b.memberId, "member-123"); assert.equal(b.accessDays, 30);
+  const c = parsePrepaidPlanEvent("checkout.completed", {
+    status: "completed", payment_status: "paid",
+    metadata: { plan: "creator", sku: "creator-monthly" },
+  });
+  assert.equal(c.isPrepaidPlan, false);
+});
+
+check("every Bachs regional currency has products at exact displayed prices", () => {
+  const codes = Object.keys(REGIONAL_CURRENCIES);
+  assert.deepEqual(codes.sort(), ["AUD","CAD","EUR","GBP","GHS","KES","MWK","NGN","RWF","TZS","UGX","XAF","XOF","ZMW"]);
+  for (const code of codes) {
+    assert.equal(isRegionalCurrency(code), true, code);
+    assert.equal(checkoutCurrencyFor(code), code, code);
+    for (const base of ["basic-intro-monthly","basic-monthly","basic-yearly","creator-monthly","creator-yearly","professional-monthly","professional-yearly","x-credits-100","x-credits-200","x-credits-500"]) {
+      const item = catalogItem(`${base}-${code.toLowerCase()}`);
+      assert.ok(item, `${base}-${code}`);
+      assert.equal(item.currency, code);
+      assert.equal(item.interval, "one_time");
+      const displayed = formatUsdInCurrency(Number(item.usdAmount), code);
+      const symbol = CURRENCIES.find((c) => c.code === code).symbol;
+      assert.equal(displayed, `${symbol}${Number(item.amount).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(Number(item.amount)) ? 0 : 2 })}`, item.sku);
+    }
+  }
+  assert.deepEqual(paymentMethodTypesFor("NGN"), ["NGN_CARD","NGN_BANK_TRANSFER","NGN_OPAY"]);
+  assert.deepEqual(paymentMethodTypesFor("GHS"), ["MOMO_GHS"]);
+  assert.deepEqual(paymentMethodTypesFor("EUR"), ["USD_CARD"]);
+  // Bachs does not collect ZAR/INR: clear USD fallback.
+  assert.equal(isRegionalCurrency("ZAR"), false);
+  assert.equal(checkoutCurrencyFor("ZAR"), "USD");
+  assert.equal(checkoutCurrencyFor("INR"), "USD");
+  const ref = "regional-plan-member-9-creator-yearly-EUR-123e4567-e89b-12d3-a456-426614174000";
+  const ev = parsePrepaidPlanEvent("collection.succeeded", { status: "SUCCEEDED", reference: ref });
+  assert.equal(ev.plan, "creator"); assert.equal(ev.period, "yearly"); assert.equal(ev.accessDays, 365);
 });
 
 console.log(`\n${passed} Bachs helper tests passed.`);

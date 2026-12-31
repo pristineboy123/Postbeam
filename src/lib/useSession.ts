@@ -16,6 +16,8 @@ export interface SessionState {
   rewardUntil?: string | null;
   grantedPlan?: string | null;
   grantUntil?: string | null;
+  prepaidPlan?: string | null;
+  prepaidUntil?: string | null;
   planSource?: string | null;
   planUntil?: string | null;
   referralCode?: string | null;

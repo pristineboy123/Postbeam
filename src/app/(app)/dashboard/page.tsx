@@ -129,12 +129,12 @@ export default function DashboardPage() {
           </button>
         </section>
       ))}
-      {(session?.planSource === "granted" || session?.planSource === "referral") && (
+      {(session?.planSource === "granted" || session?.planSource === "referral" || session?.planSource === "prepaid") && (
         <section className="mb-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.08] p-4" role="status">
           <p className="text-sm text-zinc-700 dark:text-zinc-300">
             🎉 You&apos;re on <strong>{planInfo(plan).name}</strong>
             {session.planUntil
-              ? <> until <strong>{new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</strong> ({grantCountdown(session.planUntil)}), then you return to your previous plan automatically.</>
+              ? <> until <strong>{new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</strong> ({grantCountdown(session.planUntil)}){session.planSource === "prepaid" ? <>, then pay again in Billing to renew — regional payments do not auto-renew.</> : <>, then you return to your previous plan automatically.</>}</>
               : <> — included for you, no charge.</>}
           </p>
         </section>

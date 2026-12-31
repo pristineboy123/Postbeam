@@ -150,6 +150,8 @@ export interface MemberDateFields {
   cancelAtPeriodEnd?: boolean | null;
   grantUntil?: string | null;
   grantedPlan?: string | null;
+  prepaidUntil?: string | null;
+  prepaidPlan?: string | null;
   rewardUntil?: string | null;
   rewardPlan?: string | null;
 }
@@ -180,6 +182,11 @@ export function memberPlanDateLabel(
     return subscriptionIsCancelled(member)
       ? `Ends ${formatDate(member.currentPeriodEnd)}`
       : `Renews ${formatDate(member.currentPeriodEnd)}`;
+  }
+  if (source === "prepaid") {
+    return member.prepaidUntil ?? member.currentPeriodEnd
+      ? `Paid until ${formatDate((member.prepaidUntil ?? member.currentPeriodEnd) as string)}`
+      : "Paid (naira) —";
   }
   if (source === "granted") {
     return member.grantUntil

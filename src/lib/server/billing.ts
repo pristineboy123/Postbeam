@@ -64,10 +64,18 @@ export async function billingStatusPayload(state: BillingState) {
     retentionEligible(state),
     listBillingPayments(state.memberId).catch(() => []),
   ]);
+  const prepaidActive = Boolean(
+    state.prepaidPlan && state.prepaidUntil &&
+      new Date(state.prepaidUntil).getTime() > Date.now(),
+  );
   return {
     configured: bachsConfigured(),
     environment: currentBachsEnvironment(),
-    plan: state.plan,
+    // Effective plan for success/Billing display: a live NGN pass counts.
+    plan: prepaidActive && state.plan === "free" ? state.prepaidPlan : state.plan,
+    paidPlan: state.plan,
+    prepaidPlan: prepaidActive ? state.prepaidPlan : null,
+    prepaidUntil: prepaidActive ? state.prepaidUntil : null,
     period: state.period,
     subscriptionStatus: state.subscriptionStatus,
     subscriptionAmount: state.subscriptionAmount,

@@ -7,8 +7,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  * Bachs notes that shaped this design (docs.bachs.io, checked 2026-12-22):
  * - Subscriptions are created by completing checkout for a recurring
  *   product; there is no create-subscription endpoint.
- * - Subscriptions bill USD cards only today, so Postbeam's regional prices
- *   stay display conversions and checkout charges the USD base price.
+ * - Subscriptions bill USD cards only today (docs.bachs.io payment-method
+ *   support + support article "Are naira (NGN) subscriptions supported?",
+ *   checked 2026-12-31): NGN card / bank transfer / OPay work for
+ *   ONE-TIME payments only, and a recurring NGN product is refused
+ *   (NGN_SUBSCRIPTIONS_NOT_AVAILABLE). Nigeria therefore buys a one-time
+ *   NGN "plan pass" at the exact displayed naira price; it grants the
+ *   plan for a fixed period and the member pays again to renew — Bachs
+ *   does not auto-renew it. Other regions keep USD subscriptions.
  * - Discounts/promo codes do NOT work on subscription checkouts yet
  *   (SUBSCRIPTION_DISCOUNTS_NOT_SUPPORTED). The $1 first month and the 40%
  *   retention month are therefore modelled as their own recurring
@@ -41,13 +47,18 @@ export interface CatalogItem {
   sku: string;
   name: string;
   description: string;
-  /** USD amount as a decimal string, as the Bachs API expects. */
+  /** Amount in `currency` as a decimal string, as the Bachs API expects. */
   amount: string;
+  currency: string;
+  /** Canonical USD value (history/MRR), for NGN items too. */
+  usdAmount: string;
   interval: "month" | "year" | "one_time";
   plan: PaidPlanId;
   period: BillingPeriodId;
-  kind: "standard" | "intro" | "retention" | "credits";
+  kind: "standard" | "intro" | "retention" | "credits" | "prepaid";
   credits?: number;
+  /** NGN plan pass: days of access one payment grants. */
+  accessDays?: number;
 }
 
 export const BACHS_CATALOG: CatalogItem[] = [
@@ -57,6 +68,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "Starter plan first-month offer: YouTube + TikTok posting. Renews at $8/month after the first month.",
     amount: "1.00",
+    currency: "USD",
+    usdAmount: "1.00",
     interval: "month",
     plan: "basic",
     period: "monthly",
@@ -68,6 +81,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "Starter plan with 40% off for one month. Renews at $8/month after that month.",
     amount: "4.80",
+    currency: "USD",
+    usdAmount: "4.80",
     interval: "month",
     plan: "basic",
     period: "monthly",
@@ -78,6 +93,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     name: "Postbeam Starter (monthly)",
     description: "YouTube + TikTok posting, 100 scheduled posts/month.",
     amount: "8.00",
+    currency: "USD",
+    usdAmount: "8.00",
     interval: "month",
     plan: "basic",
     period: "monthly",
@@ -89,6 +106,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "YouTube + TikTok posting, 100 scheduled posts/month. Billed yearly (40% off).",
     amount: "57.60",
+    currency: "USD",
+    usdAmount: "57.60",
     interval: "year",
     plan: "basic",
     period: "yearly",
@@ -100,6 +119,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "All 4 video platforms, unlimited scheduled posts and connected accounts.",
     amount: "21.00",
+    currency: "USD",
+    usdAmount: "21.00",
     interval: "month",
     plan: "creator",
     period: "monthly",
@@ -111,6 +132,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "All 4 video platforms, unlimited scheduled posts and connected accounts. Billed yearly (40% off).",
     amount: "151.20",
+    currency: "USD",
+    usdAmount: "151.20",
     interval: "year",
     plan: "creator",
     period: "yearly",
@@ -122,6 +145,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "All 4 video platforms plus pro features: team seats, advanced analytics, weekly report.",
     amount: "50.00",
+    currency: "USD",
+    usdAmount: "50.00",
     interval: "month",
     plan: "professional",
     period: "monthly",
@@ -133,6 +158,8 @@ export const BACHS_CATALOG: CatalogItem[] = [
     description:
       "All 4 video platforms plus pro features. Billed yearly (40% off).",
     amount: "360.00",
+    currency: "USD",
+    usdAmount: "360.00",
     interval: "year",
     plan: "professional",
     period: "yearly",
@@ -150,12 +177,98 @@ for (const pack of [
     name: `Postbeam X credits — ${pack.credits} credits`,
     description: `${pack.credits} X posting credits for Postbeam Pro (5 credits per X post). One-time purchase, no subscription.`,
     amount: pack.amount,
+    currency: "USD",
+    usdAmount: pack.amount,
     interval: "one_time",
     plan: "professional",
     period: "monthly",
     kind: "credits",
     credits: pack.credits,
   });
+}
+
+/**
+ * Regional one-time prices for every currency Bachs can price/collect
+ * (docs.bachs.io supported currencies + payment-method support, checked
+ * 2026-12-31): NGN card/bank transfer/OPay, GBP/EUR/CAD/AUD card, and
+ * mobile money in GHS/KES/TZS/UGX/RWF/MWK/ZMW/XAF/XOF. ZAR and INR are
+ * NOT collected by Bachs, so they fall back to USD checkout.
+ * Amounts are exactly the pricing-card display (USD x rate, zero-decimal
+ * currencies rounded to the nearest 100 — same as formatUsdInCurrency),
+ * e.g. Starter first month NGN 1,600 then NGN 12,400/month. Products are
+ * created automatically via the Bachs API on first checkout per currency
+ * (ensureBachsProduct) — no manual dashboard setup.
+ * Keep rates in sync with src/lib/currencyRates.ts.
+ */
+export const REGIONAL_CURRENCIES: Record<
+  string,
+  { rate: number; decimals: number; methods: string[] }
+> = {
+  NGN: { rate: 1550, decimals: 0, methods: ["NGN_CARD", "NGN_BANK_TRANSFER", "NGN_OPAY"] },
+  GBP: { rate: 0.79, decimals: 2, methods: ["USD_CARD"] },
+  EUR: { rate: 0.92, decimals: 2, methods: ["USD_CARD"] },
+  CAD: { rate: 1.36, decimals: 2, methods: ["USD_CARD"] },
+  AUD: { rate: 1.52, decimals: 2, methods: ["USD_CARD"] },
+  GHS: { rate: 15.5, decimals: 2, methods: ["MOMO_GHS"] },
+  KES: { rate: 129, decimals: 0, methods: ["MOMO_KES"] },
+  TZS: { rate: 2500, decimals: 0, methods: ["MOMO_TZS"] },
+  UGX: { rate: 3700, decimals: 0, methods: ["MOMO_UGX"] },
+  RWF: { rate: 1450, decimals: 0, methods: ["MOMO_RWF"] },
+  MWK: { rate: 1730, decimals: 0, methods: ["MOMO_MWK"] },
+  ZMW: { rate: 25, decimals: 2, methods: ["MOMO_ZMW"] },
+  XAF: { rate: 600, decimals: 0, methods: ["MOMO_XAF"] },
+  XOF: { rate: 600, decimals: 0, methods: ["MOMO_XOF"] },
+};
+
+export function isRegionalCurrency(code: string | null | undefined): boolean {
+  return Boolean(REGIONAL_CURRENCIES[String(code ?? "").toUpperCase()]);
+}
+
+export function paymentMethodTypesFor(code: string): string[] {
+  return REGIONAL_CURRENCIES[code.toUpperCase()]?.methods ?? ["USD_CARD"];
+}
+
+export function regionalSku(usdSku: string, code: string): string {
+  return `${usdSku}-${code.toLowerCase()}`;
+}
+
+export function ngnSku(usdSku: string): string {
+  return regionalSku(usdSku, "NGN");
+}
+
+/** Exact displayed regional amount for a USD price, as a decimal string. */
+export function regionalAmount(usdAmount: string, code: string): string {
+  const cfg = REGIONAL_CURRENCIES[code.toUpperCase()];
+  if (!cfg) return usdAmount;
+  const value = Number(usdAmount) * cfg.rate;
+  const rounded =
+    cfg.decimals === 0
+      ? Math.round(value / 100) * 100
+      : Math.round(value * 100) / 100;
+  return rounded.toFixed(2);
+}
+
+for (const base of [...BACHS_CATALOG]) {
+  if (base.kind === "retention") continue; // USD-subscription only
+  for (const code of Object.keys(REGIONAL_CURRENCIES)) {
+    const isCredits = base.kind === "credits";
+    BACHS_CATALOG.push({
+      sku: regionalSku(base.sku, code),
+      name: base.name,
+      description: isCredits
+        ? base.description
+        : `${base.description} One-time ${code} payment for ${base.period === "yearly" ? "one year" : "one month"} of access — pay again to renew, no auto-renewal.`,
+      amount: regionalAmount(base.usdAmount, code),
+      currency: code,
+      usdAmount: base.usdAmount,
+      interval: "one_time",
+      plan: base.plan,
+      period: base.period,
+      kind: isCredits ? "credits" : "prepaid",
+      credits: base.credits,
+      accessDays: isCredits ? undefined : base.period === "yearly" ? 365 : 30,
+    });
+  }
 }
 
 export function catalogItem(sku: string): CatalogItem | null {
@@ -250,7 +363,7 @@ export function extractAmount(data: Record<string, unknown>): number | null {
 export function creditsForAmountUsd(amount: number | null): number | null {
   if (amount == null) return null;
   for (const item of BACHS_CATALOG) {
-    if (item.kind === "credits" && Math.abs(Number(item.amount) - amount) < 0.005) {
+    if (item.kind === "credits" && item.currency === "USD" && Math.abs(Number(item.amount) - amount) < 0.005) {
       return item.credits ?? null;
     }
   }
@@ -361,7 +474,8 @@ export function parseCreditPurchaseEvent(
 // stays import-free for direct Node unit tests).
 const DISPLAY_RATES: Record<string, number> = {
   USD: 1, NGN: 1550, GBP: 0.79, EUR: 0.92, GHS: 15.5, KES: 129,
-  ZAR: 18.2, INR: 84, CAD: 1.36, AUD: 1.52,
+  ZAR: 18.2, INR: 84, CAD: 1.36, AUD: 1.52, TZS: 2500, UGX: 3700,
+  RWF: 1450, MWK: 1730, ZMW: 25, XAF: 600, XOF: 600,
 };
 
 export function normalizeBachsAmountUsd(input: {
@@ -373,8 +487,8 @@ export function normalizeBachsAmountUsd(input: {
 }): number {
   const refCredits = Number(String(input.reference ?? "").match(/x-credit-purchase-(\d+)-/)?.[1] ?? 0) || null;
   const credits = input.credits ?? refCredits;
-  const packItem = credits ? BACHS_CATALOG.find((i) => i.kind === "credits" && i.credits === credits) : undefined;
-  if (packItem) return Number(packItem.amount);
+  const packItem = credits ? BACHS_CATALOG.find((i) => i.kind === "credits" && i.currency === "USD" && i.credits === credits) : undefined;
+  if (packItem) return Number(packItem.usdAmount);
   const code = String(input.currency ?? "USD").toUpperCase();
   if (input.kind === "x_credits") {
     const converted = code !== "USD" ? input.amount / (DISPLAY_RATES[code] ?? 1)
@@ -385,4 +499,70 @@ export function normalizeBachsAmountUsd(input: {
   if (code !== "USD") return input.amount / (DISPLAY_RATES[code] ?? 1);
   if (input.amount > 1000) return input.amount / DISPLAY_RATES.NGN;
   return input.amount;
+}
+
+export interface PrepaidPlanEvent {
+  paid: boolean;
+  isPrepaidPlan: boolean;
+  plan: PaidPlanId | null;
+  period: BillingPeriodId;
+  accessDays: number;
+  amountUsd: number | null;
+  intro: boolean;
+  memberId: string | null;
+  /** Stable idempotency reference for the grant. */
+  reference: string | null;
+  reason: string;
+}
+
+/**
+ * Parse a Bachs checkout/collection event for a Nigeria NGN plan pass.
+ * collection.succeeded may not carry checkout metadata, so the reference
+ * we set at checkout (ngn-plan-<memberId>-<plan>-<period>-<uuid>) is the
+ * fallback source of plan/period/member.
+ */
+export function parsePrepaidPlanEvent(
+  type: string,
+  rawData: Record<string, unknown>,
+): PrepaidPlanEvent {
+  const data = { ...obj(rawData.checkout), ...obj(rawData.object), ...rawData };
+  const metadata = { ...obj(obj(rawData.checkout).metadata), ...obj(data.metadata) };
+  const meta = { ...obj(obj(data.charge).metadata), ...metadata };
+  const paymentStatus = (str(data.payment_status) ?? "").toLowerCase();
+  const status = (str(data.status) ?? "").toLowerCase();
+  const paid =
+    paymentStatus === "paid" || paymentStatus === "succeeded" ||
+    status === "succeeded" || status === "accepted" || status === "overpaid" ||
+    status === "completed";
+  const reference = str(data.reference) ?? str(meta.prepaid_reference);
+  const refMatch = reference?.match(
+    /^(?:ngn-plan|regional-plan)-(.+)-(basic|creator|professional)-(monthly|yearly)(?:-[A-Z]{3})?-[0-9a-f-]{36}$/,
+  );
+  const skuItem = catalogItem(str(meta.sku) ?? "");
+  const item = skuItem?.kind === "prepaid" ? skuItem : null;
+  const plan = (item?.plan ?? (refMatch?.[2] as PaidPlanId | undefined) ??
+    (["basic", "creator", "professional"].includes(String(meta.plan))
+      ? (meta.plan as PaidPlanId) : null));
+  const period: BillingPeriodId =
+    item?.period ?? (refMatch?.[3] as BillingPeriodId | undefined) ??
+    (meta.period === "yearly" ? "yearly" : "monthly");
+  const isPrepaidPlan =
+    str(meta.kind) === "prepaid_plan" || Boolean(item) || Boolean(refMatch);
+  const checkoutId = str(data.checkout_id) ?? str(data.checkout_session_id);
+  return {
+    paid,
+    isPrepaidPlan,
+    plan,
+    period,
+    accessDays: item?.accessDays ?? (period === "yearly" ? 365 : 30),
+    amountUsd: item ? Number(item.usdAmount) : null,
+    intro: (str(meta.sku) ?? "").startsWith("basic-intro-monthly-"),
+    memberId: str(meta.member_id) ?? refMatch?.[1] ?? null,
+    reference:
+      (reference?.startsWith("ngn-plan-") || reference?.startsWith("regional-plan-") ? reference : null) ??
+      (checkoutId ? `ngn-plan-checkout-${checkoutId}` : null),
+    reason: !isPrepaidPlan ? "not_prepaid_plan"
+      : !paid ? `not_paid:${paymentStatus || status || "unknown"}`
+      : !plan ? "plan_unknown" : "ok",
+  };
 }

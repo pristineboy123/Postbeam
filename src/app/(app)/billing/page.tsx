@@ -30,6 +30,7 @@ import { useSession } from "@/lib/useSession";
 import { grantCountdown } from "@/lib/planGrant";
 import { PLATFORMS } from "@/lib/types";
 import { useCurrency } from "@/lib/currency";
+import { checkoutCurrencyFor } from "@/lib/currencyRates";
 import CurrencySelector from "@/components/CurrencySelector";
 import { FEATURES, PLAN_LIMITS, planHasFeature, planHasPlatform } from "@/lib/features";
 import { platformInfo, type PlatformId } from "@/lib/types";
@@ -50,7 +51,9 @@ import { X_CREDITS_PENDING_POLL_MS, X_CREDITS_POLL_MS } from "@/lib/polling";
 
 export default function BillingPage() {
   const { toast } = useToasts();
-  const { fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
+  const { currency, fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
+  const regional = checkoutCurrencyFor(currency.code) !== "USD";
+  const usdFallback = !regional && currency.code !== "USD";
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
@@ -166,7 +169,7 @@ export default function BillingPage() {
     try {
       const res = await fetch("/api/credits/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credits }),
+        body: JSON.stringify({ credits, currency: currency.code }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         checkoutUrl?: string; error?: string; creditReference?: string; checkoutId?: string;
@@ -205,6 +208,7 @@ export default function BillingPage() {
   const hasPaidPlan = paidPlanId !== "free";
   const isPaid = hasPaidPlan;
   const grantedUntil = session?.planSource === "granted" ? session.grantUntil : null;
+  const prepaidUntil = session?.planSource === "prepaid" ? session.prepaidUntil : null;
   const planUntilLabel = session?.planUntil
     ? new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -325,7 +329,9 @@ export default function BillingPage() {
                   ? grantedUntil
                     ? `Included until ${planUntilLabel} (${grantCountdown(grantedUntil)}) — no charge for this plan`
                     : "Included for you — no charge for this plan"
-                  : session?.planSource === "referral" && planUntilLabel
+                  : session?.planSource === "prepaid" && planUntilLabel
+                    ? `Paid until ${planUntilLabel} — pay again to renew, no auto-renewal`
+                    : session?.planSource === "referral" && planUntilLabel
                     ? `Free referral reward until ${planUntilLabel}`
                     : current.pricePerMonth === 0
                   ? `${formatMoney(0)} / month`
@@ -452,22 +458,31 @@ export default function BillingPage() {
             key={plan.id}
             plan={plan}
             period={period}
-            isCurrent={plan.id === currentPlanId && period === currentPeriod}
+            isCurrent={plan.id === currentPlanId && period === currentPeriod && !prepaidUntil}
+            actionLabel={
+              prepaidUntil && plan.id === currentPlanId
+                ? `Renew ${plan.name} — extend`
+                : undefined
+            }
             onUpgrade={() =>
-              plan.id === "free" && isPaid
-                ? startCancel()
-                : setCheckoutPlan(plan)
+              plan.id === "free" && prepaidUntil
+                ? setNotice(`Your ${current.name} plan is paid until ${planUntilLabel}. It ends by itself then — nothing to cancel, and no further charge will be made.`)
+                : plan.id === "free" && isPaid
+                  ? startCancel()
+                  : setCheckoutPlan(plan)
             }
           />
         ))}
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        Prices convert automatically to your region&apos;s currency —
-        change it with the selector above. Yearly saves 40%, billed once
-        a year. X and LinkedIn are coming soon and will be included in Pro at launch;
-        X is coming soon and will be included in Pro at launch. Cancel anytime — you keep the plan until
-        the end of the paid period.
+        {regional
+          ? `Pay in ${currency.label} by ${currency.methods} — exactly the ${currency.code} price shown. Regional payments cover one month or one year and do not auto-renew; pay again in Billing to renew. `
+          : usdFallback
+            ? `Bachs does not collect ${currency.label} yet, so checkout is in USD by card (auto-renews) and ${currency.code} prices are approximate conversions. `
+            : "Prices convert automatically to your region's currency — change it with the selector above. USD subscriptions auto-renew by card. "}
+        Yearly saves 40%, billed once a year. X and LinkedIn are coming
+        soon and will be included in Pro at launch.
       </p>
 
       <section className="mt-10 overflow-x-auto rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
@@ -849,11 +864,13 @@ function PlanCard({
   period,
   isCurrent,
   onUpgrade,
+  actionLabel,
 }: {
   plan: PlanInfo;
   period: BillingPeriod;
   isCurrent: boolean;
   onUpgrade: () => void;
+  actionLabel?: string;
 }) {
   const { fmt: formatMoney } = useCurrency();
   const featured = plan.id === "creator";
@@ -969,10 +986,12 @@ function PlanCard({
           onClick={onUpgrade}
           className="mt-6 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
         >
-          Upgrade to {plan.name}
-          {period === "monthly" && plan.firstMonthPrice !== undefined
-            ? ` — ${formatMoney(plan.firstMonthPrice)} first month`
-            : ""}
+          {actionLabel ??
+            `Upgrade to ${plan.name}${
+              period === "monthly" && plan.firstMonthPrice !== undefined
+                ? ` — ${formatMoney(plan.firstMonthPrice)} first month`
+                : ""
+            }`}
         </button>
       )}
     </article>
@@ -1009,7 +1028,7 @@ function CheckoutModal({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: plan.id, period }),
+        body: JSON.stringify({ plan: plan.id, period, currency: currency.code }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string; checkoutUrl?: string; switched?: boolean;
@@ -1030,7 +1049,9 @@ function CheckoutModal({
       setPaying(false);
     }
   }
-  const { fmt: formatMoney } = useCurrency();
+  const { currency, fmt: formatMoney } = useCurrency();
+  const regional = checkoutCurrencyFor(currency.code) !== "USD";
+  const usdFallback = !regional && currency.code !== "USD";
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
   const dueToday =
     !yearly && plan.firstMonthPrice !== undefined
@@ -1090,8 +1111,8 @@ function CheckoutModal({
           )}
           <div className="flex justify-between">
             <dt className="text-zinc-600 dark:text-zinc-400">Due today</dt>
-            <dd className="font-semibold text-zinc-900 dark:text-white">
-              ${dueToday.toFixed(2)}
+              <dd className="font-semibold text-zinc-900 dark:text-white">
+              {regional ? formatMoney(dueToday) : `$${dueToday.toFixed(2)}`}
               {!yearly && plan.firstMonthPrice !== undefined && (
                 <span className="ml-1 font-normal text-zinc-500">
                   (first-month offer)
@@ -1102,8 +1123,7 @@ function CheckoutModal({
           {plan.pricePerMonth > 0 && (
             <div className="flex justify-between">
               <dt className="text-zinc-600 dark:text-zinc-400">
-                Then {formatMoney(periodPrice(plan, period))} /{" "}
-                {yearly ? "year" : "month"} from
+                {regional ? "Access until" : `Then ${formatMoney(periodPrice(plan, period))} / ${yearly ? "year" : "month"} from`}
               </dt>
               <dd className="font-medium text-zinc-900 dark:text-white">{renewalText}</dd>
             </div>
@@ -1118,17 +1138,19 @@ function CheckoutModal({
             </div>
           )}
           <div className="flex justify-between">
-            <dt className="text-zinc-600 dark:text-zinc-400">Cancel</dt>
-            <dd className="font-medium text-zinc-900 dark:text-white">Anytime</dd>
+            <dt className="text-zinc-600 dark:text-zinc-400">{regional ? "Renewal" : "Cancel"}</dt>
+            <dd className="font-medium text-zinc-900 dark:text-white">
+              {regional ? "Pay again — no auto-renewal" : "Anytime"}
+            </dd>
           </div>
         </dl>
 
         <p className="mt-4 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 text-xs leading-relaxed text-zinc-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-400">
-          You will pay on Bachs&apos; secure checkout — card, bank transfer
-          and other local methods where available. Postbeam never sees or
-          stores your card number. Subscriptions are billed in USD; prices
-          shown in other currencies are conversions, and your bank may
-          apply its own exchange rate.
+          {regional
+            ? `You will pay in ${currency.label} on Bachs' secure checkout by ${currency.methods}, exactly the ${currency.code} amount above. This covers one ${yearly ? "year" : "month"} and does not auto-renew; pay again in Billing to renew. Postbeam never sees or stores your card number.`
+            : usdFallback
+              ? `Bachs does not collect ${currency.label} yet, so this checkout is in USD by card and auto-renews; the ${currency.code} price is an approximate conversion and your bank may apply its own exchange rate. Postbeam never sees or stores your card number.`
+              : "You will pay on Bachs' secure checkout by card. Postbeam never sees or stores your card number. USD subscriptions auto-renew; prices shown in other currencies are conversions."}
         </p>
         {environment === "sandbox" && (
           <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
@@ -1160,7 +1182,9 @@ function CheckoutModal({
               ? "Sign in with Google to upgrade"
               : plan.id === "free"
                 ? "Switch to Free"
-                : `Pay $${dueToday.toFixed(2)} with Bachs`}
+                : regional
+                  ? `Pay ${formatMoney(dueToday)} with Bachs`
+                  : `Pay $${dueToday.toFixed(2)} with Bachs`}
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
           Questions? See the{" "}

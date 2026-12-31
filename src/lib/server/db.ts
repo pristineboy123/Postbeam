@@ -26,6 +26,8 @@ export interface MemberRow {
   rewardUntil: string | null;
   grantedPlan: string | null;
   grantUntil: string | null;
+  prepaidPlan: string | null;
+  prepaidUntil: string | null;
   grantGrantedAt: string | null;
   grantGrantedBy: string | null;
   planSource: PlanSource;
@@ -101,6 +103,10 @@ async function ensureMembersTable(
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_until TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_granted_at TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS grant_granted_by TEXT`;
+      // Nigeria NGN plan pass: one-time naira payment grants a fixed
+      // period (Bachs subscriptions are USD-card only, no NGN renewal).
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS prepaid_plan TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS prepaid_until TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_sent_at TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS welcome_email_claimed_at TIMESTAMPTZ`;
       // New-members-only cutoff (2026-12-30): existing rows default to
@@ -543,7 +549,9 @@ export function effectivePlanDetailsOf(row: {
   plan?: unknown; reward_plan?: unknown; reward_until?: unknown;
   rewardPlan?: unknown; rewardUntil?: unknown;
   granted_plan?: unknown; grant_until?: unknown;
-  grantedPlan?: unknown; grantUntil?: unknown; email?: unknown;
+  grantedPlan?: unknown; grantUntil?: unknown;
+  prepaid_plan?: unknown; prepaid_until?: unknown;
+  prepaidPlan?: unknown; prepaidUntil?: unknown; email?: unknown;
 }): { plan: PlanId; source: PlanSource; until: string | null } {
   const resolved = resolveEffectivePlan({
     paidPlan: row.plan,
@@ -551,6 +559,8 @@ export function effectivePlanDetailsOf(row: {
     rewardUntil: row.reward_until ?? row.rewardUntil,
     grantedPlan: row.granted_plan ?? row.grantedPlan,
     grantUntil: row.grant_until ?? row.grantUntil,
+    prepaidPlan: row.prepaid_plan ?? row.prepaidPlan,
+    prepaidUntil: row.prepaid_until ?? row.prepaidUntil,
     isOwner: String(row.email ?? "").toLowerCase() === OWNER_EMAIL.toLowerCase(),
   });
   return { plan: resolved.plan as PlanId, source: resolved.source, until: resolved.until };
@@ -565,7 +575,7 @@ export async function listMembers(): Promise<MemberRow[]> {
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
   return rows.map(mapMember);
@@ -597,6 +607,8 @@ function mapMember(row: Record<string, unknown>): MemberRow {
     grantUntil: iso(row.grant_until),
     grantGrantedAt: iso(row.grant_granted_at),
     grantGrantedBy: row.grant_granted_by ? String(row.grant_granted_by) : null,
+    prepaidPlan: row.prepaid_plan ? String(row.prepaid_plan) : null,
+    prepaidUntil: iso(row.prepaid_until),
     planSource: effectivePlanDetailsOf(row).source,
     planUntil: effectivePlanDetailsOf(row).until,
     billingPeriod: row.billing_period === "yearly" ? "yearly" : "monthly",
@@ -622,14 +634,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -1097,6 +1109,8 @@ export interface BillingState {
   paymentsCount: number;
   introUsed: boolean;
   retentionState: string;
+  prepaidPlan: string | null;
+  prepaidUntil: string | null;
 }
 
 const BILLING_SELECT = `
@@ -1104,7 +1118,7 @@ const BILLING_SELECT = `
     bachs_subscription_id, subscription_status, subscription_amount,
     current_period_end, subscription_started_at, current_period_start,
     subscription_cancelled_at, cancel_at_period_end, payments_count, intro_used,
-    retention_state
+    retention_state, prepaid_plan, prepaid_until
   FROM members`;
 
 function mapBillingState(row: Record<string, unknown>): BillingState {
@@ -1132,6 +1146,8 @@ function mapBillingState(row: Record<string, unknown>): BillingState {
     paymentsCount: Number(row.payments_count ?? 0),
     introUsed: Boolean(row.intro_used),
     retentionState: String(row.retention_state ?? "none"),
+    prepaidPlan: row.prepaid_plan ? String(row.prepaid_plan) : null,
+    prepaidUntil: isoValue(row.prepaid_until) || null,
   };
 }
 
@@ -1238,6 +1254,80 @@ export async function updateBillingState(
       retention_state = COALESCE(${update.retentionState ?? null}, retention_state)
     WHERE id = ${memberId}`;
   if (update.plan) await evaluateReferralsForInvitee(memberId).catch(() => null);
+}
+
+const PREPAID_RANK: Record<string, number> = { free: 0, basic: 1, creator: 2, professional: 3 };
+
+/**
+ * Grant/extend a Nigeria NGN plan pass from a verified Bachs payment.
+ * Idempotent on the payment reference: the billing_payments row is the
+ * claim, so duplicate webhook deliveries can never extend twice.
+ * Same plan renews from the current expiry; a higher plan starts now;
+ * a lower plan bought while a higher pass is live extends that pass
+ * (checkout blocks this, the webhook stays generous rather than lose
+ * a paid payment). Returns the new expiry, or null if already granted.
+ */
+export async function grantPrepaidPlan(input: {
+  memberId: string;
+  plan: string;
+  period: string;
+  accessDays: number;
+  reference: string;
+  amountUsd: number;
+  environment: string;
+  intro?: boolean;
+  bachsCustomerId?: string | null;
+}): Promise<string | null> {
+  const sql = getSql();
+  if (!sql) throw new Error("DATABASE_URL is not set on the server.");
+  await ensureMembersTable(sql);
+  const rows = (await sql`
+    WITH payment AS (
+      INSERT INTO billing_payments
+        (id, member_id, subscription_id, environment, kind, status, amount,
+         currency, plan, period, paid_at)
+      VALUES (${input.reference}, ${input.memberId}, NULL,
+        ${input.environment}, ${"prepaid_plan"}, ${"paid"},
+        ${input.amountUsd}, ${"USD"}, ${input.plan}, ${input.period}, now())
+      ON CONFLICT (id) DO NOTHING
+      RETURNING id
+    ), updated AS (
+      UPDATE members SET
+        prepaid_plan = CASE
+          WHEN prepaid_until > now()
+            AND COALESCE(${PREPAID_RANK[input.plan] ?? 0}, 0) <
+                CASE prepaid_plan WHEN 'basic' THEN 1 WHEN 'creator' THEN 2
+                     WHEN 'professional' THEN 3 ELSE 0 END
+          THEN prepaid_plan ELSE ${input.plan} END,
+        prepaid_until = (
+          CASE
+            WHEN prepaid_until > now()
+              AND COALESCE(${PREPAID_RANK[input.plan] ?? 0}, 0) <=
+                  CASE prepaid_plan WHEN 'basic' THEN 1 WHEN 'creator' THEN 2
+                       WHEN 'professional' THEN 3 ELSE 0 END
+            THEN prepaid_until ELSE now() END
+        ) + (${input.accessDays} || ' days')::interval,
+        billing_period = ${input.period},
+        subscription_status = 'prepaid',
+        subscription_amount = ${input.amountUsd},
+        current_period_start = now(),
+        current_period_end = (
+          CASE
+            WHEN prepaid_until > now()
+              AND COALESCE(${PREPAID_RANK[input.plan] ?? 0}, 0) <=
+                  CASE prepaid_plan WHEN 'basic' THEN 1 WHEN 'creator' THEN 2
+                       WHEN 'professional' THEN 3 ELSE 0 END
+            THEN prepaid_until ELSE now() END
+        ) + (${input.accessDays} || ' days')::interval,
+        intro_used = intro_used OR ${input.intro ?? false},
+        bachs_customer_id = COALESCE(${input.bachsCustomerId ?? null}, bachs_customer_id)
+      WHERE id = ${input.memberId} AND EXISTS (SELECT 1 FROM payment)
+      RETURNING prepaid_until
+    )
+    SELECT prepaid_until FROM updated`) as Array<Record<string, unknown>>;
+  if (!rows[0]) return null;
+  await evaluateReferralsForInvitee(input.memberId).catch(() => null);
+  return isoValue(rows[0].prepaid_until) || null;
 }
 
 export async function recordCancelReasonDb(

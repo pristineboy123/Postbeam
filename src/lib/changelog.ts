@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Pay in your regional currency",
+    tag: "New",
+    points: [
+      "Pay in your own currency: Nigeria in naira by Nigerian card, bank transfer or OPay (Starter first month ₦1,600, then ₦12,400/month), Ghana/Kenya/Tanzania/Uganda/Rwanda/Malawi/Zambia and CFA regions by mobile money, and UK/Europe/Canada/Australia by card in GBP/EUR/CAD/AUD — exactly the regional price shown, no US card and no dollar conversion. Currencies Bachs does not collect yet (like ZAR and INR) clearly fall back to USD card checkout.",
+      "Bachs auto-renews USD card subscriptions only, so a regional payment covers one month or one year and you pay again in Billing to renew (renewing early extends your plan). X credit packs can also be bought in your regional currency.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Checkout page fix",
     tag: "Improved",
     points: [

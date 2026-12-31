@@ -16,6 +16,7 @@ import {
   type PendingCreditPurchase,
 } from "@/lib/useXCredits";
 import { X_CREDITS_POLL_MS } from "@/lib/polling";
+import { useCurrency } from "@/lib/currency";
 
 interface BillingStatus {
   signedIn?: boolean;
@@ -23,6 +24,8 @@ interface BillingStatus {
   period?: string;
   subscriptionStatus?: string | null;
   subscriptionAmount?: number | null;
+  prepaidPlan?: string | null;
+  prepaidUntil?: string | null;
   environment?: string | null;
   currentPeriodEnd?: string | null;
   payments?: { kind: string; status: string; amountUsd?: number; plan: string | null; paidAt: string }[];
@@ -109,6 +112,8 @@ const planMark = (
 );
 
 export default function BillingSuccessPage() {
+  const { currency, fmt: formatMoney } = useCurrency();
+  const regional = currency.code !== "USD";
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [checks, setChecks] = useState(0);
   const [creditMode, setCreditMode] = useState<{ credits: number } | null>(null);
@@ -205,7 +210,7 @@ export default function BillingSuccessPage() {
         badge={creditConfirmed ? `${creditMode.credits} credits added` : undefined}
         rows={[
           { label: "Credits", value: creditMode.credits ? `${creditMode.credits} X credits` : "—" },
-          ...(packAmount ? [{ label: "Amount", value: money(packAmount) }] : []),
+          ...(packAmount ? [{ label: "Amount", value: regional ? formatMoney(packAmount) : money(packAmount) }] : []),
           { label: "New balance", value: xCredits ? `${xCredits.balance} credits` : "—" },
         ]}
         sandbox={xCredits?.environment === "sandbox"}
@@ -260,9 +265,11 @@ export default function BillingSuccessPage() {
     );
   }
 
+  const prepaid = Boolean(status?.prepaidPlan && status?.prepaidUntil);
   const active =
     status?.plan && status.plan !== "free" &&
-    (status.subscriptionStatus === "active" ||
+    (prepaid ||
+      status.subscriptionStatus === "active" ||
       status.subscriptionStatus === "trialing" ||
       status.subscriptionStatus === "past_due");
   const planName = active ? planInfo(status.plan as PlanId).name : null;
@@ -311,9 +318,9 @@ export default function BillingSuccessPage() {
         active
           ? [
               { label: "Plan", value: <>{planMark} {planName}{status?.period ? ` · ${status.period}` : ""}</> },
-              ...(amount ? [{ label: "Amount", value: money(amount) }] : []),
+              ...(amount ? [{ label: "Amount", value: prepaid || regional ? formatMoney(amount) : money(amount) }] : []),
               ...(nextBilling
-                ? [{ label: status?.subscriptionStatus === "past_due" ? "Current period ends" : "Next billing", value: nextBilling }]
+                ? [{ label: prepaid ? "Paid until — pay again to renew" : status?.subscriptionStatus === "past_due" ? "Current period ends" : "Next billing", value: nextBilling }]
                 : []),
             ]
           : []

@@ -9,6 +9,7 @@ import {
   extractAmount,
   normalizeBachsAmountUsd,
   parseCreditPurchaseEvent,
+  parsePrepaidPlanEvent,
   subscriptionGrantsAccess,
   verifyBachsSignature,
 } from "@/lib/server/bachsShared";
@@ -19,6 +20,7 @@ import {
   markBillingEventProcessed,
   recordBillingPayment,
   updateBillingState,
+  grantPrepaidPlan,
   addPurchasedXCredits,
   ensureProFreeXCredits,
   type BillingState,
@@ -105,7 +107,7 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
   const metadata = asObject(data.metadata);
   const sku = skuOf(data);
   const item = sku ? catalogItem(sku) : null;
-  if (item?.kind === "credits") return; // one-time pack, never a subscription
+  if (item?.kind === "credits" || item?.kind === "prepaid") return; // one-time, never a subscription
   const plan =
     asString(metadata.plan) ?? item?.plan ?? member.plan;
   const period =
@@ -223,6 +225,38 @@ async function handleInvoiceFailed(data: Json) {
 }
 
 async function handleCheckoutCompleted(type: string, data: Json) {
+  const prepaid = parsePrepaidPlanEvent(type, data);
+  if (prepaid.isPrepaidPlan) {
+    if (!prepaid.paid || !prepaid.plan || !prepaid.reference) {
+      console.warn(`[postbeam] Bachs NGN plan event not granted: ${type} ${prepaid.reason}`);
+      return;
+    }
+    const member = await findBillingMember({
+      memberId: prepaid.memberId,
+      customerId: customerIdOf(data),
+      email: customerEmailOf(data),
+    });
+    if (!member) {
+      console.warn(`[postbeam] Bachs NGN plan event not granted: ${type} member_not_found`);
+      return;
+    }
+    const until = await grantPrepaidPlan({
+      memberId: member.memberId,
+      plan: prepaid.plan,
+      period: prepaid.period,
+      accessDays: prepaid.accessDays,
+      reference: prepaid.reference,
+      amountUsd: prepaid.amountUsd ?? 0,
+      environment: currentBachsEnvironment() ?? "sandbox",
+      intro: prepaid.intro,
+      bachsCustomerId: customerIdOf(data),
+    });
+    console.info(`[postbeam] Bachs NGN plan event ${type}: ${until ? `granted until ${until}` : "already_granted"} ${prepaid.plan}/${prepaid.period}`);
+    if (prepaid.plan === "professional") {
+      await ensureProFreeXCredits(member.memberId).catch(() => false);
+    }
+    return;
+  }
   const parsed = parseCreditPurchaseEvent(type, data);
   if (parsed.isCreditPurchase) {
     if (!parsed.paid || !parsed.credits || !parsed.reference) {

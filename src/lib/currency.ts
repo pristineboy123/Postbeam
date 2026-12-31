@@ -6,7 +6,11 @@ const KEY = "postbeam-currency-v1";
 export const CURRENCY_CHANGED_EVENT = "postbeam-currency-changed";
 const COUNTRY_CURRENCY: Record<string, string> = {
   NG: "NGN", GB: "GBP", GH: "GHS", KE: "KES", ZA: "ZAR", IN: "INR", CA: "CAD", AU: "AUD",
+  TZ: "TZS", UG: "UGX", RW: "RWF", MW: "MWK", ZM: "ZMW",
+  CM: "XAF", GA: "XAF", CG: "XAF", TD: "XAF", GQ: "XAF", CF: "XAF",
+  SN: "XOF", CI: "XOF", ML: "XOF", BF: "XOF", NE: "XOF", TG: "XOF", BJ: "XOF", GW: "XOF",
   DE: "EUR", FR: "EUR", ES: "EUR", IT: "EUR", NL: "EUR", IE: "EUR", PT: "EUR", BE: "EUR", AT: "EUR", FI: "EUR", GR: "EUR",
+  PL: "EUR", SE: "EUR", DK: "EUR", NO: "EUR", CH: "EUR", CZ: "EUR", HU: "EUR", RO: "EUR", BG: "EUR", HR: "EUR", SK: "EUR", SI: "EUR", LT: "EUR", LV: "EUR", EE: "EUR", LU: "EUR", MT: "EUR", CY: "EUR",
 };
 function detect(): Currency {
   try {
@@ -19,6 +23,14 @@ function detect(): Currency {
     if (tz === "Africa/Accra" || lang.endsWith("-GH")) return CURRENCIES[4];
     if (tz === "Africa/Nairobi" || lang.endsWith("-KE")) return CURRENCIES[5];
     if (tz === "Africa/Johannesburg" || lang.endsWith("-ZA")) return CURRENCIES[6];
+    const byCode = (code: string) => CURRENCIES.find((c) => c.code === code) ?? CURRENCIES[0];
+    if (tz === "Africa/Dar_es_Salaam" || lang.endsWith("-TZ")) return byCode("TZS");
+    if (tz === "Africa/Kampala" || lang.endsWith("-UG")) return byCode("UGX");
+    if (tz === "Africa/Kigali" || lang.endsWith("-RW")) return byCode("RWF");
+    if (tz === "Africa/Blantyre" || lang.endsWith("-MW")) return byCode("MWK");
+    if (tz === "Africa/Lusaka" || lang.endsWith("-ZM")) return byCode("ZMW");
+    if (["Africa/Douala","Africa/Libreville","Africa/Brazzaville","Africa/Ndjamena","Africa/Malabo","Africa/Bangui"].includes(tz)) return byCode("XAF");
+    if (["Africa/Dakar","Africa/Abidjan","Africa/Bamako","Africa/Ouagadougou","Africa/Niamey","Africa/Lome","Africa/Porto-Novo","Africa/Bissau"].includes(tz)) return byCode("XOF");
     if (tz === "Europe/London" || lang === "en-GB") return CURRENCIES[2];
     if (tz.startsWith("Europe/")) return CURRENCIES[3];
     if (tz.startsWith("Asia/Kolkata") || lang.endsWith("-IN")) return CURRENCIES[7];

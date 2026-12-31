@@ -62,9 +62,9 @@ const SYSTEMS: {
   },
   {
     name: "Payments (Bachs)",
-    detail: "Bachs checkout and subscriptions are integrated and running in sandbox test mode while account verification completes; no real money is taken yet.",
-    label: "Connecting",
-    tone: "connecting",
+    detail: "Bachs checkout is live: regional currencies (NGN, GBP, EUR, CAD, AUD, GHS, KES, TZS, UGX, RWF, MWK, ZMW, XAF, XOF) pay locally and renew by paying again; USD subscriptions auto-renew by card.",
+    label: "Live",
+    tone: "ok",
   },
   {
     name: "Platform connections",

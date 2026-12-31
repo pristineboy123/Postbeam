@@ -133,7 +133,10 @@ export async function ensureBachsProduct(sku: string): Promise<string> {
       "GET",
       `/v1/products/${encodeURIComponent(cached)}`,
     ).then(
-      (p) => p.status !== "archived",
+      (p) =>
+        p.status !== "archived" &&
+        (!p.price?.currency || p.price.currency === item.currency) &&
+        (!p.price?.amount || Number(p.price.amount) === Number(item.amount)),
       (error) => !(error instanceof BachsApiError && (error.status === 404 || error.status === 410)),
     );
     if (usable) {
@@ -161,7 +164,7 @@ export async function ensureBachsProduct(sku: string): Promise<string> {
   const created = await bachsRequest<BachsProduct>("POST", "/v1/products", {
     name: item.name,
     description: item.description,
-    price: { price_type: "fixed", currency: "USD", amount: item.amount },
+    price: { price_type: "fixed", currency: item.currency, amount: item.amount },
     ...(item.interval === "one_time"
       ? {}
       : { billing_cycle: { interval: item.interval, frequency: 1 } }),
@@ -170,6 +173,7 @@ export async function ensureBachsProduct(sku: string): Promise<string> {
       postbeam_plan: item.plan,
       postbeam_period: item.period,
       postbeam_kind: item.kind,
+      postbeam_currency: item.currency,
       ...(item.credits ? { postbeam_credits: String(item.credits) } : {}),
     },
   });
@@ -216,6 +220,10 @@ export interface CreateCheckoutInput {
   successPath?: string;
   /** Our unique reference; returned on checkout/collection webhooks. */
   reference?: string;
+  /** Currency checkout opens in (must be priced on the product). */
+  billingCurrency?: string;
+  /** Restrict to exact Bachs payment-method corridors, e.g. NGN_CARD. */
+  paymentMethodTypes?: string[];
 }
 
 export interface CheckoutSessionResult {
@@ -266,6 +274,10 @@ export async function createBachsCheckout(
       ...(input.metadata ?? {}),
     },
   };
+  if (input.billingCurrency) body.billing_currency = input.billingCurrency;
+  if (input.paymentMethodTypes?.length) {
+    body.payment_method_types = input.paymentMethodTypes;
+  }
   // Bachs refuses localhost/private redirect URLs, even in sandbox.
   if (/^https:\/\//.test(input.siteUrl)) {
     body.success_url = `${input.siteUrl}${input.successPath ?? "/billing/success"}`;

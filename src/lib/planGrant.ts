@@ -9,7 +9,7 @@
  * owner removes it. Grants can never lower a member below their paid plan.
  */
 export type GrantPlanId = "free" | "basic" | "creator" | "professional";
-export type PlanSource = "owner" | "paid" | "granted" | "referral" | "free";
+export type PlanSource = "owner" | "paid" | "prepaid" | "granted" | "referral" | "free";
 
 const RANK: Record<GrantPlanId, number> = {
   free: 0,
@@ -67,6 +67,9 @@ export function resolveEffectivePlan(input: {
   rewardUntil?: unknown;
   grantedPlan?: unknown;
   grantUntil?: unknown;
+  /** One-time NGN plan pass (Bachs cannot auto-renew naira). */
+  prepaidPlan?: unknown;
+  prepaidUntil?: unknown;
   isOwner?: boolean;
   now?: number;
 }): EffectivePlan {
@@ -79,6 +82,18 @@ export function resolveEffectivePlan(input: {
     source: paid === "free" ? "free" : "paid",
     until: null,
   };
+
+  const prepaidUntilMs = toMs(input.prepaidUntil);
+  if (input.prepaidPlan && prepaidUntilMs > now) {
+    const prepaid = normalizeGrantPlan(input.prepaidPlan);
+    if (RANK[prepaid] > RANK[best.plan]) {
+      best = {
+        plan: prepaid,
+        source: "prepaid",
+        until: new Date(prepaidUntilMs).toISOString(),
+      };
+    }
+  }
 
   const rewardUntilMs = toMs(input.rewardUntil);
   if (input.rewardPlan && rewardUntilMs > now) {
