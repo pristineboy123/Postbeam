@@ -57,9 +57,8 @@ export async function POST(request: NextRequest) {
     currency?: string;
     provider?: string;
   };
-  // Nigeria: Paystack auto-renew by Nigerian card is the default when
-  // its keys are present; Bachs one-time (card/transfer/OPay, pay again
-  // to renew) stays an explicit choice and the fallback without keys.
+  // Nigeria plans: Paystack auto-renew only. Bachs is not offered; if
+  // Paystack keys are missing, Nigeria plan checkout is unavailable.
   const nigeriaProvider = chooseNigeriaProvider({
     currency: body.currency,
     requested: body.provider,
@@ -71,6 +70,12 @@ export async function POST(request: NextRequest) {
   // a regional payment grants a fixed period and is paid again to renew.
   // Currencies Bachs does not collect (ZAR, INR, ...) fall back to the
   // USD subscription. Currency comes from the selected display currency.
+  if (nigeriaProvider === "unavailable") {
+    return NextResponse.json(
+      { error: "Nigeria plan checkout is unavailable right now because Paystack is not configured — nothing was charged." },
+      { status: 503 },
+    );
+  }
   const regionalCurrency = isRegionalCurrency(body.currency)
     ? String(body.currency).toUpperCase()
     : null;
@@ -95,7 +100,7 @@ export async function POST(request: NextRequest) {
       );
       if (prepaidActive) {
         return NextResponse.json(
-          { error: `Your current plan is paid until ${new Date(state.prepaidUntil as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Subscribe with Paystack after it ends, or choose Bachs one-time to extend now.` },
+          { error: `Your current plan is paid until ${new Date(state.prepaidUntil as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Subscribe with Paystack after it ends.` },
           { status: 409 },
         );
       }
@@ -237,7 +242,7 @@ export async function POST(request: NextRequest) {
     }
     if (error instanceof PaystackNotConfiguredError) {
       return NextResponse.json(
-        { error: "Paystack is not configured yet — nothing was charged. You can pay one-time with Bachs instead." },
+        { error: "Nigeria plan checkout is unavailable right now because Paystack is not configured — nothing was charged." },
         { status: 503 },
       );
     }

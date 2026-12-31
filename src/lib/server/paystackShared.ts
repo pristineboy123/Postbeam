@@ -73,19 +73,18 @@ export function paystackPlanBySku(sku: string | null | undefined): PaystackPlanI
 }
 
 /**
- * Nigeria checkout routing: Paystack (auto-renew) is the default when its
- * keys are present; Bachs one-time stays available as an explicit choice
- * and is the fallback when Paystack is not configured. Other currencies
- * never use Paystack.
+ * Nigeria plan checkout routing: Paystack auto-renew only. Bachs is not
+ * offered for Nigeria plans; without Paystack keys checkout is honestly
+ * unavailable. Other currencies never use Paystack.
  */
 export function chooseNigeriaProvider(input: {
   currency: string | null | undefined;
   requested?: string | null;
   paystackConfigured: boolean;
-}): "paystack" | "bachs" | null {
+}): "paystack" | "unavailable" | null {
   if (String(input.currency ?? "").toUpperCase() !== "NGN") return null;
-  if (input.requested === "bachs") return "bachs";
-  return input.paystackConfigured ? "paystack" : "bachs";
+  void input.requested;
+  return input.paystackConfigured ? "paystack" : "unavailable";
 }
 
 /** Paystack subscription status → Postbeam subscription_status. */

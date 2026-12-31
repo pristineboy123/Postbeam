@@ -58,11 +58,11 @@ check("Nigeria prices exact, kobo correct, display matches", () => {
   assert.equal(paystackPlan("basic", "monthly").amountNgn, 12400);
 });
 
-check("Nigeria routing: Paystack default, Bachs choice/fallback", () => {
+check("Nigeria routing: Paystack only, unavailable without keys", () => {
   assert.equal(chooseNigeriaProvider({ currency: "NGN", paystackConfigured: true }), "paystack");
-  assert.equal(chooseNigeriaProvider({ currency: "NGN", requested: "bachs", paystackConfigured: true }), "bachs");
-  assert.equal(chooseNigeriaProvider({ currency: "NGN", requested: "paystack", paystackConfigured: false }), "bachs");
-  assert.equal(chooseNigeriaProvider({ currency: "NGN", paystackConfigured: false }), "bachs");
+  assert.equal(chooseNigeriaProvider({ currency: "NGN", requested: "bachs", paystackConfigured: true }), "paystack");
+  assert.equal(chooseNigeriaProvider({ currency: "NGN", requested: "paystack", paystackConfigured: false }), "unavailable");
+  assert.equal(chooseNigeriaProvider({ currency: "NGN", paystackConfigured: false }), "unavailable");
   assert.equal(chooseNigeriaProvider({ currency: "GBP", paystackConfigured: true }), null);
   assert.equal(chooseNigeriaProvider({ currency: "USD", paystackConfigured: true }), null);
 });
@@ -173,8 +173,9 @@ check("wiring: checkout default, webhook, cancel, manage, env", () => {
   }
   assert.ok(env.includes("https://www.postbeamhq.com/api/paystack/webhook"));
   const billing = read("src/app/(app)/billing/page.tsx");
-  assert.ok(billing.includes("Paystack — auto-renew"));
-  assert.ok(billing.includes("Bachs — one-time"));
+  assert.ok(billing.includes("Paystack"));
+  assert.ok(!billing.includes("Bachs — one-time"));
+  assert.ok(billing.includes("Paystack checkout unavailable"));
   const changelog = read("src/lib/changelog.ts");
   assert.ok(changelog.includes("Nigeria auto-renew with Paystack"));
 });
