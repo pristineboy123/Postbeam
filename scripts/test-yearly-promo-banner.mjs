@@ -12,6 +12,13 @@ assert.match(banner, /Save 40% when you pay yearly/);
 assert.match(banner, /from-blue-700 via-blue-600 to-sky-500/);
 assert.doesNotMatch(banner, /twelve months of credits/);
 assert.match(banner, /\/billing\?period=yearly/);
+// Phone-only compact horizontal layout; desktop (sm:) keeps original size.
+assert.match(banner, /flex items-center gap-3 p-3 sm:gap-7 sm:p-8/);
+assert.match(banner, /h-12 w-12 .*sm:h-24 sm:w-24/);
+assert.match(banner, /text-base font-extrabold leading-tight .*sm:text-3xl/);
+assert.match(banner, /hidden max-w-2xl .*sm:block/);
+assert.match(banner, /px-3 py-2 text-xs .*sm:px-6 sm:py-3\.5 sm:text-sm/);
+assert.doesNotMatch(banner, /flex-col gap-5 p-6/);
 assert.match(banner, /returnTo=\$\{encodeURIComponent\("\/billing\?period=yearly"\)\}/);
 // No dismiss X and no localStorage dismissal anywhere.
 assert.doesNotMatch(banner, /Dismiss yearly plans promotion/);
