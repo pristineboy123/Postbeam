@@ -9,4 +9,5 @@ assert.match(landing, /\/billing\?period=yearly/);
 assert.match(landing, /postbeam-yearly-promo-dismissed/);
 assert.ok(landing.indexOf("<YearlyPromoBanner") < landing.indexOf("<header"));
 assert.match(billing, /params\.get\("period"\) === "yearly"/);
+assert.match(landing, /returnTo=\$\{encodeURIComponent\("\/billing\?period=yearly"\)\}/);
 console.log("yearly promo banner tests passed");

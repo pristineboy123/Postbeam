@@ -199,7 +199,7 @@ function YearlyPromoBanner({ signedIn }: { signedIn: boolean }) {
           </p>
         </div>
         <Link
-          href={signedIn ? "/billing?period=yearly" : GOOGLE_SIGN_IN_URL}
+          href={signedIn ? "/billing?period=yearly" : `${GOOGLE_SIGN_IN_URL}?returnTo=${encodeURIComponent("/billing?period=yearly")}`}
           className="inline-flex shrink-0 items-center justify-center rounded-full bg-zinc-950 px-6 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-blue-600 sm:self-center"
         >
           Get 40% off →
