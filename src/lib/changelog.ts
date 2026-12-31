@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "New payment success page",
+    tag: "Improved",
+    points: [
+      "After paying, you now land on a proper success page: payment confirmed, your plan active, the amount and next billing date, and one tap to connect your accounts — on phone and desktop.",
+      "While Bachs is still confirming, the page says so honestly and updates itself the moment your plan or X credits land. No need to refresh, and never pay twice.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Stuck credit-purchase notice fixed",
     tag: "Improved",
     points: [

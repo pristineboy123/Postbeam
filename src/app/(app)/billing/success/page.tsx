@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PageHeader } from "@/components/ui";
-import { planInfo, type PlanId } from "@/lib/plan";
+import Image from "next/image";
+import { periodPrice, planInfo, type BillingPeriod, type PlanId } from "@/lib/plan";
 import {
   clearPendingCreditPurchase,
   creditCheckMessage,
@@ -18,12 +18,95 @@ import {
 import { X_CREDITS_POLL_MS } from "@/lib/polling";
 
 interface BillingStatus {
+  signedIn?: boolean;
   plan?: string;
   period?: string;
   subscriptionStatus?: string | null;
+  subscriptionAmount?: number | null;
   environment?: string | null;
   currentPeriodEnd?: string | null;
+  payments?: { kind: string; status: string; amountUsd?: number; plan: string | null; paidAt: string }[];
 }
+
+type Tone = "success" | "confirming" | "problem";
+
+function money(n: number) {
+  return `$${n.toFixed(2)}`;
+}
+
+/** Picked mockup (30 Dec): centred dark card, big status disc, receipt rows,
+ *  red primary action. Adapts to light theme; full-width on phones. */
+function SuccessShell(props: {
+  tone: Tone;
+  title: string;
+  subtitle: string;
+  badge?: string;
+  rows: { label: string; value: React.ReactNode }[];
+  notice?: React.ReactNode;
+  sandbox?: boolean;
+  children: React.ReactNode;
+}) {
+  const disc =
+    props.tone === "success"
+      ? "bg-emerald-500 shadow-[0_0_50px_rgba(16,185,129,0.45)]"
+      : props.tone === "confirming"
+        ? "bg-amber-500 shadow-[0_0_50px_rgba(245,158,11,0.4)]"
+        : "bg-red-600 shadow-[0_0_50px_rgba(220,38,38,0.4)]";
+  return (
+    <div className="relative mx-auto w-full max-w-xl px-1 py-2 sm:py-8">
+      <div aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-64 rounded-full bg-red-600/15 blur-3xl dark:bg-red-600/20" />
+      <section className="relative rounded-3xl border border-zinc-900/10 bg-white/90 p-5 shadow-2xl shadow-zinc-900/10 backdrop-blur sm:p-8 dark:border-white/10 dark:bg-zinc-900/90 dark:shadow-black/60">
+        <div className="flex flex-col items-center text-center">
+          <div className={`flex h-20 w-20 items-center justify-center rounded-full text-white ring-8 ring-emerald-500/10 ${disc}`}>
+            {props.tone === "success" ? (
+              <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>
+            ) : props.tone === "confirming" ? (
+              <svg viewBox="0 0 24 24" className="h-9 w-9 animate-spin" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M21 12a9 9 0 1 1-6.2-8.56" /></svg>
+            ) : (
+              <span className="text-4xl font-bold" aria-hidden>!</span>
+            )}
+          </div>
+          <h1 className="mt-6 text-3xl font-bold tracking-tight text-zinc-900 dark:text-white">{props.title}</h1>
+          <p className="mt-2 max-w-md text-sm leading-6 text-zinc-600 dark:text-zinc-400">{props.subtitle}</p>
+          {props.badge && (
+            <span className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              ✓ {props.badge}
+            </span>
+          )}
+        </div>
+        {props.rows.length > 0 && (
+          <dl className="mt-7 divide-y divide-zinc-900/8 overflow-hidden rounded-2xl border border-zinc-900/10 dark:divide-white/8 dark:border-white/10">
+            {props.rows.map((r) => (
+              <div key={r.label} className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-5">
+                <dt className="text-sm text-zinc-500 dark:text-zinc-400">{r.label}</dt>
+                <dd className="flex items-center gap-2 text-right text-sm font-semibold text-zinc-900 dark:text-white">{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {props.notice}
+        {props.sandbox && (
+          <p className="mt-4 text-center text-xs font-medium text-amber-700 dark:text-amber-300">
+            Test mode (Bachs sandbox) — no real money moved.
+          </p>
+        )}
+        <div className="mt-7 flex flex-col gap-3">{props.children}</div>
+        <p className="mt-6 border-t border-zinc-900/10 pt-4 text-center text-xs text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+          Need help? <Link href="/support" className="font-semibold underline underline-offset-2">Contact support</Link>
+        </p>
+      </section>
+      <p className="relative mt-4 text-center text-xs text-zinc-500 dark:text-zinc-500">
+        Questions about your payment? <Link href="/contact" className="underline underline-offset-2">Contact support</Link>
+      </p>
+    </div>
+  );
+}
+
+const primaryBtn = "flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-red-600/25 transition hover:bg-red-500 disabled:opacity-60";
+const secondaryBtn = "flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-900/15 px-5 py-3.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5";
+const planMark = (
+  <Image src="/postbeam-logo.jpg" alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-md object-cover ring-1 ring-zinc-900/10 dark:ring-white/10" />
+);
 
 export default function BillingSuccessPage() {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -109,87 +192,71 @@ export default function BillingSuccessPage() {
   }, []);
 
   if (creditMode) {
+    const packAmount = creditMode.credits ? creditMode.credits / 10 : null;
     return (
-      <div>
-        <PageHeader
-          title={
-            creditConfirmed
-              ? `${creditMode.credits} X credits added 🎉`
-              : "Confirming your credits…"
-          }
-          subtitle={
-            creditConfirmed
-              ? `Payment confirmed. Your new balance is ${xCredits?.balance ?? "—"} credits.`
-              : "Thanks — Bachs is confirming your payment. Your credits appear automatically the moment the confirmation lands; this page checks live, so no refresh is needed."
-          }
-        />
-        <section className="rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5">
-          {creditConfirmed ? (
-            <p className="text-sm text-zinc-700 dark:text-zinc-300">
-              Balance: <strong>{xCredits?.balance} credits</strong>. The
-              purchase is listed under Credit purchases &amp; activity in
-              Billing, and the Dashboard credits button already shows the
-              new balance.
-            </p>
-          ) : (
-            <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
+      <SuccessShell
+        tone={creditConfirmed ? "success" : "confirming"}
+        title={creditConfirmed ? "Payment successful" : "Confirming your credits…"}
+        subtitle={
+          creditConfirmed
+            ? `${creditMode.credits} X credits added to your balance.`
+            : "Bachs is confirming your payment. Your credits appear automatically the moment confirmation lands — this page checks live, no refresh needed."
+        }
+        badge={creditConfirmed ? `${creditMode.credits} credits added` : undefined}
+        rows={[
+          { label: "Credits", value: creditMode.credits ? `${creditMode.credits} X credits` : "—" },
+          ...(packAmount ? [{ label: "Amount", value: money(packAmount) }] : []),
+          { label: "New balance", value: xCredits ? `${xCredits.balance} credits` : "—" },
+        ]}
+        sandbox={xCredits?.environment === "sandbox"}
+        notice={
+          !creditConfirmed ? (
+            <p role="status" className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-800 dark:text-amber-200">
               {creditNotice
                 ? creditNotice
                 : creditTimedOut
-                  ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, open a support ticket."
-                  : `Waiting for payment confirmation from Bachs… Current balance: ${xCredits ? xCredits.balance : "—"} credits.`}
+                  ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, contact support."
+                  : "Waiting for payment confirmation from Bachs…"}
             </p>
-          )}
-          {xCredits?.environment === "sandbox" && (
-            <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-              Test mode (Bachs sandbox) — no real money moved.
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {!creditConfirmed && (
-              <button
-                type="button"
-                disabled={checkingCredits}
-                onClick={() => {
-                  setCheckingCredits(true);
-                  setCreditNotice("Checking with Bachs…");
-                  setCreditTimedOut(false);
-                  setCreditPollCycle((c) => c + 1);
-                  void (async () => {
-                    if (pending) {
-                      const result = await reconcileCreditPurchase(pending);
-                      if (result.status !== "paid" && isClearableCreditVerdict(result.status)) {
-                        clearPendingCreditPurchase();
-                        setPending(null);
-                      }
-                      setCreditNotice(creditCheckMessage(result.status, pending.credits));
-                    } else {
-                      setCreditNotice("No pending checkout to check in this browser. Your balance above is the live server balance.");
-                    }
-                    await refreshXCredits();
-                    setCheckingCredits(false);
-                  })();
-                }}
-                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
-              >
-                {checkingCredits ? "Checking…" : "Check again"}
-              </button>
-            )}
-            <Link
-              href="/billing#x-credits"
-              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
-            >
-              View credits in Billing
-            </Link>
-            <Link
-              href="/dashboard"
-              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
-            >
-              Dashboard
-            </Link>
-          </div>
-        </section>
-      </div>
+          ) : undefined
+        }
+      >
+        {!creditConfirmed && (
+          <button
+            type="button"
+            disabled={checkingCredits}
+            onClick={() => {
+              setCheckingCredits(true);
+              setCreditNotice("Checking with Bachs…");
+              setCreditTimedOut(false);
+              setCreditPollCycle((c) => c + 1);
+              void (async () => {
+                if (pending) {
+                  const result = await reconcileCreditPurchase(pending);
+                  if (result.status !== "paid" && isClearableCreditVerdict(result.status)) {
+                    clearPendingCreditPurchase();
+                    setPending(null);
+                  }
+                  setCreditNotice(creditCheckMessage(result.status, pending.credits));
+                } else {
+                  setCreditNotice("No pending checkout to check in this browser. Your balance above is the live server balance.");
+                }
+                await refreshXCredits();
+                setCheckingCredits(false);
+              })();
+            }}
+            className={primaryBtn}
+          >
+            {checkingCredits ? "Checking…" : "Check again"}
+          </button>
+        )}
+        <Link href="/billing#x-credits" className={creditConfirmed ? primaryBtn : secondaryBtn}>
+          View credits in Billing <span aria-hidden>→</span>
+        </Link>
+        <Link href="/dashboard" className={secondaryBtn}>
+          Go to dashboard <span aria-hidden>→</span>
+        </Link>
+      </SuccessShell>
     );
   }
 
@@ -198,56 +265,77 @@ export default function BillingSuccessPage() {
     (status.subscriptionStatus === "active" ||
       status.subscriptionStatus === "trialing" ||
       status.subscriptionStatus === "past_due");
-  const planName = active
-    ? planInfo(status.plan as PlanId).name
+  const planName = active ? planInfo(status.plan as PlanId).name : null;
+  const signedOut = status !== null && status.signedIn === false;
+  const failed = !active && !signedOut && checks > 20;
+  // Real amount: latest recorded payment for this plan, else the
+  // subscription amount, else the plan's period price. Never invented
+  // beyond the published price when no payment row exists yet.
+  const latestPayment = status?.payments?.find(
+    (pay) => pay.plan === status.plan && (pay.amountUsd ?? 0) > 0,
+  );
+  const amount = active
+    ? latestPayment?.amountUsd ??
+      status?.subscriptionAmount ??
+      periodPrice(planInfo(status.plan as PlanId), (status.period as BillingPeriod) ?? "monthly")
+    : null;
+  const nextBilling = status?.currentPeriodEnd
+    ? new Date(status.currentPeriodEnd).toLocaleDateString(undefined, {
+        day: "numeric", month: "short", year: "numeric",
+      })
     : null;
 
   return (
-    <div>
-      <PageHeader
-        title={active ? `You're on ${planName} 🎉` : "Activating your plan…"}
-        subtitle={
-          active
-            ? "Payment confirmed. Your new plan is active now."
-            : "Thanks — Bachs is confirming your payment. This usually takes a few seconds; your plan activates automatically."
-        }
-      />
-      <section className="rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5">
-        {active ? (
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">
-            {planName} · {status?.period} billing
-            {status?.currentPeriodEnd
-              ? ` · renews ${new Date(status.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}`
-              : ""}
-            . Connect your platforms and start beaming.
+    <SuccessShell
+      tone={active ? "success" : signedOut || failed ? "problem" : "confirming"}
+      title={
+        active
+          ? "Payment successful"
+          : signedOut
+            ? "Sign in to see your plan"
+            : failed
+              ? "Still confirming your payment"
+              : "Activating your plan…"
+      }
+      subtitle={
+        active
+          ? `Your ${planName} plan is active`
+          : signedOut
+            ? "Your payment may already be confirmed — sign in with the account you paid with and your plan will show here."
+            : failed
+              ? "Bachs has not confirmed yet. Your plan activates automatically when it does — please do not pay again. Check Billing in a few minutes, or contact support."
+              : "Bachs is confirming your payment. This usually takes a few seconds; your plan activates automatically."
+      }
+      badge={active ? `${planName} plan active` : undefined}
+      rows={
+        active
+          ? [
+              { label: "Plan", value: <>{planMark} {planName}{status?.period ? ` · ${status.period}` : ""}</> },
+              ...(amount ? [{ label: "Amount", value: money(amount) }] : []),
+              ...(nextBilling
+                ? [{ label: status?.subscriptionStatus === "past_due" ? "Current period ends" : "Next billing", value: nextBilling }]
+                : []),
+            ]
+          : []
+      }
+      sandbox={status?.environment === "sandbox"}
+      notice={
+        !active && !signedOut && !failed ? (
+          <p role="status" className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-800 dark:text-amber-200">
+            Waiting for payment confirmation from Bachs…
           </p>
-        ) : (
-          <p className="text-sm text-zinc-700 dark:text-zinc-300">
-            {checks > 10
-              ? "Still confirming. If this does not update in a minute, check the Billing page — or open a support ticket and we will sort it out. Do not pay again."
-              : "Waiting for payment confirmation from Bachs…"}
-          </p>
-        )}
-        {status?.environment === "sandbox" && (
-          <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
-            Test mode (Bachs sandbox) — no real money moved.
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href="/accounts"
-            className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
-          >
-            Connect platforms
-          </Link>
-          <Link
-            href="/billing"
-            className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
-          >
-            View billing
-          </Link>
-        </div>
-      </section>
-    </div>
+        ) : undefined
+      }
+    >
+      <Link href="/accounts" className={primaryBtn}>
+        Connect your accounts <span aria-hidden>→</span>
+      </Link>
+      <Link href="/dashboard" className={secondaryBtn}>
+        Go to dashboard <span aria-hidden>→</span>
+      </Link>
+      <Link href="/billing" className="text-center text-sm font-semibold text-zinc-600 underline underline-offset-4 dark:text-zinc-300">
+        View billing
+      </Link>
+    </SuccessShell>
   );
 }

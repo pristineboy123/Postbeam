@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read=(p)=>readFileSync(new URL(p,import.meta.url),"utf8");
+const s=read("../src/app/(app)/billing/success/page.tsx");
+const cl=read("../src/lib/changelog.ts");
+let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
+ok(s.includes("Payment successful")&&s.includes("plan active"),"mockup heading + badge");
+ok(s.includes("Connect your accounts")&&s.includes("Go to dashboard"),"primary/secondary actions");
+ok(s.includes("Next billing")&&s.includes("currentPeriodEnd"),"real next billing");
+ok(s.includes("latestPayment?.amountUsd")&&s.includes("subscriptionAmount"),"real amount sources");
+ok(s.includes("Activating your plan")&&s.includes("do not pay again"),"confirming honest");
+ok(s.includes("Sign in to see your plan"),"signed-out honest");
+ok(s.includes("X credits added")&&s.includes("Check again"),"credits variant kept");
+ok(s.includes("max-w-xl")&&s.includes("sm:p-8"),"responsive phone/web");
+ok(cl.includes("New payment success page"),"changelog");
+console.log(`billing success tests ${n}/${n} pass`);
