@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const landing = readFileSync("src/app/(marketing)/page.tsx", "utf8");
+const billing = readFileSync("src/app/(app)/billing/page.tsx", "utf8");
+assert.match(landing, /Save 40% when you pay yearly/);
+assert.match(landing, /from-blue-700 via-blue-600 to-sky-500/);
+assert.doesNotMatch(landing, /twelve months of credits/);
+assert.match(landing, /\/billing\?period=yearly/);
+assert.match(landing, /postbeam-yearly-promo-dismissed/);
+assert.ok(landing.indexOf("<YearlyPromoBanner") < landing.indexOf("<header"));
+assert.match(billing, /params\.get\("period"\) === "yearly"/);
+console.log("yearly promo banner tests passed");

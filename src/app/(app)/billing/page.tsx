@@ -64,7 +64,9 @@ export default function BillingPage() {
   const [notice, setNotice] = useState("");
   const [lockedPlatform, setLockedPlatform] = useState<PlatformId | null>(null);
   useEffect(() => {
-    const locked = new URLSearchParams(window.location.search).get("locked");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("period") === "yearly") setPeriod("yearly");
+    const locked = params.get("locked");
     if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook" || locked === "linkedin") {
       setLockedPlatform(locked);
     }

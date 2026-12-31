@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Save 40% with yearly plans",
+    tag: "New",
+    points: [
+      "A blue yearly-plans banner now sits at the top of the homepage: pay yearly and save 40% with one payment for the whole year. The Get 40% off button opens Billing with yearly already selected, and you can dismiss the banner with the ✕.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Colour-coded Dashboard cards",
     tag: "Improved",
     points: [
