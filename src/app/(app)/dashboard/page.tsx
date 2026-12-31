@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { EmptyState, PostCard, StatCard } from "@/components/ui";
 import Avatar from "@/components/Avatar";
+import YearlyPromoBanner from "@/components/YearlyPromoBanner";
 import { deletePost } from "@/lib/store";
 import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
@@ -280,6 +281,12 @@ export default function DashboardPage() {
           accent="sky"
         />
       </section>
+
+      <YearlyPromoBanner
+        signedIn
+        dismissKey="postbeam-yearly-promo-dashboard-dismissed"
+        className="mt-6"
+      />
 
       <section className="mt-6 rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
