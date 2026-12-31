@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Professional feature icons",
+    tag: "Improved",
+    points: [
+      "The homepage feature cards now use polished, detailed icons in Postbeam red — upload, scheduling, calendar, platforms, best-time suggestions, hashtags and your weekly view — instead of plain text symbols, in light and dark mode.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Save 40% with yearly plans",
     tag: "New",
     points: [

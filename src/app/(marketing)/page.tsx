@@ -13,6 +13,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import PlatformIcon from "@/components/PlatformIcon";
 import PosterVideo from "@/components/PosterVideo";
 import YearlyPromoBanner from "@/components/YearlyPromoBanner";
+import FeatureIcon, { type FeatureIconName } from "@/components/FeatureIcon";
 import { PLATFORMS, type PlatformId } from "@/lib/types";
 import { GOOGLE_SIGN_IN_URL, signOut, useSession } from "@/lib/useSession";
 
@@ -157,17 +158,17 @@ const FEATURES = [
   {
     title: "Upload once",
     text: "One video file, one title, one caption. Postbeam prepares it for every platform you pick.",
-    icon: "⬆",
+    icon: "upload" as FeatureIconName,
   },
   {
     title: "Schedule or post instantly",
     text: "Send it live right now, or set the exact date and time and let your queue handle the rest.",
-    icon: "◷",
+    icon: "schedule" as FeatureIconName,
   },
   {
     title: "One calendar for everything",
     text: "See your whole week across YouTube, TikTok, Instagram and Facebook in a single view — X and LinkedIn coming soon.",
-    icon: "▦",
+    icon: "calendar" as FeatureIconName,
   },
 ];
 
@@ -255,22 +256,22 @@ const BENEFITS = [
   {
     title: "4 platforms, one upload",
     text: "YouTube, TikTok, Instagram and Facebook from a single video, title and caption — instead of re-uploading the same Short four times. X and LinkedIn are coming soon.",
-    icon: "✦",
+    icon: "platforms" as FeatureIconName,
   },
   {
     title: "Best-time suggestions",
     text: "Beam suggests when to post using each platform's peak scrolling windows, your own posting rhythm, and your timezone — and keeps new posts from clashing with ones already queued.",
-    icon: "◷",
+    icon: "best-time" as FeatureIconName,
   },
   {
     title: "Title & hashtag suggestions",
     text: "Stuck on a title? Postbeam drafts hook-style title options and topic hashtags from your video and caption, which you can edit before anything goes out.",
-    icon: "#",
+    icon: "hashtags" as FeatureIconName,
   },
   {
     title: "One calendar for your whole week",
     text: "Every scheduled and posted video across all your platforms in a single view, so gaps and double-posts are obvious before your audience notices.",
-    icon: "▦",
+    icon: "week" as FeatureIconName,
   },
 ];
 
@@ -520,15 +521,10 @@ export default function LandingPage() {
           {FEATURES.map((feature, i) => (
             <article
               key={feature.title}
-              className="fade-up rounded-3xl border border-zinc-900/10 bg-white/60 p-6 transition hover:border-red-500/40 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+              className="fade-up group rounded-3xl border border-zinc-900/10 bg-white/60 p-6 transition hover:border-red-500/40 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
               style={{ animationDelay: `${0.7 + i * 0.1}s` }}
             >
-              <span
-                aria-hidden
-                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-600/15 text-lg text-red-600 ring-1 ring-red-500/30 dark:text-red-400"
-              >
-                {feature.icon}
-              </span>
+              <FeatureIcon name={feature.icon} />
               <h2 className="mt-4 text-lg font-semibold text-zinc-900 dark:text-white">
                 {feature.title}
               </h2>
@@ -551,14 +547,9 @@ export default function LandingPage() {
             {BENEFITS.map((benefit) => (
               <article
                 key={benefit.title}
-                className="rounded-3xl border border-zinc-900/10 bg-white/60 p-6 transition hover:border-red-500/40 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+                className="group rounded-3xl border border-zinc-900/10 bg-white/60 p-6 transition hover:border-red-500/40 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
               >
-                <span
-                  aria-hidden
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-600/15 text-lg text-red-600 ring-1 ring-red-500/30 dark:text-red-400"
-                >
-                  {benefit.icon}
-                </span>
+                <FeatureIcon name={benefit.icon} />
                 <h3 className="mt-4 text-lg font-semibold text-zinc-900 dark:text-white">
                   {benefit.title}
                 </h3>
