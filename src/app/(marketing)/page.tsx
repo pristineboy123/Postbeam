@@ -379,7 +379,7 @@ export default function LandingPage() {
       </div>
 
       <div className="relative mx-auto w-full max-w-7xl px-5 pb-16 pt-14 sm:px-8 sm:pt-20">
-        <YearlyPromoBanner signedIn={Boolean(session?.signedIn)} />
+        <YearlyPromoBanner session={session} />
         <Suspense fallback={null}>
           <ReferralBanner />
           <AuthBanner />

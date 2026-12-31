@@ -282,11 +282,7 @@ export default function DashboardPage() {
         />
       </section>
 
-      <YearlyPromoBanner
-        signedIn
-        dismissKey="postbeam-yearly-promo-dashboard-dismissed"
-        className="mt-6"
-      />
+      <YearlyPromoBanner session={session} className="mt-6" />
 
       <section className="mt-6 rounded-2xl border border-amber-400/25 bg-amber-400/[0.06] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
