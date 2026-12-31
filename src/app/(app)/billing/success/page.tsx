@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui";
 import { planInfo, type PlanId } from "@/lib/plan";
 import {
   clearPendingCreditPurchase,
+  creditCheckMessage,
+  isClearableCreditVerdict,
   loadPendingCreditPurchase,
   purchaseConfirmed,
   reconcileCreditPurchase,
@@ -30,6 +32,8 @@ export default function BillingSuccessPage() {
   const [pending, setPending] = useState<PendingCreditPurchase | null>(null);
   const [creditTimedOut, setCreditTimedOut] = useState(false);
   const [creditPollCycle, setCreditPollCycle] = useState(0);
+  const [creditNotice, setCreditNotice] = useState("");
+  const [checkingCredits, setCheckingCredits] = useState(false);
   // Fast live polling while confirming a credit purchase.
   const { xCredits, refreshXCredits } = useXCredits(creditMode ? 2500 : X_CREDITS_POLL_MS);
 
@@ -59,7 +63,16 @@ export default function BillingSuccessPage() {
   useEffect(() => {
     if (!creditMode || creditConfirmed || !pending?.checkoutId) return;
     let cancelled = false;
-    const run = () => void reconcileCreditPurchase(pending).then(() => { if (!cancelled) void refreshXCredits(); });
+    const run = () => void reconcileCreditPurchase(pending).then((result) => {
+      if (cancelled) return;
+      if (result.status !== "paid" && isClearableCreditVerdict(result.status)) {
+        clearPendingCreditPurchase();
+        setPending(null);
+        setCreditNotice(creditCheckMessage(result.status, pending.credits));
+        setCreditTimedOut(true);
+      }
+      void refreshXCredits();
+    });
     run();
     const timer = setInterval(run, 6000);
     const stop = setTimeout(() => clearInterval(timer), 120000);
@@ -120,9 +133,11 @@ export default function BillingSuccessPage() {
             </p>
           ) : (
             <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
-              {creditTimedOut
-                ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, open a support ticket."
-                : `Waiting for payment confirmation from Bachs… Current balance: ${xCredits ? xCredits.balance : "—"} credits.`}
+              {creditNotice
+                ? creditNotice
+                : creditTimedOut
+                  ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, open a support ticket."
+                  : `Waiting for payment confirmation from Bachs… Current balance: ${xCredits ? xCredits.balance : "—"} credits.`}
             </p>
           )}
           {xCredits?.environment === "sandbox" && (
@@ -134,14 +149,30 @@ export default function BillingSuccessPage() {
             {!creditConfirmed && (
               <button
                 type="button"
+                disabled={checkingCredits}
                 onClick={() => {
+                  setCheckingCredits(true);
+                  setCreditNotice("Checking with Bachs…");
                   setCreditTimedOut(false);
                   setCreditPollCycle((c) => c + 1);
-                  void refreshXCredits();
+                  void (async () => {
+                    if (pending) {
+                      const result = await reconcileCreditPurchase(pending);
+                      if (result.status !== "paid" && isClearableCreditVerdict(result.status)) {
+                        clearPendingCreditPurchase();
+                        setPending(null);
+                      }
+                      setCreditNotice(creditCheckMessage(result.status, pending.credits));
+                    } else {
+                      setCreditNotice("No pending checkout to check in this browser. Your balance above is the live server balance.");
+                    }
+                    await refreshXCredits();
+                    setCheckingCredits(false);
+                  })();
                 }}
-                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500"
+                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:opacity-60"
               >
-                Check again
+                {checkingCredits ? "Checking…" : "Check again"}
               </button>
             )}
             <Link

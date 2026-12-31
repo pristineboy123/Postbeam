@@ -35,11 +35,15 @@ import { FEATURES, PLAN_LIMITS, planHasFeature, planHasPlatform } from "@/lib/fe
 import { platformInfo, type PlatformId } from "@/lib/types";
 import {
   clearPendingCreditPurchase,
-  loadPendingCreditPurchase,
+  creditCheckMessage,
+  isClearableCreditVerdict,
+  isPendingCreditStale,
+  loadPendingCreditPurchaseState,
   purchaseConfirmed,
   reconcileCreditPurchase,
   savePendingCreditPurchase,
   useXCredits,
+  type CreditReconcileResult,
   type PendingCreditPurchase,
 } from "@/lib/useXCredits";
 import { X_CREDITS_PENDING_POLL_MS, X_CREDITS_POLL_MS } from "@/lib/polling";
@@ -86,24 +90,67 @@ export default function BillingPage() {
   const [referral, setReferral] = useState<{ link: string | null; invitedCount: number; earnedCount: number } | null>(null);
   const [buyingCredits, setBuyingCredits] = useState<number | null>(null);
   const [pendingPurchase, setPendingPurchase] = useState<PendingCreditPurchase | null>(null);
+  const [checkingCredits, setCheckingCredits] = useState(false);
+  const [creditNotice, setCreditNotice] = useState("");
   // Live balance/history: gentle polling while visible + refresh on
   // focus/return; faster while a checkout grant is being confirmed.
   const { xCredits, refreshXCredits } = useXCredits(pendingPurchase ? X_CREDITS_PENDING_POLL_MS : X_CREDITS_POLL_MS);
   useEffect(() => {
+    const { pending, stale } = loadPendingCreditPurchaseState();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is browser-only
-    setPendingPurchase(loadPendingCreditPurchase());
+    setPendingPurchase(pending);
+    if (stale) setCreditNotice(creditCheckMessage("stale", stale.credits));
   }, []);
+  // Every verdict gets visible feedback; clearable verdicts remove the
+  // banner and leave the explanation behind as a notice.
+  function applyCreditVerdict(pending: PendingCreditPurchase, result: CreditReconcileResult) {
+    if (isClearableCreditVerdict(result.status)) {
+      clearPendingCreditPurchase();
+      setPendingPurchase(null);
+      setCreditNotice(creditCheckMessage(result.status, pending.credits));
+    } else {
+      setCreditNotice(creditCheckMessage(result.status, pending.credits));
+    }
+    void refreshXCredits();
+  }
+  async function checkPendingCredits() {
+    if (!pendingPurchase || checkingCredits) return;
+    setCheckingCredits(true);
+    setCreditNotice("Checking with Bachs…");
+    try {
+      applyCreditVerdict(pendingPurchase, await reconcileCreditPurchase(pendingPurchase));
+    } finally {
+      setCheckingCredits(false);
+    }
+  }
   useEffect(() => {
-    if (!pendingPurchase?.checkoutId) return;
+    if (!pendingPurchase) return;
     let cancelled = false;
-    void reconcileCreditPurchase(pendingPurchase).then((verdict) => {
-      if (cancelled) return;
-      if (verdict === "abandoned") { clearPendingCreditPurchase(); setPendingPurchase(null); }
-      else void refreshXCredits();
+    void reconcileCreditPurchase(pendingPurchase).then((result) => {
+      if (!cancelled) applyCreditVerdict(pendingPurchase, result);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per pending purchase
-  }, [pendingPurchase?.checkoutId]);
+  }, [pendingPurchase?.checkoutId, pendingPurchase?.startedAt]);
+  // A banner left open past its lifetime, or created in sandbox before
+  // payments went live, clears itself with a message.
+  useEffect(() => {
+    if (!pendingPurchase) return;
+    const clearStale = () => {
+      const envMismatch =
+        pendingPurchase.environment &&
+        xCredits?.environment &&
+        pendingPurchase.environment !== xCredits.environment;
+      if (isPendingCreditStale(pendingPurchase) || envMismatch) {
+        clearPendingCreditPurchase();
+        setPendingPurchase(null);
+        setCreditNotice(creditCheckMessage("stale", pendingPurchase.credits));
+      }
+    };
+    clearStale();
+    const timer = setInterval(clearStale, 30_000);
+    return () => clearInterval(timer);
+  }, [pendingPurchase, xCredits?.environment]);
   useEffect(() => {
     if (pendingPurchase && purchaseConfirmed(xCredits, pendingPurchase)) {
       clearPendingCreditPurchase();
@@ -131,6 +178,7 @@ export default function BillingPage() {
         checkoutId: data.checkoutId ?? null,
         balanceBefore: xCredits?.balance ?? null,
         startedAt: Date.now(),
+        environment: xCredits?.environment ?? billing?.environment ?? null,
       });
       window.location.href = data.checkoutUrl;
     } catch (e) {
@@ -583,8 +631,14 @@ export default function BillingPage() {
           <p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-800 dark:text-amber-200">
             ⏳ Confirming your {pendingPurchase.credits}-credit purchase with Bachs…
             Your balance updates here automatically the moment it lands — no refresh needed, and please do not pay again.{" "}
-            <button type="button" className="font-semibold underline" onClick={() => void reconcileCreditPurchase(pendingPurchase).then(() => refreshXCredits())}>Check now</button>{" "}
-            <button type="button" className="underline" onClick={() => { clearPendingCreditPurchase(); setPendingPurchase(null); }}>Dismiss</button>
+            <button type="button" disabled={checkingCredits} className="font-semibold underline disabled:opacity-60" onClick={() => void checkPendingCredits()}>{checkingCredits ? "Checking…" : "Check now"}</button>{" "}
+            <button type="button" disabled={checkingCredits} className="underline disabled:opacity-60" onClick={() => { clearPendingCreditPurchase(); setPendingPurchase(null); setCreditNotice("Pending notice dismissed. Your credit balance is unchanged — if a real payment confirms later, the credits will still appear here automatically."); }}>Dismiss</button>
+          </p>
+        )}
+        {creditNotice && (
+          <p role="status" className="mt-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-800 dark:text-emerald-200">
+            {creditNotice}{" "}
+            <button type="button" className="underline" onClick={() => setCreditNotice("")}>OK</button>
           </p>
         )}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">

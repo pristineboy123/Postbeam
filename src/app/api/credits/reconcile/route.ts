@@ -30,6 +30,16 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const code = error instanceof BachsApiError ? `bachs_${error.status}` : "bachs_unreachable";
     console.warn(`[postbeam] credit reconcile lookup failed: ${code}`);
+    // Not found in the CURRENT environment: typically a sandbox checkout
+    // created before the live key swap. It can never confirm now, so tell
+    // the client to clear the pending banner instead of retrying forever.
+    if (error instanceof BachsApiError && (error.status === 404 || error.status === 410)) {
+      return NextResponse.json({
+        status: "stale",
+        error: "This checkout was created in test mode and cannot be confirmed now that payments are live.",
+        environment: currentBachsEnvironment(),
+      });
+    }
     return NextResponse.json({ status: "unknown", error: "Could not check with Bachs yet." }, { status: 502 });
   }
   const status = String(session.status ?? "").toLowerCase();

@@ -9,6 +9,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "31 December 2026",
+    title: "Stuck credit-purchase notice fixed",
+    tag: "Improved",
+    points: [
+      "If an old test-mode X-credit checkout was still showing \u201cConfirming your purchase\u201d in Billing after payments went live, it now clears itself with a clear message — your balance is unchanged and nothing was charged for it.",
+      "\u201cCheck now\u201d always answers now: checking, confirmed, still confirming, or cleared, instead of appearing to do nothing. Dismiss also confirms the notice is gone.",
+    ],
+  },
+  {
     date: "30 December 2026",
     title: "Live payments launch: plans reset to Free",
     tag: "Improved",
