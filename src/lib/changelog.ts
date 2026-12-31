@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Checkout page fix",
+    tag: "Improved",
+    points: [
+      "Fixed the Bachs payment page showing “Something went wrong” for accounts whose saved payment record came from the old test mode: checkout now checks the saved record exists in live mode and uses your email instead if it does not, so the payment page loads normally. Nothing was charged by the broken page.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Professional feature icons",
     tag: "Improved",
     points: [

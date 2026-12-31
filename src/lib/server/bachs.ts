@@ -126,8 +126,21 @@ export async function ensureBachsProduct(sku: string): Promise<string> {
 
   const cached = await getCachedBachsProduct(env, sku).catch(() => null);
   if (cached) {
-    productCache.set(cacheKey, cached);
-    return cached;
+    // A cached product could have been archived/deleted in Bachs;
+    // checkout for it would fail on the hosted page. Verify, and
+    // fall through to find/create a fresh one if it is gone.
+    const usable = await bachsRequest<BachsProduct>(
+      "GET",
+      `/v1/products/${encodeURIComponent(cached)}`,
+    ).then(
+      (p) => p.status !== "archived",
+      (error) => !(error instanceof BachsApiError && (error.status === 404 || error.status === 410)),
+    );
+    if (usable) {
+      productCache.set(cacheKey, cached);
+      return cached;
+    }
+    console.warn(`[postbeam] cached Bachs product for ${sku} unusable; recreating`);
   }
 
   // Listing needs products:read; a write-only key gets a 403 here.
@@ -214,10 +227,35 @@ export async function createBachsCheckout(
   input: CreateCheckoutInput,
 ): Promise<CheckoutSessionResult> {
   const productId = await ensureBachsProduct(input.sku);
+  // A stored customer id may be from the sandbox era (the owner was
+  // exempt from the live-launch reset, so his sandbox customer id
+  // survived). Sandbox and live data are isolated: handing Bachs a
+  // customer_id that does not exist in the current environment can
+  // create a session whose hosted page then crashes with
+  // "Something went wrong". Verify it exists here; if not, fall back
+  // to email so Bachs creates/matches the live customer.
+  let customerId = input.bachsCustomerId;
+  if (customerId) {
+    const exists = await bachsRequest<Record<string, unknown>>(
+      "GET",
+      `/v1/customers/${encodeURIComponent(customerId)}`,
+    ).then(
+      () => true,
+      (error) => {
+        if (error instanceof BachsApiError && (error.status === 404 || error.status === 410)) return false;
+        // Scope/other errors: don't block checkout on the check itself.
+        return true;
+      },
+    );
+    if (!exists) {
+      console.warn("[postbeam] stored Bachs customer not found in current environment; using email for checkout");
+      customerId = null;
+    }
+  }
   const body: Record<string, unknown> = {
     product_cart: [{ product_id: productId, quantity: 1 }],
-    customer: input.bachsCustomerId
-      ? { customer_id: input.bachsCustomerId }
+    customer: customerId
+      ? { customer_id: customerId }
       : { email: input.email, name: input.name || undefined },
     reference: (input.reference ?? `postbeam-${input.memberId}-${Date.now()}`).slice(0, 128),
     metadata: {
