@@ -112,19 +112,62 @@ export function StatusBadge({ status, partial = false }: { status: PostStatus; p
   );
 }
 
+const STAT_ACCENTS = {
+  amber: {
+    card: "border-t-amber-400/70 dark:border-t-amber-400/60",
+    label:
+      "bg-amber-400/15 text-amber-800 ring-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/25",
+    dot: "bg-amber-500 dark:bg-amber-400",
+  },
+  emerald: {
+    card: "border-t-emerald-400/70 dark:border-t-emerald-400/60",
+    label:
+      "bg-emerald-400/15 text-emerald-800 ring-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/25",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  violet: {
+    card: "border-t-violet-400/70 dark:border-t-violet-400/60",
+    label:
+      "bg-violet-400/15 text-violet-800 ring-violet-400/30 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-400/25",
+    dot: "bg-violet-500 dark:bg-violet-400",
+  },
+  sky: {
+    card: "border-t-sky-400/70 dark:border-t-sky-400/60",
+    label:
+      "bg-sky-400/15 text-sky-800 ring-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/25",
+    dot: "bg-sky-500 dark:bg-sky-400",
+  },
+} as const;
+
 export function StatCard({
   label,
   value,
   hint,
+  accent,
 }: {
   label: string;
   value: number;
   hint: string;
+  accent?: keyof typeof STAT_ACCENTS;
 }) {
+  const styles = accent ? STAT_ACCENTS[accent] : null;
   return (
-    <div className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">{label}</p>
-      <p className="mt-1 text-3xl font-semibold text-zinc-900 dark:text-white">{value}</p>
+    <div
+      className={`rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03] ${
+        styles ? `border-t-2 ${styles.card}` : ""
+      }`}
+    >
+      <p>
+        <span
+          className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ring-1 ring-inset ${
+            styles ? styles.label : "text-zinc-600 ring-transparent dark:text-zinc-400"
+          }`}
+        >
+          {styles && <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${styles.dot}`} />}
+          <span className="truncate">{label}</span>
+        </span>
+      </p>
+      <p className="mt-2 text-3xl font-semibold text-zinc-900 dark:text-white">{value}</p>
       <p className="mt-1 text-xs text-zinc-500">{hint}</p>
     </div>
   );

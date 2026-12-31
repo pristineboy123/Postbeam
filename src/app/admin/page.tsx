@@ -23,6 +23,7 @@ import { usePosts } from "@/lib/usePosts";
 import { useProfile } from "@/lib/useProfile";
 import { GRANT_DURATION_PRESETS, grantCountdown, grantIsActive } from "@/lib/planGrant";
 import { PLAN_RANK } from "@/lib/features";
+import { memberPlanDateLabel, subscriptionIsCancelled } from "@/lib/subscriptionDates";
 
 interface AdminMember {
   id: string;
@@ -45,6 +46,13 @@ interface AdminMember {
   grantGrantedBy?: string | null;
   planSource?: string;
   planUntil?: string | null;
+  billingPeriod?: string;
+  subscriptionStatus?: string | null;
+  subscriptionStartedAt?: string | null;
+  currentPeriodStart?: string | null;
+  currentPeriodEnd?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  subscriptionCancelledAt?: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -103,6 +111,14 @@ const CANCEL_REASONS: string[] = [
 
 const cardClass =
   "rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5";
+
+function adminDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
+    : "—";
+}
 
 function RealBadge() {
   return (
@@ -887,6 +903,7 @@ export default function AdminPage() {
                   {planId !== "free" && (
                     <span className="text-xs text-zinc-500"> · {billingPeriod}</span>
                   )}
+                  <span className="block text-xs text-zinc-500">owner · No expiry</span>
                 </td>
                 <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">This browser</td>
                 <td className="py-3">
@@ -937,12 +954,22 @@ export default function AdminPage() {
                     </td>
                     <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
                       {planName}
-                      {member.planSource && member.planSource !== "free" && (
-                        <span className="block text-xs text-zinc-500">
-                          {member.planSource === "owner" ? "owner" : member.planSource}
-                          {member.planUntil ? ` · until ${new Date(member.planUntil).toLocaleDateString()} (${grantCountdown(member.planUntil)})` : member.planSource === "granted" ? " · no expiry" : ""}
-                        </span>
+                      {member.paidPlan && member.paidPlan !== "free" && (
+                        <span className="text-xs text-zinc-500"> · {member.billingPeriod ?? "monthly"}</span>
                       )}
+                      <span className="block whitespace-nowrap text-xs text-zinc-500">
+                        {member.planSource && member.planSource !== "free"
+                          ? `${member.planSource === "owner" ? "owner" : member.planSource} · `
+                          : ""}
+                        {memberPlanDateLabel(member, (iso) => adminDate(iso))}
+                        {member.planSource === "granted" && member.grantUntil
+                          ? ` (${grantCountdown(member.grantUntil)})`
+                          : member.planSource === "referral" && member.rewardUntil
+                            ? ` (${grantCountdown(member.rewardUntil)})`
+                            : member.planSource === "paid" && member.currentPeriodEnd
+                              ? ` (${grantCountdown(member.currentPeriodEnd)})`
+                              : ""}
+                      </span>
                     </td>
                     <td className="py-3 pr-4 text-zinc-700 dark:text-zinc-300">
                       {joined}
@@ -979,13 +1006,18 @@ export default function AdminPage() {
               <button type="button" onClick={() => setSelectedId(null)}
                 className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium dark:border-white/15">Close</button>
             </div>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+            <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 text-sm sm:grid-cols-3">
               {[
                 ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
                 ["Paid plan", PLANS.find((pl) => pl.id === (selectedMember.paidPlan ?? selectedMember.plan))?.name ?? selectedMember.plan],
                 ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? "Paid (Bachs)" : "Free"],
-                ["Granted plan", selectedMember.grantedPlan ? grantIsActive(selectedMember.grantedPlan, selectedMember.grantUntil) ? `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan}${selectedMember.grantUntil ? ` until ${new Date(selectedMember.grantUntil).toLocaleDateString()} (${grantCountdown(selectedMember.grantUntil)})` : " — no expiry"}` : `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan} — expired ${selectedMember.grantUntil ? new Date(selectedMember.grantUntil).toLocaleDateString() : ""}` : "None"],
-                ["Referral reward", selectedMember.rewardPlan && selectedMember.rewardUntil && new Date(selectedMember.rewardUntil).getTime() > Date.now() ? `Free ${PLANS.find((pl) => pl.id === selectedMember.rewardPlan)?.name ?? selectedMember.rewardPlan} until ${new Date(selectedMember.rewardUntil).toLocaleDateString()}` : "None"],
+                ["Subscription start", adminDate(selectedMember.subscriptionStartedAt ?? selectedMember.currentPeriodStart)],
+                ["Current period ends", adminDate(selectedMember.currentPeriodEnd)],
+                [subscriptionIsCancelled(selectedMember) && selectedMember.currentPeriodEnd ? "Cancelled — access ends" : "Next billing / renewal", subscriptionIsCancelled(selectedMember) ? (selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—") : selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—"],
+                ["Granted plan", selectedMember.grantedPlan ? grantIsActive(selectedMember.grantedPlan, selectedMember.grantUntil) ? `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan}${selectedMember.grantUntil ? ` until ${adminDate(selectedMember.grantUntil)} (${grantCountdown(selectedMember.grantUntil)})` : " — no expiry"}` : `${PLANS.find((pl) => pl.id === selectedMember.grantedPlan)?.name ?? selectedMember.grantedPlan} — expired ${adminDate(selectedMember.grantUntil)}` : "None"],
+                ["Granted until", selectedMember.grantedPlan ? (selectedMember.grantUntil ? adminDate(selectedMember.grantUntil) : "No expiry") : "—"],
+                ["Referral reward", selectedMember.rewardPlan && selectedMember.rewardUntil && new Date(selectedMember.rewardUntil).getTime() > Date.now() ? `Free ${PLANS.find((pl) => pl.id === selectedMember.rewardPlan)?.name ?? selectedMember.rewardPlan} until ${adminDate(selectedMember.rewardUntil)}` : "None"],
+                ["Referral until", selectedMember.rewardPlan ? adminDate(selectedMember.rewardUntil) : "—"],
                 ["Role", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.role],
                 ["Status", selectedMember.blocked ? `Blocked${selectedMember.blockReason ? ` — ${selectedMember.blockReason}` : ""}` : selectedMember.status],
                 ["Joined", selectedMember.createdAt ? new Date(selectedMember.createdAt).toLocaleDateString() : "—"],

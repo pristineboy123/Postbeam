@@ -1,3 +1,4 @@
+import { parseBachsSubscription, type BachsSubscriptionDates } from "../subscriptionDates";
 import {
   BACHS_CATALOG,
   bachsBaseUrl,
@@ -288,6 +289,8 @@ export interface BachsAdminSummary {
   /** Dashboard balance total (available+pending+reserve, USD) — matches Bachs. */
   balanceTotalUsd: number | null;
   balances: Array<{ currency: string; available: number; pending: number; reserve: number }>;
+  /** Normalized subscriptions for Admin date backfill (real Bachs data). */
+  subscriptions: BachsSubscriptionDates[];
 }
 
 function num(v: unknown): number {
@@ -336,6 +339,7 @@ export async function getBachsAdminSummary(): Promise<BachsAdminSummary> {
     mrr: Math.round(mrr * 100) / 100,
     activeSubscriptions: active,
     balanceTotalUsd: balanceData ? num(balanceData.total_balance_usd) : null,
+    subscriptions: subs.map((sub) => parseBachsSubscription(sub)),
     balances: balancesRaw.map((b) => {
       const r = b as Record<string, unknown>;
       return {

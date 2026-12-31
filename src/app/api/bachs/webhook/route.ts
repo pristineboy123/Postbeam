@@ -12,6 +12,7 @@ import {
   subscriptionGrantsAccess,
   verifyBachsSignature,
 } from "@/lib/server/bachsShared";
+import { parseBachsSubscription } from "@/lib/subscriptionDates";
 import {
   billingEventProcessed,
   findBillingMember,
@@ -120,6 +121,7 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
     : reported == null ? null
     : normalizeBachsAmountUsd({ amount: reported, currency: asString(data.currency) });
 
+  const dates = parseBachsSubscription(data);
   await updateBillingState(member.memberId, {
     plan: grants ? plan : "free",
     period: grants ? period : "monthly",
@@ -129,12 +131,11 @@ async function handleSubscriptionEvent(data: Json, deleted: boolean) {
       : (subscriptionIdOf(data) ?? undefined),
     subscriptionStatus: status,
     subscriptionAmount: amount ?? undefined,
-    currentPeriodEnd: asString(data.current_period_end) ?? undefined,
-    cancelAtPeriodEnd: deleted
-      ? false
-      : typeof data.cancel_at_period_end === "boolean"
-        ? data.cancel_at_period_end
-        : undefined,
+    currentPeriodEnd: dates.currentPeriodEnd ?? undefined,
+    subscriptionStartedAt: dates.startedAt ?? undefined,
+    currentPeriodStart: dates.currentPeriodStart ?? undefined,
+    subscriptionCancelledAt: dates.cancelledAt ?? undefined,
+    cancelAtPeriodEnd: deleted ? true : dates.cancelAtPeriodEnd,
     introUsed: item?.kind === "intro" ? true : undefined,
   });
 

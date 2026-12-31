@@ -30,6 +30,15 @@ export interface MemberRow {
   grantGrantedBy: string | null;
   planSource: PlanSource;
   planUntil: string | null;
+  billingPeriod: string;
+  subscriptionStatus: string | null;
+  subscriptionStartedAt: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  subscriptionCancelledAt: string | null;
+  bachsCustomerId: string | null;
+  bachsSubscriptionId: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -183,6 +192,9 @@ async function ensureMembersTable(
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_status TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_amount NUMERIC`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS current_period_end TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_started_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS current_period_start TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_cancelled_at TIMESTAMPTZ`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS cancel_at_period_end BOOLEAN NOT NULL DEFAULT false`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS payments_count INTEGER NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS intro_used BOOLEAN NOT NULL DEFAULT false`;
@@ -276,6 +288,9 @@ async function ensureMembersTable(
               subscription_status = NULL,
               subscription_amount = NULL,
               current_period_end = NULL,
+              subscription_started_at = NULL,
+              current_period_start = NULL,
+              subscription_cancelled_at = NULL,
               cancel_at_period_end = false,
               payments_count = 0,
               intro_used = false,
@@ -550,7 +565,7 @@ export async function listMembers(): Promise<MemberRow[]> {
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
   return rows.map(mapMember);
@@ -584,6 +599,15 @@ function mapMember(row: Record<string, unknown>): MemberRow {
     grantGrantedBy: row.grant_granted_by ? String(row.grant_granted_by) : null,
     planSource: effectivePlanDetailsOf(row).source,
     planUntil: effectivePlanDetailsOf(row).until,
+    billingPeriod: row.billing_period === "yearly" ? "yearly" : "monthly",
+    subscriptionStatus: row.subscription_status ? String(row.subscription_status) : null,
+    subscriptionStartedAt: iso(row.subscription_started_at),
+    currentPeriodStart: iso(row.current_period_start),
+    currentPeriodEnd: iso(row.current_period_end),
+    cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
+    subscriptionCancelledAt: iso(row.subscription_cancelled_at),
+    bachsCustomerId: row.bachs_customer_id ? String(row.bachs_customer_id) : null,
+    bachsSubscriptionId: row.bachs_subscription_id ? String(row.bachs_subscription_id) : null,
     status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
     role: row.role === "admin" ? "admin" : "member",
     blocked: Boolean(row.blocked),
@@ -598,14 +622,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -1066,6 +1090,9 @@ export interface BillingState {
   subscriptionStatus: string | null;
   subscriptionAmount: number | null;
   currentPeriodEnd: string | null;
+  subscriptionStartedAt: string | null;
+  currentPeriodStart: string | null;
+  subscriptionCancelledAt: string | null;
   cancelAtPeriodEnd: boolean;
   paymentsCount: number;
   introUsed: boolean;
@@ -1075,7 +1102,8 @@ export interface BillingState {
 const BILLING_SELECT = `
   SELECT id, email, plan, billing_period, bachs_customer_id,
     bachs_subscription_id, subscription_status, subscription_amount,
-    current_period_end, cancel_at_period_end, payments_count, intro_used,
+    current_period_end, subscription_started_at, current_period_start,
+    subscription_cancelled_at, cancel_at_period_end, payments_count, intro_used,
     retention_state
   FROM members`;
 
@@ -1097,6 +1125,9 @@ function mapBillingState(row: Record<string, unknown>): BillingState {
         ? null
         : Number(row.subscription_amount),
     currentPeriodEnd: isoValue(row.current_period_end) || null,
+    subscriptionStartedAt: isoValue(row.subscription_started_at) || null,
+    currentPeriodStart: isoValue(row.current_period_start) || null,
+    subscriptionCancelledAt: isoValue(row.subscription_cancelled_at) || null,
     cancelAtPeriodEnd: Boolean(row.cancel_at_period_end),
     paymentsCount: Number(row.payments_count ?? 0),
     introUsed: Boolean(row.intro_used),
@@ -1167,6 +1198,9 @@ export interface BillingStateUpdate {
   subscriptionStatus?: string | null;
   subscriptionAmount?: number | null;
   currentPeriodEnd?: string | null;
+  subscriptionStartedAt?: string | null;
+  currentPeriodStart?: string | null;
+  subscriptionCancelledAt?: string | null;
   cancelAtPeriodEnd?: boolean;
   introUsed?: boolean;
   retentionState?: string;
@@ -1196,6 +1230,9 @@ export async function updateBillingState(
       subscription_status = COALESCE(${update.subscriptionStatus ?? null}, subscription_status),
       subscription_amount = COALESCE(${update.subscriptionAmount ?? null}, subscription_amount),
       current_period_end = COALESCE(${update.currentPeriodEnd ?? null}::timestamptz, current_period_end),
+      subscription_started_at = COALESCE(${update.subscriptionStartedAt ?? null}::timestamptz, subscription_started_at),
+      current_period_start = COALESCE(${update.currentPeriodStart ?? null}::timestamptz, current_period_start),
+      subscription_cancelled_at = COALESCE(${update.subscriptionCancelledAt ?? null}::timestamptz, subscription_cancelled_at),
       cancel_at_period_end = COALESCE(${update.cancelAtPeriodEnd ?? null}, cancel_at_period_end),
       intro_used = intro_used OR ${update.introUsed ?? false},
       retention_state = COALESCE(${update.retentionState ?? null}, retention_state)

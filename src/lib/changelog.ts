@@ -10,6 +10,23 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Colour-coded Dashboard cards",
+    tag: "Improved",
+    points: [
+      "The four Dashboard cards now each carry their own highlight colour on the write-up: Scheduled amber, Posted green, Drafts violet and Connected accounts blue — easier to scan at a glance on phone and desktop, in light and dark mode.",
+    ],
+  },
+  {
+    date: "31 December 2026",
+    title: "Subscription dates in Admin",
+    tag: "Improved",
+    points: [
+      "Admin now shows when every member's plan renews or ends right in the member list — paid plans show their renewal date (or the date access ends if cancelled), granted plans show granted-until, referral rewards show referral-until, and Free shows —.",
+      "Opening a member shows the full dates: subscription start, current period end, next billing or cancelled access-end date, granted until and referral until. Dates come from Bachs and backfill automatically if a webhook was missed.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "New payment success page",
     tag: "Improved",
     points: [

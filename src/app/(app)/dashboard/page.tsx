@@ -270,13 +270,14 @@ export default function DashboardPage() {
         ))}
 
       <section className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label="Scheduled" value={scheduled.length} hint="Waiting to go out" />
-        <StatCard label="Posted" value={posted.length} hint="Already published" />
-        <StatCard label="Drafts" value={drafts.length} hint="Saved, not scheduled" />
+        <StatCard label="Scheduled" value={scheduled.length} hint="Waiting to go out" accent="amber" />
+        <StatCard label="Posted" value={posted.length} hint="Already published" accent="emerald" />
+        <StatCard label="Drafts" value={drafts.length} hint="Saved, not scheduled" accent="violet" />
         <StatCard
           label="Connected accounts"
           value={connected}
           hint="YouTube, TikTok, Instagram, Facebook"
+          accent="sky"
         />
       </section>
 
