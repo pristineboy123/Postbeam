@@ -175,6 +175,7 @@ check("wiring: checkout default, webhook, cancel, manage, env", () => {
   const billing = read("src/app/(app)/billing/page.tsx");
   assert.ok(billing.includes("Paystack"));
   assert.ok(!billing.includes("Bachs — one-time"));
+  assert.ok(!billing.includes("Auto-renews — cancel anytime"));
   assert.ok(billing.includes("Paystack checkout unavailable"));
   const changelog = read("src/lib/changelog.ts");
   assert.ok(changelog.includes("Nigeria auto-renew with Paystack"));

@@ -1188,16 +1188,14 @@ function CheckoutModal({
               </dd>
             </div>
           )}
-          <div className="flex justify-between">
-            <dt className="text-zinc-600 dark:text-zinc-400">{regional && !isNigeria ? "Renewal" : "Cancel"}</dt>
-            <dd className="font-medium text-zinc-900 dark:text-white">
-              {isNigeria
-                ? "Auto-renews — cancel anytime"
-                : regional
-                  ? "Pay again — no auto-renewal"
-                  : "Anytime"}
-            </dd>
-          </div>
+          {!isNigeria && (
+            <div className="flex justify-between">
+              <dt className="text-zinc-600 dark:text-zinc-400">{regional ? "Renewal" : "Cancel"}</dt>
+              <dd className="font-medium text-zinc-900 dark:text-white">
+                {regional ? "Pay again — no auto-renewal" : "Anytime"}
+              </dd>
+            </div>
+          )}
         </dl>
 
         {isNigeria && (

@@ -14,7 +14,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     tag: "New",
     points: [
       "Nigeria can now subscribe by Nigerian card with Paystack and the plan auto-renews in naira — Starter ₦1,600 first month, then ₦12,400/month; Creator ₦32,600/month; Pro ₦77,500/month; yearly ₦89,300 / ₦234,400 / ₦558,000. Cancel anytime in Billing and keep your plan until the paid period ends; update your card from Billing too.",
-      "Nigeria plan checkout is Paystack only — no Bachs option — so every Nigerian subscription auto-renews until cancelled.",
+      "Nigeria plan checkout is Paystack only — no Bachs option — so every Nigerian subscription auto-renews until cancelled. The checkout summary is kept clean, without repeating the cancel note already shown on the Paystack option.",
     ],
   },
   {
