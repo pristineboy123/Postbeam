@@ -241,6 +241,65 @@ async function ensureMembersTable(
           note TEXT NOT NULL DEFAULT '',
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
+      // One-time live-launch reset (30 Dec 2026, Pristine's instruction):
+      // sandbox test payments had flipped members to paid plans. Once the
+      // LIVE Bachs key is in place, reset every non-owner member's paid
+      // plan to Free and clear sandbox customer/subscription refs, so a
+      // plan only comes back from a real live payment or an Admin grant.
+      // Owner stays Pro; Admin grants, referral rewards, accounts,
+      // connections and posts are untouched. Marker row makes it run
+      // exactly once; gated on the live key so a sandbox deploy can
+      // never consume it and sandbox webhooks cannot re-grant after.
+      await sql`
+        CREATE TABLE IF NOT EXISTS app_migrations (
+          id TEXT PRIMARY KEY,
+          detail TEXT,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      if ((process.env.BACHS_SECRET_KEY ?? "").trim().startsWith("sk_live_")) {
+        const reset = (await sql`
+          WITH marker AS (
+            INSERT INTO app_migrations (id)
+            VALUES ('live-launch-plan-reset-2026-12-30')
+            ON CONFLICT (id) DO NOTHING
+            RETURNING id
+          ), paid AS (
+            SELECT count(*)::int AS n FROM members
+            WHERE lower(email) <> ${OWNER_EMAIL.toLowerCase()}
+              AND plan <> 'free' AND EXISTS (SELECT 1 FROM marker)
+          ), cleared AS (
+            UPDATE members SET
+              plan = 'free',
+              billing_period = 'monthly',
+              bachs_customer_id = NULL,
+              bachs_subscription_id = NULL,
+              subscription_status = NULL,
+              subscription_amount = NULL,
+              current_period_end = NULL,
+              cancel_at_period_end = false,
+              payments_count = 0,
+              intro_used = false,
+              retention_state = 'none'
+            WHERE lower(email) <> ${OWNER_EMAIL.toLowerCase()}
+              AND EXISTS (SELECT 1 FROM marker)
+            RETURNING id
+          ), noted AS (
+            UPDATE app_migrations
+            SET detail = 'paid plans reset: ' || (SELECT n FROM paid)
+              || '; members cleared: ' || (SELECT count(*) FROM cleared)
+            WHERE id = 'live-launch-plan-reset-2026-12-30'
+              AND EXISTS (SELECT 1 FROM marker)
+            RETURNING detail
+          )
+          SELECT (SELECT n FROM paid) AS paid_reset,
+                 (SELECT count(*)::int FROM cleared) AS members_cleared,
+                 EXISTS (SELECT 1 FROM marker) AS applied`) as Array<Record<string, unknown>>;
+        if (reset[0]?.applied) {
+          console.info(
+            `[postbeam] live-launch plan reset applied: ${reset[0].paid_reset} paid plan(s) reset to Free, ${reset[0].members_cleared} member(s) cleared (owner/grants/rewards preserved)`,
+          );
+        }
+      }
     })().catch((error) => {
       tableReady = null; 
       throw error;

@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "30 December 2026",
+    title: "Live payments launch: plans reset to Free",
+    tag: "Improved",
+    points: [
+      "Postbeam payments are now live. Plans that came from sandbox test payments have been reset to Free for everyone except the owner, so a paid plan now only comes from a real payment or a plan granted by Admin. Admin-granted plans and referral rewards were kept.",
+      "Your account, connected platforms and posts are unchanged. Upgrade anytime from Billing — Starter still starts at $1 for the first month.",
+    ],
+  },
+  {
+    date: "30 December 2026",
     title: "Lighter background refresh",
     tag: "Improved",
     points: [

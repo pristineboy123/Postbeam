@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const db = readFileSync(new URL("../src/lib/server/db.ts", import.meta.url), "utf8");
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+ok(db.includes("live-launch-plan-reset-2026-12-30"), "marker");
+ok(db.includes('startsWith("sk_live_")'), "live gate");
+ok(db.includes("ON CONFLICT (id) DO NOTHING"), "once only");
+ok(/plan = 'free'/.test(db) && db.includes("bachs_subscription_id = NULL") && db.includes("bachs_customer_id = NULL"), "clears paid+refs");
+ok(db.includes("lower(email) <> ${OWNER_EMAIL.toLowerCase()}"), "owner excluded");
+ok(!/granted_plan = NULL|reward_plan = NULL/.test(db.split("live-launch-plan-reset")[1].split("console.info")[0]), "grants/rewards untouched");
+console.log(`live plan reset tests ${n}/${n} pass`);
