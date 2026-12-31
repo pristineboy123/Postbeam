@@ -13,7 +13,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     title: "Save 40% with yearly plans",
     tag: "New",
     points: [
-      "A long blue yearly-plans banner, compact on phones, now sits at the top of the homepage and on your Dashboard above Beam insights: pay yearly and save 40% with one payment for the whole year. The Get 40% off button opens Billing with yearly already selected. There is no dismiss button — the banner only stops showing once you subscribe to a yearly plan.",
+      "A long blue yearly-plans banner, compact on phones, now sits at the top of the homepage and on your Dashboard above Beam insights: pay yearly and save 40% with one payment for the whole year. The Get 40% off button opens Billing with yearly already selected. There is no dismiss button — the banner only stops showing once you subscribe to a yearly plan, and it shows on desktop and phone alike.",
     ],
   },
   {

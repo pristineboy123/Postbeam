@@ -77,7 +77,7 @@ assert.equal(
 );
 assert.equal(
   shouldShowYearlyPromo({ signedIn: true, isOwner: true, paidPlan: "free", billingPeriod: "monthly" }),
-  false,
-  "owner never sees the promo",
+  true,
+  "owner sees the promo too (only yearly subscribers hide it)",
 );
 console.log("yearly promo banner tests passed");

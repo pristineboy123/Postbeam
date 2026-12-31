@@ -13,8 +13,8 @@ export interface YearlyPromoSession {
  * signed-out visitors, Free members and monthly subscribers, and only
  * stops once the member actually has a yearly paid subscription.
  * A yearly subscription cancelled for period-end still counts until the
- * paid year runs out. The owner (automatic Pro, no subscription) never
- * sees the promotion.
+ * paid year runs out. The owner sees it too, like everyone else who is
+ * not on a yearly plan.
  */
 export function hasYearlySubscription(
   session: YearlyPromoSession | null,
@@ -45,9 +45,9 @@ export function hasYearlySubscription(
 export function shouldShowYearlyPromo(
   session: YearlyPromoSession | null,
 ): boolean {
-  // Wait for the session check so yearly subscribers and the owner never
-  // see the banner flash before it hides.
+  // Wait for the session check so yearly subscribers never see the
+  // banner flash before it hides. The owner sees it too: only a yearly
+  // subscription hides it.
   if (session === null) return false;
-  if (session.isOwner) return false;
   return !hasYearlySubscription(session);
 }

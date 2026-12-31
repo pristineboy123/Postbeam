@@ -8,7 +8,7 @@ import { shouldShowYearlyPromo } from "@/lib/yearlyPromo";
  * Long blue yearly-plans promotion. Shown on the landing homepage
  * and on the signed-in Dashboard (above Beam insights). There is no dismiss
  * button: it only stops showing once the member subscribes to a yearly
- * plan (the owner never sees it).
+ * plan.
  */
 export default function YearlyPromoBanner({
   session,
