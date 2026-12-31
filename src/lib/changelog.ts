@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Payments switch to Flutterwave",
+    tag: "New",
+    points: [
+      "All Postbeam payments now run through Flutterwave in every region — pay by card in your regional currency (Nigeria Starter ₦1,600 first month, then ₦12,400/month) and your plan auto-renews until you cancel in Billing. AUD/INR fall back to USD card checkout.",
+      "X credit packs also check out through Flutterwave in your regional currency. Existing paid periods are honoured until they end.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Nigeria auto-renew with Paystack",
     tag: "New",
     points: [

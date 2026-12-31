@@ -17,7 +17,7 @@ export function xCreditPack(credits: unknown): XCreditPack | null {
 }
 
 /**
- * Canonical USD price of a credit-pack purchase. Bachs collection events can
+ * Canonical USD price of a credit-pack purchase. Flutterwave collection events can
  * report a local-currency settlement amount (e.g. ₦30,447.50 for the $20
  * pack); that figure must never be stored/displayed as USD. For a known
  * pack the pack price always wins over any reported/stored amount, which

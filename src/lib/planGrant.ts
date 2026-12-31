@@ -1,7 +1,7 @@
 /**
  * Owner-granted plans with optional duration limits.
  *
- * A grant is a layer on top of the member's paid (Bachs) plan and any
+ * A grant is a layer on top of the member's paid (Flutterwave) plan and any
  * referral reward: the effective plan is always the highest of the three
  * while each is live. An expired grant simply stops counting on read —
  * no cron job is needed — and the member falls back to their paid/reward/
@@ -67,7 +67,7 @@ export function resolveEffectivePlan(input: {
   rewardUntil?: unknown;
   grantedPlan?: unknown;
   grantUntil?: unknown;
-  /** One-time NGN plan pass (Bachs cannot auto-renew naira). */
+  /** One-time NGN plan pass (Flutterwave cannot auto-renew naira). */
   prepaidPlan?: unknown;
   prepaidUntil?: unknown;
   isOwner?: boolean;

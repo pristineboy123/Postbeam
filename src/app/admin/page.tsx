@@ -46,6 +46,7 @@ interface AdminMember {
   grantGrantedBy?: string | null;
   planSource?: string;
   billingProvider?: string | null;
+  subscriptionCurrency?: string | null;
   planUntil?: string | null;
   billingPeriod?: string;
   subscriptionStatus?: string | null;
@@ -646,7 +647,7 @@ export default function AdminPage() {
           <p className="min-w-0 flex-1">
             <strong className="font-semibold">{isOwner ? "Owner console." : "Admin console."}</strong> This panel is hidden from regular members. Numbers below are
             real: {databaseConnected
-              ? "every registered member from the database is listed below. Payments run through Bachs (sandbox until verification approves live payments); MRR and collected totals come from real Bachs subscriptions and invoices."
+              ? "every registered member from the database is listed below. Payments run through Flutterwave; MRR and collected totals come from real recorded subscriptions and invoices."
               : membersData
                 ? "the member database is not connected yet (DATABASE_URL missing on Vercel), so only your owner row shows. Connect Neon and every registration appears here."
                 : "loading registered members from the database…"}
@@ -685,13 +686,9 @@ export default function AdminPage() {
           badge="real"
         />
         <OverviewCard
-          label={`Bachs balance${billing?.environment === "sandbox" ? " (sandbox test)" : billing?.environment === "live" ? " (live)" : ""}`}
-          value={billing?.balanceTotalUsd != null ? formatMoney(billing.balanceTotalUsd) : "—"}
-          hint={
-            billing?.balances?.length
-              ? billing.balances.map((b) => `${b.currency} available $${b.available.toFixed(2)} · pending $${b.pending.toFixed(2)}${b.reserve ? ` · reserve $${b.reserve.toFixed(2)}` : ""}`).join(" | ") + " — read directly from Bachs, matches your Bachs dashboard total."
-              : "Bachs balance unavailable (API scope) — collected totals below are Postbeam-recorded invoices only."
-          }
+          label="Collected (live)"
+          value={billing ? formatMoney(billing.collectedLive) : "—"}
+          hint="Real recorded live payments in Postbeam. Check Flutterwave dashboard for balance/settlement."
           badge="real"
         />
         <OverviewCard
@@ -699,8 +696,8 @@ export default function AdminPage() {
           value={formatMoney(mrr)}
           hint={
             billing
-              ? `${billing.activeSubscriptions} active Bachs subscription${billing.activeSubscriptions === 1 ? "" : "s"} (${billing.environment ?? "sandbox"}${billing.source === "bachs" ? ", read from Bachs" : ", database mirror"}). MRR is monthly value of subscriptions (yearly ÷ 12) — not your balance. Postbeam-recorded invoices: $${billing.collectedLive.toFixed(2)} live, $${billing.collectedSandbox.toFixed(2)} sandbox; dashboard test payments/fees can make this differ from the Bachs balance.`
-              : "From real Bachs subscriptions."
+              ? `${billing.activeSubscriptions} active Flutterwave subscription${billing.activeSubscriptions === 1 ? "" : "s"} (${billing.environment ?? "test"}, database mirror). MRR is monthly value of subscriptions (yearly ÷ 12) — not your balance. Postbeam-recorded invoices: $${billing.collectedLive.toFixed(2)} live, $${billing.collectedSandbox.toFixed(2)} sandbox; fees/settlement can make this differ from your Flutterwave balance.`
+              : "From real Flutterwave subscriptions."
           }
           badge="real"
         />
@@ -740,7 +737,7 @@ export default function AdminPage() {
             <RealBadge />
           </div>
           <p className="mt-1 text-xs text-zinc-500">
-            Real members per plan. Owner has Pro access; MRR counts live Bachs subscriptions only.
+            Real members per plan. Owner has Pro access; MRR counts active Flutterwave subscriptions only.
           </p>
           <div className="mt-4 space-y-4">
             {PLANS.map((plan) => (
@@ -1011,7 +1008,7 @@ export default function AdminPage() {
               {[
                 ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
                 ["Paid plan", PLANS.find((pl) => pl.id === (selectedMember.paidPlan ?? selectedMember.plan))?.name ?? selectedMember.plan],
-                ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? (selectedMember.billingProvider === "paystack" ? "Paid (Paystack auto-renew, NGN)" : "Paid (Bachs)") : "Free"],
+                ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? (selectedMember.billingProvider === "flutterwave" ? `Paid (Flutterwave${selectedMember.subscriptionCurrency ? `, ${selectedMember.subscriptionCurrency}` : ""})` : "Paid") : "Free"],
                 ["Subscription start", adminDate(selectedMember.subscriptionStartedAt ?? selectedMember.currentPeriodStart)],
                 ["Current period ends", adminDate(selectedMember.currentPeriodEnd)],
                 [subscriptionIsCancelled(selectedMember) && selectedMember.currentPeriodEnd ? "Cancelled — access ends" : "Next billing / renewal", subscriptionIsCancelled(selectedMember) ? (selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—") : selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—"],
@@ -1037,7 +1034,7 @@ export default function AdminPage() {
                 <div className="rounded-xl border border-zinc-900/10 p-3 dark:border-white/10">
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Give a plan (with a time limit)</p>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                    A granted plan sits on top of what they pay for. When the time runs out they automatically return to their paid/referral/Free plan — no action needed. It never cancels or replaces a Bachs subscription.
+                    A granted plan sits on top of what they pay for. When the time runs out they automatically return to their paid/referral/Free plan — no action needed. It never cancels or replaces a paid subscription.
                   </p>
                   <div className="mt-3 flex flex-wrap items-end gap-2">
                     <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -1142,7 +1139,7 @@ export default function AdminPage() {
                     onClick={() => { const a = window.prompt("X credits to add or remove (e.g. 100 to add, -50 to remove). This only changes X posting credits, not account credits:", ""); if (a) { const amount = Number(a); void runAction("adjust-x-credits", { amount }, `${amount < 0 ? "Remove" : "Add"} ${Math.abs(amount)} X credits ${amount < 0 ? "from" : "to"} ${selectedMember.email}?`); } }}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Add / remove X credits</button>
                   <button type="button" disabled={actionBusy}
-                    onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit; refund the card in the Bachs dashboard):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? This records credit only — refund the actual payment in Bachs.`); }}
+                    onClick={() => { const a = window.prompt("Refund amount in $ (recorded as credit; refund the card in the Flutterwave dashboard):", ""); if (a) void runAction("refund-record", { amount: Number(a) }, `Record $${a} refund as credit for ${selectedMember.email}? This records credit only — refund the actual payment in Flutterwave.`); }}
                     className="rounded-lg border border-zinc-900/15 px-3 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-white/15">Record refund</button>
                   <button type="button" disabled={actionBusy}
                     onClick={() => void runAction("delete", {}, `DELETE ${selectedMember.email} permanently? This cannot be undone.`)}

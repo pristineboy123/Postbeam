@@ -66,7 +66,7 @@ export default function RefundsPage() {
                 <li>an incorrect amount charged by our checkout.</li>
               </ul>
               <p>
-                Approved refunds go back through Bachs, our payment provider,
+                Approved refunds go back through Flutterwave, our payment provider,
                 to the original payment method where possible. Bank processing
                 times are outside our control.
               </p>
@@ -100,7 +100,7 @@ export default function RefundsPage() {
               create a ticket. Include the email on your Postbeam account, the
               plan, the charge date and amount, and what went wrong. Never
               send your full card number. We will reply with the decision and,
-              if approved, confirm when the refund has been sent to Bachs for
+              if approved, confirm when the refund has been sent to Flutterwave for
               processing.
             </p>
           ),

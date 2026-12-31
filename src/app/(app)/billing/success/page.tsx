@@ -28,7 +28,6 @@ interface BillingStatus {
   prepaidUntil?: string | null;
   environment?: string | null;
   provider?: string | null;
-  paystackEnvironment?: string | null;
   currentPeriodEnd?: string | null;
   payments?: { kind: string; status: string; amountUsd?: number; plan: string | null; paidAt: string }[];
 }
@@ -207,7 +206,7 @@ export default function BillingSuccessPage() {
         subtitle={
           creditConfirmed
             ? `${creditMode.credits} X credits added to your balance.`
-            : "Bachs is confirming your payment. Your credits appear automatically the moment confirmation lands — this page checks live, no refresh needed."
+            : "Flutterwave is confirming your payment. Your credits appear automatically the moment confirmation lands — this page checks live, no refresh needed."
         }
         badge={creditConfirmed ? `${creditMode.credits} credits added` : undefined}
         rows={[
@@ -222,7 +221,7 @@ export default function BillingSuccessPage() {
               {creditNotice
                 ? creditNotice
                 : creditTimedOut
-                  ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, contact support."
+                  ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Flutterwave confirms; please do not pay again. If they have not appeared after a few minutes, contact support."
                   : "Waiting for payment confirmation from {providerName}…"}
             </p>
           ) : undefined
@@ -234,7 +233,7 @@ export default function BillingSuccessPage() {
             disabled={checkingCredits}
             onClick={() => {
               setCheckingCredits(true);
-              setCreditNotice("Checking with Bachs…");
+              setCreditNotice("Checking with Flutterwave…");
               setCreditTimedOut(false);
               setCreditPollCycle((c) => c + 1);
               void (async () => {
@@ -268,8 +267,7 @@ export default function BillingSuccessPage() {
   }
 
   const prepaid = Boolean(status?.prepaidPlan && status?.prepaidUntil);
-  const paystack = status?.provider === "paystack";
-  const providerName = paystack ? "Paystack" : "Bachs";
+  const providerName = "Flutterwave";
   const active =
     status?.plan && status.plan !== "free" &&
     (prepaid ||
@@ -329,7 +327,7 @@ export default function BillingSuccessPage() {
             ]
           : []
       }
-      sandbox={paystack ? status?.paystackEnvironment === "test" : status?.environment === "sandbox"}
+      sandbox={status?.environment === "test"}
       notice={
         !active && !signedOut && !failed ? (
           <p role="status" className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-800 dark:text-amber-200">

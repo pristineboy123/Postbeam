@@ -10,7 +10,6 @@ import {
   REFERRAL_REWARDS,
   planInfo,
   recordCancelReason,
-  retentionNextMonthPrice,
   yearlyMonthlyEquivalent,
   yearlyPrice,
   yearlySavings,
@@ -22,7 +21,6 @@ import {
   useBillingPeriod,
   usePaymentsCount,
   usePlan,
-  useRetentionOffer,
 } from "@/lib/usePlan";
 import { useProfile } from "@/lib/useProfile";
 import { useToasts } from "@/components/Toasts";
@@ -57,7 +55,6 @@ export default function BillingPage() {
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
-  const retentionOffer = useRetentionOffer();
   const paymentsCount = usePaymentsCount();
   const current = planInfo(currentPlanId);
   const session = useSession();
@@ -75,17 +72,14 @@ export default function BillingPage() {
     }
   }, []);
   const [cancelStep, setCancelStep] = useState<
-    null | "reason" | "retention" | "confirm"
+    null | "reason" | "confirm"
   >(null);
   const [cancelReason, setCancelReason] = useState({ reason: "", detail: "" });
   const [busy, setBusy] = useState(false);
   const [billing, setBilling] = useState<{
     configured: boolean;
     environment: string | null;
-    paystackConfigured?: boolean;
-    paystackEnvironment?: string | null;
     provider?: string | null;
-    retentionEligible: boolean;
     cancelAtPeriodEnd: boolean;
     subscriptionStatus: string | null;
     currentPeriodEnd: string | null;
@@ -124,7 +118,7 @@ export default function BillingPage() {
   async function checkPendingCredits() {
     if (!pendingPurchase || checkingCredits) return;
     setCheckingCredits(true);
-    setCreditNotice("Checking with Bachs…");
+    setCreditNotice("Checking with Flutterwave…");
     try {
       applyCreditVerdict(pendingPurchase, await reconcileCreditPurchase(pendingPurchase));
     } finally {
@@ -215,7 +209,6 @@ export default function BillingPage() {
   const planUntilLabel = session?.planUntil
     ? new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
     : null;
-  const showRetention = billing?.retentionEligible === true && !retentionOffer;
 
   function startCancel() {
     setCancelStep("reason");
@@ -225,26 +218,7 @@ export default function BillingPage() {
     recordCancelReason(reason, detail);
     setCancelReason({ reason, detail });
     toast("Thanks for the feedback");
-    setCancelStep(showRetention ? "retention" : "confirm");
-  }
-
-  async function acceptRetention() {
-    setBusy(true);
-    try {
-      const res = await fetch("/api/billing/retention", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "The offer could not be applied.");
-      setCancelStep(null);
-      toast("Staying on Starter — 40% off your next month ($4.80)");
-      setNotice(
-        "Offer applied: your next Starter bill is $4.80 instead of $8 (40% off), then back to $8/month. Cancel anytime after.",
-      );
-      setBilling((b) => (b ? { ...b, retentionEligible: false } : b));
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "The offer could not be applied.", "error");
-    } finally {
-      setBusy(false);
-    }
+    setCancelStep("confirm");
   }
 
   async function confirmCancel() {
@@ -303,17 +277,9 @@ export default function BillingPage() {
         <CurrencySelector />
       </div>
 
-      {billing?.environment === "sandbox" && (
+      {billing?.environment === "test" && (
         <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-          🧪 Payments are in test mode (Bachs sandbox) — checkout works with
-          test cards and no real money moves yet.
-        </p>
-      )}
-      {billing?.paystackEnvironment === "test" && currency.code === "NGN" && (
-        <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
-          🧪 Paystack Nigeria payments are in test mode while the business
-          is being approved — checkout works with Paystack test cards and
-          no real money moves yet.
+          🧪 Payments are in Flutterwave test mode — checkout works with test cards and no real money moves yet.
         </p>
       )}
       {billing && !billing.configured && (
@@ -340,7 +306,7 @@ export default function BillingPage() {
                     ? `Included until ${planUntilLabel} (${grantCountdown(grantedUntil)}) — no charge for this plan`
                     : "Included for you — no charge for this plan"
                   : session?.planSource === "prepaid" && planUntilLabel
-                    ? `Paid until ${planUntilLabel} — pay again to renew, no auto-renewal`
+                    ? `Paid until ${planUntilLabel}`
                     : session?.planSource === "referral" && planUntilLabel
                     ? `Free referral reward until ${planUntilLabel}`
                     : current.pricePerMonth === 0
@@ -354,18 +320,6 @@ export default function BillingPage() {
         <PlanPlatformLogos plan={current} size={28} />
       </div>
 
-      {retentionOffer && (
-        <p
-          role="status"
-          className="mb-6 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-800 dark:text-emerald-200"
-        >
-          🎉 Retention offer applied: <strong>40% off your next Starter
-          bill — {formatMoney(retentionNextMonthPrice(current))} instead
-          of {formatMoney(current.pricePerMonth)}</strong>, then back to{" "}
-          {formatMoney(current.pricePerMonth)}/month. Cancel anytime
-          after.
-        </p>
-      )}
 
       {isPaid && (
         <section className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
@@ -375,11 +329,7 @@ export default function BillingPage() {
             </h2>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
               {planInfo(paidPlanId).name} · {currentPeriod} billing
-              {billing?.provider === "paystack"
-                ? " · Paystack auto-renew in naira"
-                : billing?.provider === "bachs"
-                  ? " · Bachs"
-                  : ""}
+              {billing?.provider === "flutterwave" ? " · Flutterwave" : ""}
               . Cancel anytime — you keep the plan until the end of the
               paid period.
             </p>
@@ -395,36 +345,10 @@ export default function BillingPage() {
             {billing?.subscriptionStatus === "past_due" && (
               <p className="mt-3 text-xs font-medium leading-relaxed text-red-600 dark:text-red-400">
                 Your last renewal payment failed.{" "}
-                {billing?.provider === "paystack"
-                  ? "Update your card with the button below so the next renewal goes through — your plan stays active until the end of the paid period."
-                  : "Bachs is retrying and has emailed you a link to update your card — your plan stays active while it retries."}
-              </p>
-            )}
-            {currentPlanId === "basic" && currentPeriod === "monthly" && !billing?.retentionEligible && (
-              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-                Paid {paymentsCount} {paymentsCount === 1 ? "invoice" : "invoices"} so far.
-                The 40% stay offer appears only after both the $1 first
-                month and $8 second month are really paid.
+                Flutterwave is retrying your card — check your card/bank, your plan stays active until the end of the paid period.
               </p>
             )}
           </div>
-          {billing?.provider === "paystack" && (
-            <button
-              type="button"
-              onClick={() => {
-                void fetch("/api/billing/manage", { method: "POST" })
-                  .then(async (res) => {
-                    const data = (await res.json().catch(() => ({}))) as { manageUrl?: string; error?: string };
-                    if (res.ok && data.manageUrl) window.location.href = data.manageUrl;
-                    else toast(data.error ?? "Could not open Paystack subscription management.", "error");
-                  })
-                  .catch(() => toast("Could not open Paystack subscription management.", "error"));
-              }}
-              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
-            >
-              Update card on Paystack
-            </button>
-          )}
           <button
             type="button"
             onClick={startCancel}
@@ -510,15 +434,11 @@ export default function BillingPage() {
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        {currency.code === "NGN"
-          ? billing?.paystackConfigured
-            ? "Nigeria: pay by Nigerian card with Paystack and your plan auto-renews in naira (Starter ₦1,600 first month, then ₦12,400/month). Cancel anytime in Billing. "
-            : "Nigeria plan checkout is unavailable right now because Paystack is not configured. "
-          : regional
-          ? `Pay in ${currency.label} by ${currency.methods} — exactly the ${currency.code} price shown. Regional payments cover one month or one year and do not auto-renew; pay again in Billing to renew. `
+        {regional
+          ? `Pay in ${currency.label} by card with Flutterwave — exactly the ${currency.code} price shown, auto-renews. Cancel anytime in Billing. `
           : usdFallback
-            ? `Bachs does not collect ${currency.label} yet, so checkout is in USD by card (auto-renews) and ${currency.code} prices are approximate conversions. `
-            : "Prices convert automatically to your region's currency — change it with the selector above. USD subscriptions auto-renew by card. "}
+            ? `Flutterwave does not collect ${currency.label} yet, so checkout is in USD by card (auto-renews) and ${currency.code} prices are approximate conversions. `
+            : "Pay by card with Flutterwave — subscriptions auto-renew. Cancel anytime in Billing. "}
         Yearly saves 40%, billed once a year. X and LinkedIn are coming
         soon and will be included in Pro at launch.
       </p>
@@ -684,7 +604,7 @@ export default function BillingPage() {
         </div>
         {pendingPurchase && (
           <p role="status" className="mt-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-800 dark:text-amber-200">
-            ⏳ Confirming your {pendingPurchase.credits}-credit purchase with Bachs…
+            ⏳ Confirming your {pendingPurchase.credits}-credit purchase with Flutterwave…
             Your balance updates here automatically the moment it lands — no refresh needed, and please do not pay again.{" "}
             <button type="button" disabled={checkingCredits} className="font-semibold underline disabled:opacity-60" onClick={() => void checkPendingCredits()}>{checkingCredits ? "Checking…" : "Check now"}</button>{" "}
             <button type="button" disabled={checkingCredits} className="underline disabled:opacity-60" onClick={() => { clearPendingCreditPurchase(); setPendingPurchase(null); setCreditNotice("Pending notice dismissed. Your credit balance is unchanged — if a real payment confirms later, the credits will still appear here automatically."); }}>Dismiss</button>
@@ -834,7 +754,7 @@ export default function BillingPage() {
           </ul>
         ) : (
           <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-            No payments yet. Your Bachs invoices and receipts will appear here.
+            No payments yet. Your Flutterwave invoices and receipts will appear here.
           </p>
         )}
       </section>
@@ -843,15 +763,6 @@ export default function BillingPage() {
         <CancelReasonModal
           plan={current}
           onSubmit={submitReason}
-          onClose={() => setCancelStep(null)}
-        />
-      )}
-      {cancelStep === "retention" && (
-        <RetentionModal
-          busy={busy}
-          plan={current}
-          onAccept={() => void acceptRetention()}
-          onDecline={() => setCancelStep("confirm")}
           onClose={() => setCancelStep(null)}
         />
       )}
@@ -871,8 +782,6 @@ export default function BillingPage() {
           period={period}
           configured={billing?.configured ?? null}
           environment={billing?.environment ?? null}
-          paystackConfigured={billing?.paystackConfigured === true}
-          paystackEnvironment={billing?.paystackEnvironment ?? null}
           prepaidActive={Boolean(prepaidUntil)}
           signedIn={session?.signedIn === true}
           onClose={() => setCheckoutPlan(null)}
@@ -1044,8 +953,6 @@ function CheckoutModal({
   period,
   configured,
   environment,
-  paystackConfigured,
-  paystackEnvironment,
   prepaidActive,
   signedIn,
   onClose,
@@ -1054,18 +961,12 @@ function CheckoutModal({
   period: BillingPeriod;
   configured: boolean | null;
   environment: string | null;
-  paystackConfigured: boolean;
-  paystackEnvironment: string | null;
   prepaidActive: boolean;
   signedIn: boolean;
   onClose: () => void;
 }) {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
-  const { currency: modalCurrency } = useCurrency();
-  const isNigeria = modalCurrency.code === "NGN";
-  const usePaystack = isNigeria && paystackConfigured;
-  const nigeriaUnavailable = isNigeria && !paystackConfigured;
 
   async function startCheckout() {
     if (!signedIn) {
@@ -1079,7 +980,7 @@ function CheckoutModal({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: plan.id, period, currency: currency.code, provider: isNigeria ? "paystack" : undefined }),
+        body: JSON.stringify({ plan: plan.id, period, currency: currency.code }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string; checkoutUrl?: string; switched?: boolean;
@@ -1174,7 +1075,7 @@ function CheckoutModal({
           {plan.pricePerMonth > 0 && (
             <div className="flex justify-between">
               <dt className="text-zinc-600 dark:text-zinc-400">
-                {isNigeria || !regional ? `Then ${formatMoney(periodPrice(plan, period))} / ${yearly ? "year" : "month"} from` : "Access until"}
+                {`Then ${formatMoney(periodPrice(plan, period))} / ${yearly ? "year" : "month"} from`}
               </dt>
               <dd className="font-medium text-zinc-900 dark:text-white">{renewalText}</dd>
             </div>
@@ -1188,47 +1089,21 @@ function CheckoutModal({
               </dd>
             </div>
           )}
-          {!isNigeria && (
-            <div className="flex justify-between">
-              <dt className="text-zinc-600 dark:text-zinc-400">{regional ? "Renewal" : "Cancel"}</dt>
-              <dd className="font-medium text-zinc-900 dark:text-white">
-                {regional ? "Pay again — no auto-renewal" : "Anytime"}
-              </dd>
-            </div>
-          )}
         </dl>
 
-        {isNigeria && (
-          <div className="mt-4 rounded-xl border border-red-600 bg-red-600/[0.06] p-3 text-sm">
-            <span className="font-semibold text-zinc-900 dark:text-white">Paystack</span>
-            <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">
-              Nigerian card, charged in naira every {yearly ? "year" : "month"} automatically. Cancel anytime in Billing.
-              {prepaidActive ? " Your current paid plan must end before a Paystack subscription can start." : ""}
-            </span>
-          </div>
-        )}
+        <div className="mt-4 rounded-xl border border-red-600 bg-red-600/[0.06] p-3 text-sm">
+            <span className="font-semibold text-zinc-900 dark:text-white">Flutterwave</span>
+            <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">Card, charged in {currency.code} every {yearly ? "year" : "month"} automatically. Cancel anytime in Billing.{prepaidActive ? " Your current paid plan must end before a new subscription can start." : ""}</span>
+        </div>
         <p className="mt-4 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 text-xs leading-relaxed text-zinc-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-400">
-          {isNigeria
-            ? nigeriaUnavailable
-              ? "Nigeria plan checkout is unavailable right now because Paystack is not configured. Nothing will be charged."
-              : `You will pay in Nigerian naira on Paystack's secure checkout by Nigerian card, exactly the ₦ amount above. Your plan then auto-renews at ${formatMoney(periodPrice(plan, period))}/${yearly ? "year" : "month"} until you cancel in Billing. Postbeam never sees or stores your card number.`
-            : regional
-            ? `You will pay in ${currency.label} on Bachs' secure checkout by ${currency.methods}, exactly the ${currency.code} amount above. This covers one ${yearly ? "year" : "month"} and does not auto-renew; pay again in Billing to renew. Postbeam never sees or stores your card number.`
+          {regional
+            ? `You will pay in ${currency.label} on Flutterwave's secure checkout by card, exactly the ${currency.code} amount above. Your plan then auto-renews at ${formatMoney(periodPrice(plan, period))}/${yearly ? "year" : "month"} until you cancel in Billing. Postbeam never sees or stores your card number.`
             : usdFallback
-              ? `Bachs does not collect ${currency.label} yet, so this checkout is in USD by card and auto-renews; the ${currency.code} price is an approximate conversion and your bank may apply its own exchange rate. Postbeam never sees or stores your card number.`
-              : "You will pay on Bachs' secure checkout by card. Postbeam never sees or stores your card number. USD subscriptions auto-renew; prices shown in other currencies are conversions."}
+              ? `Flutterwave does not collect ${currency.label} yet, so this checkout is in USD by card and auto-renews; the ${currency.code} price is an approximate conversion and your bank may apply its own exchange rate. Postbeam never sees or stores your card number.`
+              : "You will pay on Flutterwave's secure checkout by card. Postbeam never sees or stores your card number. Subscriptions auto-renew."}
         </p>
-        {usePaystack && paystackEnvironment === "test" && (
-          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            🧪 Paystack test mode: use a Paystack test card on the next
-            page. No real money moves until the business is approved.
-          </p>
-        )}
-        {environment === "sandbox" && !isNigeria && (
-          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-            🧪 Test mode (Bachs sandbox): use a test card on the next page.
-            No real money moves.
-          </p>
+        {environment === "test" && (
+          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">🧪 Flutterwave test mode: use a test card on the next page. No real money moves.</p>
         )}
         {configured === false && (
           <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
@@ -1244,7 +1119,7 @@ function CheckoutModal({
 
         <button
           type="button"
-          disabled={paying || configured === false || (plan.pricePerMonth > 0 && (nigeriaUnavailable || (isNigeria && prepaidActive)))}
+          disabled={paying || configured === false || (plan.pricePerMonth > 0 && prepaidActive)}
           onClick={() => void startCheckout()}
           className="mt-4 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -1254,15 +1129,11 @@ function CheckoutModal({
               ? "Sign in with Google to upgrade"
               : plan.id === "free"
                 ? "Switch to Free"
-                : nigeriaUnavailable
-                  ? "Paystack checkout unavailable"
-                  : isNigeria && prepaidActive
+                : prepaidActive
                     ? "Available after current plan ends"
-                    : usePaystack
-                      ? `Pay ${formatMoney(dueToday)} with Paystack`
-                  : regional
-                    ? `Pay ${formatMoney(dueToday)} with Bachs`
-                    : `Pay $${dueToday.toFixed(2)} with Bachs`}
+                    : regional
+                      ? `Pay ${formatMoney(dueToday)} with Flutterwave`
+                      : `Pay $${dueToday.toFixed(2)} with Flutterwave`}
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
           Questions? See the{" "}
@@ -1270,87 +1141,6 @@ function CheckoutModal({
             Accounts page
           </Link>{" "}
           for what each platform unlocks.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function RetentionModal({
-  plan,
-  busy,
-  onAccept,
-  onDecline,
-  onClose,
-}: {
-  plan: PlanInfo;
-  busy?: boolean;
-  onAccept: () => void;
-  onDecline: () => void;
-  onClose: () => void;
-}) {
-  const { fmt: formatMoney } = useCurrency();
-  const discounted = retentionNextMonthPrice(plan);
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Stay on Starter for 40% off next month"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-xl font-bold text-zinc-900 dark:text-white">
-            Wait — stay for 40% off 🎉
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-lg px-2 py-1 text-zinc-500 transition hover:bg-zinc-900/5 hover:text-zinc-900 dark:hover:bg-white/5 dark:hover:text-white"
-          >
-            ✕
-          </button>
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-          We would love you to stay on <strong>Starter</strong>. Keep your
-          subscription and your <strong>next month is{" "}
-          {formatMoney(discounted)} instead of{" "}
-          {formatMoney(plan.pricePerMonth)}</strong> (40% off), then back
-          to {formatMoney(plan.pricePerMonth)}/month. YouTube + TikTok
-          posting, your schedule and queue all stay exactly as they are —
-          and you can still cancel anytime after.
-        </p>
-        <div className="mt-5 flex items-baseline justify-center gap-3 rounded-2xl bg-emerald-400/10 p-4">
-          <span className="text-lg text-zinc-400 line-through">
-            {formatMoney(plan.pricePerMonth)}
-          </span>
-          <span className="text-4xl font-extrabold text-emerald-600 dark:text-emerald-400">
-            {formatMoney(discounted)}
-          </span>
-          <span className="text-sm text-zinc-500">next month only</span>
-        </div>
-        <button
-          type="button"
-          onClick={onAccept}
-          disabled={busy}
-          className="mt-5 w-full rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {busy ? "Applying offer…" : `Keep Starter at ${formatMoney(discounted)} next month`}
-        </button>
-        <button
-          type="button"
-          onClick={onDecline}
-          className="mt-3 w-full rounded-xl border border-zinc-900/15 px-5 py-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
-        >
-          No thanks, cancel anyway
-        </button>
-        <p className="mt-3 text-center text-xs text-zinc-500">
-          The 40% applies to your next bill only. No charge happens now.
         </p>
       </div>
     </div>

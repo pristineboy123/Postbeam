@@ -61,8 +61,8 @@ const SYSTEMS: {
     tone: "connecting",
   },
   {
-    name: "Payments (Bachs)",
-    detail: "Bachs checkout is live: regional currencies (NGN, GBP, EUR, CAD, AUD, GHS, KES, TZS, UGX, RWF, MWK, ZMW, XAF, XOF) pay locally and renew by paying again; USD subscriptions auto-renew by card.",
+    name: "Payments (Flutterwave)",
+    detail: "Flutterwave checkout: pay by card in your regional currency (NGN, GBP, EUR, CAD, GHS, KES, ZAR, TZS, UGX, RWF, MWK, ZMW, XAF, XOF, USD) and your plan auto-renews until you cancel; AUD/INR fall back to USD.",
     label: "Live",
     tone: "ok",
   },

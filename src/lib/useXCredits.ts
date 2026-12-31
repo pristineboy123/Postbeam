@@ -27,7 +27,7 @@ export interface PendingCreditPurchase {
   checkoutId?: string | null;
   balanceBefore: number | null;
   startedAt: number;
-  /** Bachs environment the checkout was created in (sandbox/live), if known. */
+  /** Flutterwave environment the checkout was created in (sandbox/live), if known. */
   environment?: string | null;
 }
 
@@ -51,7 +51,7 @@ export function creditCheckMessage(status: string, credits: number): string {
     case "paid":
       return `${credits} X credits confirmed and added to your balance.`;
     case "pending":
-      return "Bachs is still confirming this purchase — no need to pay again. Your balance updates automatically when it lands.";
+      return "Flutterwave is still confirming this purchase — no need to pay again. Your balance updates automatically when it lands.";
     case "abandoned":
       return "That checkout was cancelled or expired, so the pending notice has been cleared. No credits were added and nothing was charged for it.";
     case "stale":
@@ -59,7 +59,7 @@ export function creditCheckMessage(status: string, credits: number): string {
     case "unmatched":
       return "That checkout does not match this account, so the pending notice has been cleared. If you really paid, open a support ticket and do not pay again.";
     default:
-      return "We could not check with Bachs just now. Please try Check now again in a moment, or Dismiss this notice — do not pay again.";
+      return "We could not check with Flutterwave just now. Please try Check now again in a moment, or Dismiss this notice — do not pay again.";
   }
 }
 
@@ -203,7 +203,7 @@ export function recentPurchaseConfirmed(
 }
 
 /**
- * Ask our server to verify this checkout directly with Bachs and grant if
+ * Ask our server to verify this checkout directly with Flutterwave and grant if
  * paid (covers a delayed/missed webhook). Returns the server verdict:
  * "paid" | "pending" | "abandoned" | "unmatched" | "unknown".
  */
@@ -220,7 +220,7 @@ export async function reconcileCreditPurchase(
   checkoutId?: string | null,
 ): Promise<CreditReconcileResult> {
   const id = checkoutId ?? pending?.checkoutId ?? null;
-  // No checkout id = an old banner with nothing Bachs can verify: stale,
+  // No checkout id = an old banner with nothing Flutterwave can verify: stale,
   // so the page clears it with a message instead of hanging forever.
   if (!id) return { status: "stale" };
   try {

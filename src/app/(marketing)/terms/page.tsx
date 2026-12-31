@@ -121,12 +121,10 @@ export default function TermsPage() {
                 we will give notice before a price change affects your renewal.
               </p>
               <p>
-                Payments are processed by <strong>Bachs</strong>. Paid plans
+                Payments are processed by <strong>Flutterwave</strong>. Paid plans
                 renew automatically until you cancel; cancelling stops the
                 next renewal and you keep the plan until the end of the paid
-                period. Taxes may apply depending on where you live. While
-                Bachs account verification is in progress, checkout runs in
-                test mode and no real charges are taken.
+                period. Taxes may apply depending on where you live.
               </p>
             </>
           ),

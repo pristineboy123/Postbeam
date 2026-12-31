@@ -4,9 +4,8 @@ import {
   isOwnerSession,
   readSession,
 } from "@/lib/server/auth";
-import { getBachsAdminSummary } from "@/lib/server/bachs";
-import { subscriptionGrantsAccess } from "@/lib/server/bachsShared";
-import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, getBillingSummary, listMembers, sanitizeDbError, updateBillingState, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
+import { currentFlutterwaveEnvironment } from "@/lib/server/flutterwave";
+import { getDeletionFeedbackSummary, isAdminSession, isDatabaseConfigured, getBillingSummary, listMembers, sanitizeDbError, upsertMemberDetailed, type DeletionFeedbackSummary } from "@/lib/server/db";
 
 export async function GET(request: NextRequest) {
   const config = getGoogleAuthConfig(request);
@@ -27,56 +26,7 @@ export async function GET(request: NextRequest) {
       members = await listMembers();
       deletionFeedback = await getDeletionFeedbackSummary();
       billing = { ...billing, ...(await getBillingSummary().catch(() => ({}))) };
-      // Prefer Bachs itself so Admin corresponds to the Bachs dashboard;
-      // DB webhook mirror is only a fallback if the API/scope fails.
-      const bachs = await getBachsAdminSummary().catch(() => null);
-      if (bachs) {
-        const { subscriptions, ...summary } = bachs;
-        billing = { ...billing, ...summary, source: "bachs" };
-        // Backfill subscription dates/status from Bachs when the webhook
-        // mirror is missing them, so Admin always shows when each paid
-        // plan renews or ends. Match by subscription/customer id first,
-        // then email. A live granting subscription also repairs a missed
-        // webhook plan; a cancelled one only downgrades on an id match.
-        let changed = false;
-        for (const sub of subscriptions) {
-          const member =
-            members.find((m) => sub.id && m.bachsSubscriptionId === sub.id) ??
-            members.find((m) => sub.customerId && m.bachsCustomerId === sub.customerId) ??
-            members.find((m) => sub.email && m.email.toLowerCase() === sub.email);
-          if (!member) continue;
-          const idMatch = Boolean(
-            (sub.id && member.bachsSubscriptionId === sub.id) ||
-              (sub.customerId && member.bachsCustomerId === sub.customerId),
-          );
-          const grants = subscriptionGrantsAccess(sub.status ?? "");
-          const needsSync =
-            (sub.currentPeriodEnd && sub.currentPeriodEnd !== member.currentPeriodEnd) ||
-            (sub.startedAt && !member.subscriptionStartedAt) ||
-            (sub.currentPeriodStart && !member.currentPeriodStart) ||
-            (sub.cancelledAt && !member.subscriptionCancelledAt) ||
-            (sub.status && sub.status !== member.subscriptionStatus) ||
-            sub.cancelAtPeriodEnd !== member.cancelAtPeriodEnd ||
-            (sub.id && !member.bachsSubscriptionId) ||
-            (sub.customerId && !member.bachsCustomerId) ||
-            (grants && sub.plan && member.paidPlan !== sub.plan);
-          if (!needsSync) continue;
-          await updateBillingState(member.id, {
-            plan: grants && sub.plan ? sub.plan : !grants && idMatch && member.paidPlan !== "free" ? "free" : undefined,
-            period: grants && sub.period ? sub.period : undefined,
-            bachsCustomerId: sub.customerId ?? undefined,
-            bachsSubscriptionId: sub.id ?? undefined,
-            subscriptionStatus: sub.status ?? undefined,
-            subscriptionStartedAt: sub.startedAt ?? undefined,
-            currentPeriodStart: sub.currentPeriodStart ?? undefined,
-            currentPeriodEnd: sub.currentPeriodEnd ?? undefined,
-            subscriptionCancelledAt: sub.cancelledAt ?? undefined,
-            cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
-          }).catch(() => undefined);
-          changed = true;
-        }
-        if (changed) members = await listMembers();
-      }
+      billing={...billing,source:"database",environment:currentFlutterwaveEnvironment()};
     } catch (error) {
       databaseError = sanitizeDbError(error);
     }

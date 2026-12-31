@@ -1,0 +1,13 @@
+import assert from "node:assert";import {readFileSync} from "node:fs";
+import {flutterwaveEnvironment,planAmount,introAmount,creditAmount,checkoutCurrencyFor,verifyFlutterwaveHash,matchPlanByAmount,addBillingPeriod,normalizeAmountUsd} from "../src/lib/server/flutterwaveShared.ts";
+import {formatUsdInCurrency} from "../src/lib/currencyRates.ts";
+let n=0;const check=(name,fn)=>{fn();n++;console.log("ok -",name)};
+check("env prefixes",()=>{assert.equal(flutterwaveEnvironment("FLWSECK_TEST-x"),"test");assert.equal(flutterwaveEnvironment("FLWSECK-x"),"live");assert.equal(flutterwaveEnvironment(""),null)});
+check("Nigeria exact prices",()=>{assert.equal(introAmount("NGN"),1600);assert.equal(planAmount("basic","monthly","NGN"),12400);assert.equal(planAmount("basic","yearly","NGN"),89300);assert.equal(planAmount("creator","monthly","NGN"),32600);assert.equal(planAmount("professional","yearly","NGN"),558000);assert.equal(creditAmount(10,"NGN"),15500)});
+check("regional equals display",()=>{for(const c of["GBP","EUR","CAD","GHS","KES","ZAR","TZS","UGX","RWF","MWK","ZMW","XAF","XOF"])assert.equal(planAmount("creator","monthly",c),Number(formatUsdInCurrency(21,c).replace(/[^0-9.]/g,"")),c)});
+check("fallback AUD INR USD, ZAR regional",()=>{assert.equal(checkoutCurrencyFor("AUD"),"USD");assert.equal(checkoutCurrencyFor("INR"),"USD");assert.equal(checkoutCurrencyFor("ZAR"),"ZAR")});
+check("hash verify",()=>{assert.ok(verifyFlutterwaveHash("abc","abc"));assert.ok(!verifyFlutterwaveHash("abc","abd"));assert.ok(!verifyFlutterwaveHash(null,"abc"))});
+check("renewal match + period clamp",()=>{assert.deepEqual(matchPlanByAmount(12400,"NGN"),{plan:"basic",period:"monthly",intro:false});assert.equal(addBillingPeriod(new Date("2027-01-31T00:00:00Z"),"monthly").toISOString().slice(0,10),"2027-02-28")});
+check("normalize credits",()=>{assert.equal(normalizeAmountUsd(15500,"NGN","x_credits","x-credit-purchase-100-x"),10)});
+check("wiring no legacy providers",()=>{const files=["src/app/api/billing/checkout/route.ts","src/app/api/flutterwave/webhook/route.ts","src/app/(app)/billing/page.tsx",".env.example"];for(const f of files){const s=readFileSync(new URL("../"+f,import.meta.url),"utf8");assert.ok(!/bachs|paystack/i.test(s),f)}const env=readFileSync(new URL("../.env.example",import.meta.url),"utf8");assert.ok(env.includes("FLW_SECRET_KEY")&&env.includes("/api/flutterwave/webhook"))});
+console.log(`\n${n}/8 passed`);
