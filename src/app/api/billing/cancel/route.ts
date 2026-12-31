@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasActiveSubscription, requireBillingContext } from "@/lib/server/billing";
+import {
+  hasActiveBachsSubscription,
+  hasActivePaystackSubscription,
+  requireBillingContext,
+} from "@/lib/server/billing";
+import {
+  disablePaystackSubscription,
+  paystackConfigured,
+  PaystackApiError,
+} from "@/lib/server/paystack";
 import {
   BachsApiError,
   bachsConfigured,
@@ -23,8 +32,42 @@ export async function POST(request: NextRequest) {
     await recordCancelReasonDb(state.memberId, reason, detail).catch(() => undefined);
   }
 
-  // No live Bachs subscription (e.g. plan granted by Admin): downgrade now.
-  if (!hasActiveSubscription(state) || !state.bachsSubscriptionId) {
+  // Paystack Nigeria subscription: disable = no further charge, access
+  // until current_period_end, then subscription.disable downgrades.
+  if (hasActivePaystackSubscription(state) && state.paystackSubscriptionCode) {
+    if (!paystackConfigured() || !state.paystackEmailToken) {
+      return NextResponse.json(
+        { error: "Paystack cancellation is not available on the server right now. Contact support and we will cancel it for you — no further charge should be taken after you ask." },
+        { status: 503 },
+      );
+    }
+    try {
+      await disablePaystackSubscription(
+        state.paystackSubscriptionCode,
+        state.paystackEmailToken,
+      );
+      await updateBillingState(state.memberId, { cancelAtPeriodEnd: true });
+      return NextResponse.json({
+        cancelled: true,
+        immediate: false,
+        provider: "paystack",
+        currentPeriodEnd: state.currentPeriodEnd,
+      });
+    } catch (error) {
+      if (error instanceof PaystackApiError) {
+        return NextResponse.json(
+          { error: `Paystack could not cancel the subscription: ${error.message}` },
+          { status: 502 },
+        );
+      }
+      return NextResponse.json(
+        { error: "Cancellation failed. Your plan is unchanged — please try again." },
+        { status: 500 },
+      );
+    }
+  }
+  // No live subscription (e.g. plan granted by Admin): downgrade now.
+  if (!hasActiveBachsSubscription(state) || !state.bachsSubscriptionId) {
     await updateBillingState(state.memberId, {
       plan: "free",
       period: "monthly",

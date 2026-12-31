@@ -82,6 +82,9 @@ export default function BillingPage() {
   const [billing, setBilling] = useState<{
     configured: boolean;
     environment: string | null;
+    paystackConfigured?: boolean;
+    paystackEnvironment?: string | null;
+    provider?: string | null;
     retentionEligible: boolean;
     cancelAtPeriodEnd: boolean;
     subscriptionStatus: string | null;
@@ -306,6 +309,13 @@ export default function BillingPage() {
           test cards and no real money moves yet.
         </p>
       )}
+      {billing?.paystackEnvironment === "test" && currency.code === "NGN" && (
+        <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
+          🧪 Paystack Nigeria payments are in test mode while the business
+          is being approved — checkout works with Paystack test cards and
+          no real money moves yet. Bachs one-time naira payment is live.
+        </p>
+      )}
       {billing && !billing.configured && (
         <p role="status" className="mb-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-200">
           Payments are not configured yet, so paid plans cannot be bought
@@ -364,8 +374,14 @@ export default function BillingPage() {
               Manage subscription
             </h2>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {planInfo(paidPlanId).name} · {currentPeriod} billing. Cancel anytime —
-              you keep the plan until the end of the paid period.
+              {planInfo(paidPlanId).name} · {currentPeriod} billing
+              {billing?.provider === "paystack"
+                ? " · Paystack auto-renew in naira"
+                : billing?.provider === "bachs"
+                  ? " · Bachs"
+                  : ""}
+              . Cancel anytime — you keep the plan until the end of the
+              paid period.
             </p>
             {billing?.cancelAtPeriodEnd && (
               <p className="mt-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-300">
@@ -378,9 +394,10 @@ export default function BillingPage() {
             )}
             {billing?.subscriptionStatus === "past_due" && (
               <p className="mt-3 text-xs font-medium leading-relaxed text-red-600 dark:text-red-400">
-                Your last renewal payment failed. Bachs is retrying and has
-                emailed you a link to update your card — your plan stays
-                active while it retries.
+                Your last renewal payment failed.{" "}
+                {billing?.provider === "paystack"
+                  ? "Update your card with the button below so the next renewal goes through — your plan stays active until the end of the paid period."
+                  : "Bachs is retrying and has emailed you a link to update your card — your plan stays active while it retries."}
               </p>
             )}
             {currentPlanId === "basic" && currentPeriod === "monthly" && !billing?.retentionEligible && (
@@ -391,6 +408,23 @@ export default function BillingPage() {
               </p>
             )}
           </div>
+          {billing?.provider === "paystack" && (
+            <button
+              type="button"
+              onClick={() => {
+                void fetch("/api/billing/manage", { method: "POST" })
+                  .then(async (res) => {
+                    const data = (await res.json().catch(() => ({}))) as { manageUrl?: string; error?: string };
+                    if (res.ok && data.manageUrl) window.location.href = data.manageUrl;
+                    else toast(data.error ?? "Could not open Paystack subscription management.", "error");
+                  })
+                  .catch(() => toast("Could not open Paystack subscription management.", "error"));
+              }}
+              className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
+            >
+              Update card on Paystack
+            </button>
+          )}
           <button
             type="button"
             onClick={startCancel}
@@ -476,7 +510,9 @@ export default function BillingPage() {
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        {regional
+        {currency.code === "NGN" && billing?.paystackConfigured
+          ? "Nigeria: pay by Nigerian card with Paystack and your plan auto-renews in naira (Starter ₦1,600 first month, then ₦12,400/month), or choose Bachs one-time by card, bank transfer or OPay and pay again to renew. "
+          : regional
           ? `Pay in ${currency.label} by ${currency.methods} — exactly the ${currency.code} price shown. Regional payments cover one month or one year and do not auto-renew; pay again in Billing to renew. `
           : usdFallback
             ? `Bachs does not collect ${currency.label} yet, so checkout is in USD by card (auto-renews) and ${currency.code} prices are approximate conversions. `
@@ -833,6 +869,9 @@ export default function BillingPage() {
           period={period}
           configured={billing?.configured ?? null}
           environment={billing?.environment ?? null}
+          paystackConfigured={billing?.paystackConfigured === true}
+          paystackEnvironment={billing?.paystackEnvironment ?? null}
+          prepaidActive={Boolean(prepaidUntil)}
           signedIn={session?.signedIn === true}
           onClose={() => setCheckoutPlan(null)}
         />
@@ -1003,6 +1042,9 @@ function CheckoutModal({
   period,
   configured,
   environment,
+  paystackConfigured,
+  paystackEnvironment,
+  prepaidActive,
   signedIn,
   onClose,
 }: {
@@ -1010,11 +1052,22 @@ function CheckoutModal({
   period: BillingPeriod;
   configured: boolean | null;
   environment: string | null;
+  paystackConfigured: boolean;
+  paystackEnvironment: string | null;
+  prepaidActive: boolean;
   signedIn: boolean;
   onClose: () => void;
 }) {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
+  const { currency: modalCurrency } = useCurrency();
+  const nigeriaChoice = modalCurrency.code === "NGN" && paystackConfigured;
+  // Nigeria default: Paystack auto-renew. A live prepaid pass defaults
+  // to Bachs one-time, which extends it; Paystack starts after it ends.
+  const [provider, setProvider] = useState<"paystack" | "bachs">(
+    prepaidActive ? "bachs" : "paystack",
+  );
+  const usePaystack = nigeriaChoice && provider === "paystack";
 
   async function startCheckout() {
     if (!signedIn) {
@@ -1028,7 +1081,7 @@ function CheckoutModal({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: plan.id, period, currency: currency.code }),
+        body: JSON.stringify({ plan: plan.id, period, currency: currency.code, provider: nigeriaChoice ? provider : undefined }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string; checkoutUrl?: string; switched?: boolean;
@@ -1123,7 +1176,7 @@ function CheckoutModal({
           {plan.pricePerMonth > 0 && (
             <div className="flex justify-between">
               <dt className="text-zinc-600 dark:text-zinc-400">
-                {regional ? "Access until" : `Then ${formatMoney(periodPrice(plan, period))} / ${yearly ? "year" : "month"} from`}
+                {usePaystack || !regional ? `Then ${formatMoney(periodPrice(plan, period))} / ${yearly ? "year" : "month"} from` : "Access until"}
               </dt>
               <dd className="font-medium text-zinc-900 dark:text-white">{renewalText}</dd>
             </div>
@@ -1138,21 +1191,62 @@ function CheckoutModal({
             </div>
           )}
           <div className="flex justify-between">
-            <dt className="text-zinc-600 dark:text-zinc-400">{regional ? "Renewal" : "Cancel"}</dt>
+            <dt className="text-zinc-600 dark:text-zinc-400">{regional && !usePaystack ? "Renewal" : "Cancel"}</dt>
             <dd className="font-medium text-zinc-900 dark:text-white">
-              {regional ? "Pay again — no auto-renewal" : "Anytime"}
+              {usePaystack
+                ? "Auto-renews — cancel anytime"
+                : regional
+                  ? "Pay again — no auto-renewal"
+                  : "Anytime"}
             </dd>
           </div>
         </dl>
 
+        {nigeriaChoice && (
+          <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Payment method">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={provider === "paystack"}
+              onClick={() => setProvider("paystack")}
+              className={`rounded-xl border p-3 text-left text-sm transition ${provider === "paystack" ? "border-red-600 bg-red-600/[0.06]" : "border-zinc-900/10 dark:border-white/10"}`}
+            >
+              <span className="font-semibold text-zinc-900 dark:text-white">Paystack — auto-renew</span>
+              <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">
+                Nigerian card, charged in naira every {yearly ? "year" : "month"} automatically. Cancel anytime in Billing.
+                {prepaidActive ? " Starts after your current paid plan ends." : ""}
+              </span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={provider === "bachs"}
+              onClick={() => setProvider("bachs")}
+              className={`rounded-xl border p-3 text-left text-sm transition ${provider === "bachs" ? "border-red-600 bg-red-600/[0.06]" : "border-zinc-900/10 dark:border-white/10"}`}
+            >
+              <span className="font-semibold text-zinc-900 dark:text-white">Bachs — one-time</span>
+              <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">
+                Nigerian card, bank transfer or OPay. Covers one {yearly ? "year" : "month"}; pay again in Billing to renew.
+              </span>
+            </button>
+          </div>
+        )}
         <p className="mt-4 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 text-xs leading-relaxed text-zinc-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-400">
-          {regional
+          {usePaystack
+            ? `You will pay in Nigerian naira on Paystack's secure checkout by Nigerian card, exactly the ₦ amount above. Your plan then auto-renews at ${formatMoney(periodPrice(plan, period))}/${yearly ? "year" : "month"} until you cancel in Billing. Postbeam never sees or stores your card number.`
+            : regional
             ? `You will pay in ${currency.label} on Bachs' secure checkout by ${currency.methods}, exactly the ${currency.code} amount above. This covers one ${yearly ? "year" : "month"} and does not auto-renew; pay again in Billing to renew. Postbeam never sees or stores your card number.`
             : usdFallback
               ? `Bachs does not collect ${currency.label} yet, so this checkout is in USD by card and auto-renews; the ${currency.code} price is an approximate conversion and your bank may apply its own exchange rate. Postbeam never sees or stores your card number.`
               : "You will pay on Bachs' secure checkout by card. Postbeam never sees or stores your card number. USD subscriptions auto-renew; prices shown in other currencies are conversions."}
         </p>
-        {environment === "sandbox" && (
+        {usePaystack && paystackEnvironment === "test" && (
+          <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+            🧪 Paystack test mode: use a Paystack test card on the next
+            page. No real money moves until the business is approved.
+          </p>
+        )}
+        {environment === "sandbox" && !usePaystack && (
           <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
             🧪 Test mode (Bachs sandbox): use a test card on the next page.
             No real money moves.
@@ -1182,9 +1276,11 @@ function CheckoutModal({
               ? "Sign in with Google to upgrade"
               : plan.id === "free"
                 ? "Switch to Free"
-                : regional
-                  ? `Pay ${formatMoney(dueToday)} with Bachs`
-                  : `Pay $${dueToday.toFixed(2)} with Bachs`}
+                : usePaystack
+                  ? `Pay ${formatMoney(dueToday)} with Paystack`
+                  : regional
+                    ? `Pay ${formatMoney(dueToday)} with Bachs`
+                    : `Pay $${dueToday.toFixed(2)} with Bachs`}
         </button>
         <p className="mt-3 text-center text-xs text-zinc-500">
           Questions? See the{" "}

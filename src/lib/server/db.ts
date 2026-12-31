@@ -41,6 +41,10 @@ export interface MemberRow {
   subscriptionCancelledAt: string | null;
   bachsCustomerId: string | null;
   bachsSubscriptionId: string | null;
+  billingProvider: string | null;
+  subscriptionCurrency: string | null;
+  paystackCustomerCode: string | null;
+  paystackSubscriptionCode: string | null;
   connectionsResetAt: string | null;
   createdAt: string;
   lastSeenAt: string | null;
@@ -193,6 +197,15 @@ async function ensureMembersTable(
         )`;
       await sql`CREATE INDEX IF NOT EXISTS support_messages_ticket_idx ON support_messages (ticket_id, created_at)`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS bachs_customer_id TEXT`;
+      // Paystack Nigeria auto-renew (2026-12-31): provider/currency tell
+      // Bachs USD, Bachs regional one-time and Paystack NGN apart; the
+      // email token is required by Paystack to disable/enable a sub.
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS billing_provider TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_currency TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS paystack_customer_code TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS paystack_subscription_code TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS paystack_email_token TEXT`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS paystack_plan_code TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS bachs_subscription_id TEXT`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS billing_period TEXT NOT NULL DEFAULT 'monthly'`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS subscription_status TEXT`;
@@ -575,7 +588,7 @@ export async function listMembers(): Promise<MemberRow[]> {
   if (!sql) return [];
   await ensureMembersTable(sql);
   const rows = (await sql`
-    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id
+    SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id, billing_provider, subscription_currency, paystack_customer_code, paystack_subscription_code
     FROM members
     ORDER BY created_at DESC`) as Array<Record<string, unknown>>;
   return rows.map(mapMember);
@@ -620,6 +633,10 @@ function mapMember(row: Record<string, unknown>): MemberRow {
     subscriptionCancelledAt: iso(row.subscription_cancelled_at),
     bachsCustomerId: row.bachs_customer_id ? String(row.bachs_customer_id) : null,
     bachsSubscriptionId: row.bachs_subscription_id ? String(row.bachs_subscription_id) : null,
+    billingProvider: row.billing_provider ? String(row.billing_provider) : null,
+    subscriptionCurrency: row.subscription_currency ? String(row.subscription_currency) : null,
+    paystackCustomerCode: row.paystack_customer_code ? String(row.paystack_customer_code) : null,
+    paystackSubscriptionCode: row.paystack_subscription_code ? String(row.paystack_subscription_code) : null,
     status: row.blocked ? "Blocked" : String(row.status ?? "Active"),
     role: row.role === "admin" ? "admin" : "member",
     blocked: Boolean(row.blocked),
@@ -634,14 +651,14 @@ function mapMember(row: Record<string, unknown>): MemberRow {
 export async function getMemberById(id: string): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id, billing_provider, subscription_currency, paystack_customer_code, paystack_subscription_code FROM members WHERE id = ${id} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
 export async function getMemberForSession(session: PostbeamSession): Promise<MemberRow | null> {
   const sql = getSql(); if (!sql) return null;
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT id, email, name, avatar_url, plan, status, role, blocked, block_reason, credits, x_credits, referral_code, reward_plan, reward_until, granted_plan, grant_until, grant_granted_at, grant_granted_by, prepaid_plan, prepaid_until, connections_reset_at, created_at, last_seen_at, billing_period, subscription_status, subscription_started_at, current_period_start, current_period_end, cancel_at_period_end, subscription_cancelled_at, bachs_customer_id, bachs_subscription_id, billing_provider, subscription_currency, paystack_customer_code, paystack_subscription_code FROM members WHERE id = ${session.sub} OR email = ${session.email.toLowerCase()} LIMIT 1`) as Array<Record<string, unknown>>;
   return rows[0] ? mapMember(rows[0]) : null;
 }
 
@@ -1099,6 +1116,12 @@ export interface BillingState {
   period: string;
   bachsCustomerId: string | null;
   bachsSubscriptionId: string | null;
+  billingProvider: string | null;
+  subscriptionCurrency: string | null;
+  paystackCustomerCode: string | null;
+  paystackSubscriptionCode: string | null;
+  paystackEmailToken: string | null;
+  paystackPlanCode: string | null;
   subscriptionStatus: string | null;
   subscriptionAmount: number | null;
   currentPeriodEnd: string | null;
@@ -1115,7 +1138,9 @@ export interface BillingState {
 
 const BILLING_SELECT = `
   SELECT id, email, plan, billing_period, bachs_customer_id,
-    bachs_subscription_id, subscription_status, subscription_amount,
+    bachs_subscription_id, billing_provider, subscription_currency,
+    paystack_customer_code, paystack_subscription_code, paystack_email_token,
+    paystack_plan_code, subscription_status, subscription_amount,
     current_period_end, subscription_started_at, current_period_start,
     subscription_cancelled_at, cancel_at_period_end, payments_count, intro_used,
     retention_state, prepaid_plan, prepaid_until
@@ -1131,6 +1156,12 @@ function mapBillingState(row: Record<string, unknown>): BillingState {
     bachsSubscriptionId: row.bachs_subscription_id
       ? String(row.bachs_subscription_id)
       : null,
+    billingProvider: row.billing_provider ? String(row.billing_provider) : null,
+    subscriptionCurrency: row.subscription_currency ? String(row.subscription_currency) : null,
+    paystackCustomerCode: row.paystack_customer_code ? String(row.paystack_customer_code) : null,
+    paystackSubscriptionCode: row.paystack_subscription_code ? String(row.paystack_subscription_code) : null,
+    paystackEmailToken: row.paystack_email_token ? String(row.paystack_email_token) : null,
+    paystackPlanCode: row.paystack_plan_code ? String(row.paystack_plan_code) : null,
     subscriptionStatus: row.subscription_status
       ? String(row.subscription_status)
       : null,
@@ -1182,6 +1213,8 @@ export async function findBillingMember(input: {
   subscriptionId?: string | null;
   customerId?: string | null;
   email?: string | null;
+  paystackSubscriptionCode?: string | null;
+  paystackCustomerCode?: string | null;
 }): Promise<BillingState | null> {
   const sql = getSql();
   if (!sql) return null;
@@ -1192,15 +1225,21 @@ export async function findBillingMember(input: {
         OR ($2::text IS NOT NULL AND bachs_subscription_id = $2)
         OR ($3::text IS NOT NULL AND bachs_customer_id = $3)
         OR ($4::text IS NOT NULL AND email = $4)
+        OR ($5::text IS NOT NULL AND paystack_subscription_code = $5)
+        OR ($6::text IS NOT NULL AND paystack_customer_code = $6)
      ORDER BY CASE WHEN id = $1 THEN 0
-                   WHEN bachs_subscription_id = $2 THEN 1
-                   WHEN bachs_customer_id = $3 THEN 2 ELSE 3 END
+                   WHEN paystack_subscription_code = $5 THEN 1
+                   WHEN bachs_subscription_id = $2 THEN 2
+                   WHEN paystack_customer_code = $6 THEN 3
+                   WHEN bachs_customer_id = $3 THEN 4 ELSE 5 END
      LIMIT 1`,
     [
       input.memberId ?? null,
       input.subscriptionId ?? null,
       input.customerId ?? null,
       input.email ? input.email.toLowerCase() : null,
+      input.paystackSubscriptionCode ?? null,
+      input.paystackCustomerCode ?? null,
     ],
   )) as Array<Record<string, unknown>>;
   return rows[0] ? mapBillingState(rows[0]) : null;
@@ -1211,6 +1250,12 @@ export interface BillingStateUpdate {
   period?: string;
   bachsCustomerId?: string | null;
   bachsSubscriptionId?: string | null;
+  billingProvider?: string | null;
+  subscriptionCurrency?: string | null;
+  paystackCustomerCode?: string | null;
+  paystackSubscriptionCode?: string | null;
+  paystackEmailToken?: string | null;
+  paystackPlanCode?: string | null;
   subscriptionStatus?: string | null;
   subscriptionAmount?: number | null;
   currentPeriodEnd?: string | null;
@@ -1243,6 +1288,16 @@ export async function updateBillingState(
       bachs_subscription_id = CASE
         WHEN ${update.bachsSubscriptionId === null} THEN NULL
         ELSE COALESCE(${update.bachsSubscriptionId ?? null}, bachs_subscription_id) END,
+      billing_provider = COALESCE(${update.billingProvider ?? null}, billing_provider),
+      subscription_currency = COALESCE(${update.subscriptionCurrency ?? null}, subscription_currency),
+      paystack_customer_code = COALESCE(${update.paystackCustomerCode ?? null}, paystack_customer_code),
+      paystack_subscription_code = CASE
+        WHEN ${update.paystackSubscriptionCode === null} THEN NULL
+        ELSE COALESCE(${update.paystackSubscriptionCode ?? null}, paystack_subscription_code) END,
+      paystack_email_token = CASE
+        WHEN ${update.paystackEmailToken === null} THEN NULL
+        ELSE COALESCE(${update.paystackEmailToken ?? null}, paystack_email_token) END,
+      paystack_plan_code = COALESCE(${update.paystackPlanCode ?? null}, paystack_plan_code),
       subscription_status = COALESCE(${update.subscriptionStatus ?? null}, subscription_status),
       subscription_amount = COALESCE(${update.subscriptionAmount ?? null}, subscription_amount),
       current_period_end = COALESCE(${update.currentPeriodEnd ?? null}::timestamptz, current_period_end),
@@ -1309,6 +1364,7 @@ export async function grantPrepaidPlan(input: {
         ) + (${input.accessDays} || ' days')::interval,
         billing_period = ${input.period},
         subscription_status = 'prepaid',
+        billing_provider = 'bachs',
         subscription_amount = ${input.amountUsd},
         current_period_start = now(),
         current_period_end = (
@@ -1515,7 +1571,7 @@ export async function getBillingSummary(): Promise<BillingSummary> {
   await ensureMembersTable(sql);
   const subs = (await sql`
     SELECT billing_period, subscription_amount FROM members
-    WHERE bachs_subscription_id IS NOT NULL
+    WHERE (bachs_subscription_id IS NOT NULL OR paystack_subscription_code IS NOT NULL)
       AND subscription_status IN ('active', 'trialing', 'past_due')
       AND email <> ${OWNER_EMAIL.toLowerCase()}`) as Array<
     Record<string, unknown>

@@ -45,6 +45,7 @@ interface AdminMember {
   grantGrantedAt?: string | null;
   grantGrantedBy?: string | null;
   planSource?: string;
+  billingProvider?: string | null;
   planUntil?: string | null;
   billingPeriod?: string;
   subscriptionStatus?: string | null;
@@ -1010,7 +1011,7 @@ export default function AdminPage() {
               {[
                 ["Plan", PLANS.find((pl) => pl.id === selectedMember.plan)?.name ?? selectedMember.plan],
                 ["Paid plan", PLANS.find((pl) => pl.id === (selectedMember.paidPlan ?? selectedMember.plan))?.name ?? selectedMember.plan],
-                ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? "Paid (Bachs)" : "Free"],
+                ["Plan source", selectedMember.email.toLowerCase() === ownerEmail ? "Owner" : selectedMember.planSource === "granted" ? "Granted by you" : selectedMember.planSource === "referral" ? "Referral reward" : selectedMember.planSource === "paid" ? (selectedMember.billingProvider === "paystack" ? "Paid (Paystack auto-renew, NGN)" : "Paid (Bachs)") : "Free"],
                 ["Subscription start", adminDate(selectedMember.subscriptionStartedAt ?? selectedMember.currentPeriodStart)],
                 ["Current period ends", adminDate(selectedMember.currentPeriodEnd)],
                 [subscriptionIsCancelled(selectedMember) && selectedMember.currentPeriodEnd ? "Cancelled — access ends" : "Next billing / renewal", subscriptionIsCancelled(selectedMember) ? (selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—") : selectedMember.currentPeriodEnd ? `${adminDate(selectedMember.currentPeriodEnd)} (${grantCountdown(selectedMember.currentPeriodEnd)})` : "—"],

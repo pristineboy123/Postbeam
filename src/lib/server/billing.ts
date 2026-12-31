@@ -8,6 +8,7 @@ import {
   type BillingState,
 } from "./db";
 import { bachsConfigured, currentBachsEnvironment } from "./bachs";
+import { currentPaystackEnvironment, paystackConfigured } from "./paystack";
 import { normalizeBachsAmountUsd, subscriptionGrantsAccess } from "./bachsShared";
 
 export interface BillingContext {
@@ -35,12 +36,25 @@ export async function requireBillingContext(
   };
 }
 
-export function hasActiveSubscription(state: BillingState): boolean {
+export function hasActiveBachsSubscription(state: BillingState): boolean {
   return Boolean(
     state.bachsSubscriptionId &&
       state.subscriptionStatus &&
       subscriptionGrantsAccess(state.subscriptionStatus),
   );
+}
+
+export function hasActivePaystackSubscription(state: BillingState): boolean {
+  return Boolean(
+    state.paystackSubscriptionCode &&
+      state.subscriptionStatus &&
+      subscriptionGrantsAccess(state.subscriptionStatus),
+  );
+}
+
+/** Any auto-renewing subscription (Bachs USD or Paystack NGN). */
+export function hasActiveSubscription(state: BillingState): boolean {
+  return hasActiveBachsSubscription(state) || hasActivePaystackSubscription(state);
 }
 
 /**
@@ -52,7 +66,7 @@ export function hasActiveSubscription(state: BillingState): boolean {
 export async function retentionEligible(state: BillingState): Promise<boolean> {
   if (state.plan !== "basic" || state.period !== "monthly") return false;
   if (state.retentionState !== "none") return false;
-  if (!hasActiveSubscription(state) || state.cancelAtPeriodEnd) return false;
+  if (!hasActiveBachsSubscription(state) || state.cancelAtPeriodEnd) return false;
   const amounts = await paidAmountsForMember(state.memberId).catch(() => []);
   const paidIntro = amounts.some((a) => Math.abs(a - 1) < 0.005);
   const fullPayments = amounts.filter((a) => a >= 7.995).length;
@@ -69,8 +83,13 @@ export async function billingStatusPayload(state: BillingState) {
       new Date(state.prepaidUntil).getTime() > Date.now(),
   );
   return {
-    configured: bachsConfigured(),
+    configured: bachsConfigured() || paystackConfigured(),
     environment: currentBachsEnvironment(),
+    bachsConfigured: bachsConfigured(),
+    paystackConfigured: paystackConfigured(),
+    paystackEnvironment: currentPaystackEnvironment(),
+    provider: state.billingProvider,
+    subscriptionCurrency: state.subscriptionCurrency,
     // Effective plan for success/Billing display: a live NGN pass counts.
     plan: prepaidActive && state.plan === "free" ? state.prepaidPlan : state.plan,
     paidPlan: state.plan,

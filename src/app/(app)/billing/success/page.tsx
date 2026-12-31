@@ -27,6 +27,8 @@ interface BillingStatus {
   prepaidPlan?: string | null;
   prepaidUntil?: string | null;
   environment?: string | null;
+  provider?: string | null;
+  paystackEnvironment?: string | null;
   currentPeriodEnd?: string | null;
   payments?: { kind: string; status: string; amountUsd?: number; plan: string | null; paidAt: string }[];
 }
@@ -90,7 +92,7 @@ function SuccessShell(props: {
         {props.notice}
         {props.sandbox && (
           <p className="mt-4 text-center text-xs font-medium text-amber-700 dark:text-amber-300">
-            Test mode (Bachs sandbox) — no real money moved.
+            Test mode — no real money moved.
           </p>
         )}
         <div className="mt-7 flex flex-col gap-3">{props.children}</div>
@@ -221,7 +223,7 @@ export default function BillingSuccessPage() {
                 ? creditNotice
                 : creditTimedOut
                   ? "Still confirming — this can take a little longer sometimes. Your credits will appear in Billing automatically when Bachs confirms; please do not pay again. If they have not appeared after a few minutes, contact support."
-                  : "Waiting for payment confirmation from Bachs…"}
+                  : "Waiting for payment confirmation from {providerName}…"}
             </p>
           ) : undefined
         }
@@ -266,6 +268,8 @@ export default function BillingSuccessPage() {
   }
 
   const prepaid = Boolean(status?.prepaidPlan && status?.prepaidUntil);
+  const paystack = status?.provider === "paystack";
+  const providerName = paystack ? "Paystack" : "Bachs";
   const active =
     status?.plan && status.plan !== "free" &&
     (prepaid ||
@@ -310,8 +314,8 @@ export default function BillingSuccessPage() {
           : signedOut
             ? "Your payment may already be confirmed — sign in with the account you paid with and your plan will show here."
             : failed
-              ? "Bachs has not confirmed yet. Your plan activates automatically when it does — please do not pay again. Check Billing in a few minutes, or contact support."
-              : "Bachs is confirming your payment. This usually takes a few seconds; your plan activates automatically."
+              ? `${providerName} has not confirmed yet. Your plan activates automatically when it does — please do not pay again. Check Billing in a few minutes, or contact support.`
+              : `${providerName} is confirming your payment. This usually takes a few seconds; your plan activates automatically.`
       }
       badge={active ? `${planName} plan active` : undefined}
       rows={
@@ -325,11 +329,11 @@ export default function BillingSuccessPage() {
             ]
           : []
       }
-      sandbox={status?.environment === "sandbox"}
+      sandbox={paystack ? status?.paystackEnvironment === "test" : status?.environment === "sandbox"}
       notice={
         !active && !signedOut && !failed ? (
           <p role="status" className="mt-4 rounded-xl bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-800 dark:text-amber-200">
-            Waiting for payment confirmation from Bachs…
+            Waiting for payment confirmation from {providerName}…
           </p>
         ) : undefined
       }

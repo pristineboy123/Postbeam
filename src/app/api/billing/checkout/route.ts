@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  hasActiveBachsSubscription,
+  hasActivePaystackSubscription,
   hasActiveSubscription,
   requireBillingContext,
 } from "@/lib/server/billing";
+import {
+  createPaystackCheckout,
+  paystackConfigured,
+  PaystackApiError,
+  PaystackNotConfiguredError,
+} from "@/lib/server/paystack";
+import { chooseNigeriaProvider } from "@/lib/server/paystackShared";
 import {
   BachsApiError,
   BachsNotConfiguredError,
@@ -30,7 +39,7 @@ export async function POST(request: NextRequest) {
       { status: 401 },
     );
   }
-  if (!bachsConfigured()) {
+  if (!bachsConfigured() && !paystackConfigured()) {
     return NextResponse.json(
       { error: "Payments are not configured yet — no checkout was created and nothing was charged." },
       { status: 503 },
@@ -46,7 +55,16 @@ export async function POST(request: NextRequest) {
     plan?: string;
     period?: string;
     currency?: string;
+    provider?: string;
   };
+  // Nigeria: Paystack auto-renew by Nigerian card is the default when
+  // its keys are present; Bachs one-time (card/transfer/OPay, pay again
+  // to renew) stays an explicit choice and the fallback without keys.
+  const nigeriaProvider = chooseNigeriaProvider({
+    currency: body.currency,
+    requested: body.provider,
+    paystackConfigured: paystackConfigured(),
+  });
   // Regional currencies Bachs collects (NGN, GBP, EUR, CAD, AUD, GHS,
   // KES, TZS, UGX, RWF, MWK, ZMW, XAF, XOF) buy a one-time plan pass in
   // that currency — Bachs subscriptions auto-renew on USD cards only, so
@@ -64,10 +82,61 @@ export async function POST(request: NextRequest) {
   const { state } = ctx;
 
   try {
+    if (nigeriaProvider === "paystack") {
+      if (hasActiveBachsSubscription(state)) {
+        return NextResponse.json(
+          { error: "You already have an auto-renewing Bachs subscription. Cancel it and let it end first, then subscribe with Paystack — this avoids paying twice." },
+          { status: 409 },
+        );
+      }
+      const prepaidActive = Boolean(
+        state.prepaidPlan && state.prepaidUntil &&
+          new Date(state.prepaidUntil).getTime() > Date.now(),
+      );
+      if (prepaidActive) {
+        return NextResponse.json(
+          { error: `Your current plan is paid until ${new Date(state.prepaidUntil as string).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Subscribe with Paystack after it ends, or choose Bachs one-time to extend now.` },
+          { status: 409 },
+        );
+      }
+      if (state.cancelAtPeriodEnd && hasActiveSubscription(state)) {
+        return NextResponse.json(
+          { error: "Your subscription is set to cancel at the end of the paid period. You keep your plan until then; subscribe again after it ends." },
+          { status: 409 },
+        );
+      }
+      const switching = hasActivePaystackSubscription(state)
+        ? state.paystackSubscriptionCode
+        : null;
+      if (switching && state.plan === plan && state.period === period) {
+        return NextResponse.json({ error: "You are already on this plan." }, { status: 409 });
+      }
+      const intro = plan === "basic" && period === "monthly" && !state.introUsed && !switching;
+      const checkout = await createPaystackCheckout({
+        plan,
+        period,
+        memberId: state.memberId,
+        email: ctx.session.email,
+        siteUrl: ctx.siteUrl,
+        intro,
+        switchFromSubscriptionCode: switching,
+      });
+      return NextResponse.json({
+        checkoutUrl: checkout.checkoutUrl,
+        currency: "NGN",
+        provider: "paystack",
+      });
+    }
     if (regionalCurrency) {
+      if (!bachsConfigured()) {
+        return NextResponse.json(
+          { error: "Bachs checkout is not configured yet — nothing was charged." },
+          { status: 503 },
+        );
+      }
       if (hasActiveSubscription(state)) {
         return NextResponse.json(
-          { error: "You already have an auto-renewing USD subscription. Cancel it and let it end first, then pay in your regional currency — this avoids paying twice." },
+          { error: "You already have an auto-renewing subscription. Cancel it and let it end first, then pay one-time in your regional currency — this avoids paying twice." },
           { status: 409 },
         );
       }
@@ -105,7 +174,19 @@ export async function POST(request: NextRequest) {
     }
     // Already subscribed: switch the existing subscription instead of
     // starting a second one. Bachs prorates the difference.
-    if (hasActiveSubscription(state) && state.bachsSubscriptionId) {
+    if (hasActivePaystackSubscription(state)) {
+      return NextResponse.json(
+        { error: "You already have an auto-renewing Paystack subscription in naira. Cancel it in Billing and let it end first, then subscribe in USD — this avoids paying twice." },
+        { status: 409 },
+      );
+    }
+    if (!bachsConfigured()) {
+      return NextResponse.json(
+        { error: "Bachs checkout is not configured yet — nothing was charged." },
+        { status: 503 },
+      );
+    }
+    if (hasActiveBachsSubscription(state) && state.bachsSubscriptionId) {
       if (state.plan === plan && state.period === period && !state.cancelAtPeriodEnd) {
         return NextResponse.json(
           { error: "You are already on this plan." },
@@ -152,6 +233,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "Payments are not configured yet — nothing was charged." },
         { status: 503 },
+      );
+    }
+    if (error instanceof PaystackNotConfiguredError) {
+      return NextResponse.json(
+        { error: "Paystack is not configured yet — nothing was charged. You can pay one-time with Bachs instead." },
+        { status: 503 },
+      );
+    }
+    if (error instanceof PaystackApiError) {
+      return NextResponse.json(
+        { error: `Paystack could not start checkout: ${error.message}` },
+        { status: 502 },
       );
     }
     if (error instanceof BachsApiError) {
