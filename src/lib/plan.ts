@@ -99,7 +99,7 @@ export const PLANS: PlanInfo[] = [
       "All 4 video platforms: YouTube, TikTok, Instagram, Facebook",
       "Snapchat included when it launches (coming soon)",
       "X included when it launches (coming soon)",
-      "150 free X credits every 30 days (5 credits per X post)",
+      "150 free X credits (5 credits per X post)",
       "Unlimited scheduled posts",
       "Unlimited connected accounts",
       "Bulk upload & first comment",

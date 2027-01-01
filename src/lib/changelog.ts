@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "1 January 2027",
+    title: "150 free X credits with Pro",
+    tag: "Improved",
+    points: [
+      "Pro now simply includes 150 free X credits, granted once when you go Pro — the compare table and Billing just say 150 free. Existing credit balances are unchanged.",
+    ],
+  },
+  {
+    date: "1 January 2027",
     title: "Snapchat coming soon",
     tag: "Improved",
     points: [
@@ -424,7 +432,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     title: "Compare plans now shows X credits",
     tag: "Improved",
     points: [
-      "The Compare plans table in Billing now shows Pro's 150 free X credits every 30 days, the extra credit packs (100 for $10, 200 for $20, 500 for $50, Pro only) and custom thumbnails on every plan, alongside platforms, features and limits.",
+      "The Compare plans table in Billing now shows Pro's 150 free X credits, the extra credit packs (100 for $10, 200 for $20, 500 for $50, Pro only) and custom thumbnails on every plan, alongside platforms, features and limits.",
     ],
   },
   {
@@ -433,7 +441,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     tag: "New",
     points: [
       "Your X credit balance now sits on the Dashboard next to Create post. One X post will use 5 credits.",
-      "Pro includes 150 free X credits every 30 days. Need more? Add 100 credits for $10, 200 for $20 or 500 for $50 in Billing — X credits are Pro only, and your credit purchases are listed there too.",
+      "Pro includes 150 free X credits. Need more? Add 100 credits for $10, 200 for $20 or 500 for $50 in Billing — X credits are Pro only, and your credit purchases are listed there too.",
     ],
   },
   {

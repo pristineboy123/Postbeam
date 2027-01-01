@@ -16,7 +16,6 @@ export interface XCreditHistoryEntry {
 export interface XCreditsState {
   balance: number;
   isPro: boolean;
-  freeUntil: string | null;
   history: XCreditHistoryEntry[];
   environment?: string | null;
 }

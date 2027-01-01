@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireBillingContext } from "@/lib/server/billing";
 import { ensureProFreeXCredits, getMemberForSession, getXCreditState } from "@/lib/server/db";
-import { X_CREDIT_PACKS, X_CREDITS_PER_POST, X_FREE_CREDITS_PER_30_DAYS } from "@/lib/xCredits";
+import { X_CREDIT_PACKS, X_CREDITS_PER_POST, X_FREE_CREDITS } from "@/lib/xCredits";
 import { currentFlutterwaveEnvironment } from "@/lib/server/flutterwave";
 
 export async function GET(request: NextRequest) {
@@ -13,11 +13,11 @@ export async function GET(request: NextRequest) {
   if (isPro && !member?.blocked) {
     await ensureProFreeXCredits(ctx.state.memberId).catch(() => false);
   }
-  const state = await getXCreditState(ctx.state.memberId).catch(() => ({ balance: 0, freeUntil: null, history: [] }));
+  const state = await getXCreditState(ctx.state.memberId).catch(() => ({ balance: 0, history: [] }));
   return NextResponse.json({
     ...state, plan, isPro,
     creditsPerPost: X_CREDITS_PER_POST,
-    freePer30Days: X_FREE_CREDITS_PER_30_DAYS,
+    freeCredits: X_FREE_CREDITS,
     packs: X_CREDIT_PACKS,
     environment: currentFlutterwaveEnvironment(),
   }, { headers: { "Cache-Control": "no-store" } });

@@ -537,7 +537,7 @@ export default function BillingPage() {
               {PLANS.map((plan) => (
                 <td key={plan.id} className="px-4 py-3 text-center text-zinc-700 dark:text-zinc-300">
                   {plan.id === "professional" ? (
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">150 free / 30 days</span>
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">150 free</span>
                   ) : (
                     <span aria-label="Not included" className="text-zinc-400">—</span>
                   )}
@@ -571,7 +571,7 @@ export default function BillingPage() {
           </tbody>
         </table>
         <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-          One X post uses 5 credits, so Pro&apos;s 150 free credits cover 30 X posts every 30 days.
+          One X post uses 5 credits, so Pro&apos;s 150 free credits cover 30 X posts.
           Extra packs are 5 credits for {formatMoney(0.5)} with a 100-credit minimum, Pro only — add them in the 𝕏 credits section below.
           X posting itself is coming soon; credits are ready in your balance for launch.
           Facebook: Page posting is automatic; profile posting is manual share because Meta does not allow apps to auto-post personal profiles.
@@ -583,16 +583,13 @@ export default function BillingPage() {
           <div>
             <h2 className="font-semibold text-zinc-900 dark:text-white">𝕏 credits — Pro only</h2>
             <p className="mt-1 max-w-xl text-sm text-zinc-600 dark:text-zinc-400">
-              One X post uses <strong>5 credits</strong>. Pro includes <strong>150 free credits every 30 days</strong> (30 X posts).
+              One X post uses <strong>5 credits</strong>. Pro includes <strong>150 free credits</strong> (30 X posts).
               Add more anytime: 5 credits for $0.50, minimum 100 credits.
             </p>
           </div>
           <div className="text-right">
             <p className="text-sm text-zinc-500">Credit balance</p>
             <p className="text-3xl font-semibold text-zinc-900 dark:text-white">{xCredits ? xCredits.balance : "—"}</p>
-            {xCredits?.freeUntil && (
-              <p className="text-xs text-zinc-500">Next 150 free after {new Date(xCredits.freeUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</p>
-            )}
           </div>
         </div>
         {pendingPurchase && (
@@ -623,7 +620,7 @@ export default function BillingPage() {
           ))}
         </div>
         {!xCredits?.isPro && (
-          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">Upgrade to Pro above to use X credits and get 150 free every 30 days.</p>
+          <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">Upgrade to Pro above to use X credits and get 150 free.</p>
         )}
         <h3 className="mt-5 text-sm font-semibold text-zinc-900 dark:text-white">Credit purchases &amp; activity</h3>
         {xCredits && xCredits.history.length > 0 ? (

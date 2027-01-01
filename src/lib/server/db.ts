@@ -244,6 +244,7 @@ async function ensureMembersTable(
       await sql`CREATE INDEX IF NOT EXISTS billing_payments_member_idx ON billing_payments (member_id, paid_at DESC)`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS x_credits INTEGER NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS x_credits_free_until TIMESTAMPTZ`;
+      await sql`ALTER TABLE members ADD COLUMN IF NOT EXISTS x_credits_pro_free_granted_at TIMESTAMPTZ`;
       await sql`
         CREATE TABLE IF NOT EXISTS x_credit_ledger (
           id TEXT PRIMARY KEY,
@@ -1747,26 +1748,24 @@ export async function listAdminReferrals(): Promise<AdminReferralInviter[]> {
 
 
 // ---------------------------------------------------------------------------
-// X credits (Pro only): 5 credits per X post, 150 free every 30 days on Pro,
+// X credits (Pro only): 5 credits per X post, 150 free granted once on going Pro,
 // packs 100/$10, 200/$20, 500/$50. Ledger reference is unique so webhook
 // retries / double clicks can never grant or deduct twice.
 // ---------------------------------------------------------------------------
 export interface XCreditState {
   balance: number;
-  freeUntil: string | null;
   history: Array<{ id: string; delta: number; balanceAfter: number; kind: string; reference: string; amountUsd: number | null; createdAt: string }>;
 }
 
 export async function getXCreditState(memberId: string): Promise<XCreditState> {
   const sql = getSql();
-  if (!sql) return { balance: 0, freeUntil: null, history: [] };
+  if (!sql) return { balance: 0, history: [] };
   await ensureMembersTable(sql);
-  const rows = (await sql`SELECT x_credits, x_credits_free_until FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
+  const rows = (await sql`SELECT x_credits FROM members WHERE id = ${memberId} LIMIT 1`) as Array<Record<string, unknown>>;
   const ledger = (await sql`SELECT id, delta, balance_after, kind, reference, amount_usd, created_at FROM x_credit_ledger WHERE member_id = ${memberId} ORDER BY created_at DESC LIMIT 24`) as Array<Record<string, unknown>>;
   const iso = (v: unknown) => v instanceof Date ? v.toISOString() : v ? String(v) : null;
   return {
     balance: Number(rows[0]?.x_credits ?? 0),
-    freeUntil: iso(rows[0]?.x_credits_free_until),
     // Purchase rows always show the canonical pack USD price, repairing
     // historical rows where a local-currency settlement amount was stored
     // in amount_usd (e.g. 30447.50 for the $20 / 200-credit pack).
@@ -1779,23 +1778,37 @@ export async function getXCreditState(memberId: string): Promise<XCreditState> {
   };
 }
 
-/** Grant the Pro 150 free credits if the last 30-day grant has expired. Atomic. */
+/**
+ * Grant Pro's 150 free X credits ONCE, when a member first becomes Pro.
+ * Never recurring: a member who already received them under the old
+ * every-30-days rule (a 'pro_free' ledger row, or a legacy
+ * x_credits_free_until stamp) is never granted again, and existing
+ * balances are never clawed back. The deterministic ledger reference
+ * plus the per-member lock make concurrent calls grant at most once.
+ */
 export async function ensureProFreeXCredits(memberId: string): Promise<boolean> {
   const sql = getSql(); if (!sql) return false;
   await ensureMembersTable(sql);
-  const ref = `pro-free-${memberId}-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID()}`;
+  const ref = `pro-free-once-${memberId}`;
   const rows = (await sql`
     WITH locked AS MATERIALIZED (
       SELECT pg_advisory_xact_lock(hashtextextended(${memberId}, 0)) AS ok
     ), granted AS (
       UPDATE members SET x_credits = x_credits + 150,
-        x_credits_free_until = now() + interval '30 days'
-      WHERE id = ${memberId} AND (x_credits_free_until IS NULL OR x_credits_free_until <= now())
+        x_credits_pro_free_granted_at = now()
+      WHERE id = ${memberId}
+        AND x_credits_pro_free_granted_at IS NULL
+        AND x_credits_free_until IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM x_credit_ledger
+          WHERE member_id = ${memberId} AND kind = 'pro_free'
+        )
         AND EXISTS (SELECT 1 FROM locked)
       RETURNING x_credits
     ), logged AS (
       INSERT INTO x_credit_ledger (id, member_id, delta, balance_after, kind, reference)
       SELECT ${crypto.randomUUID()}, ${memberId}, 150, x_credits, 'pro_free', ${ref} FROM granted
+      ON CONFLICT (reference) DO NOTHING
       RETURNING id
     ) SELECT * FROM logged`) as unknown[];
   return rows.length > 0;

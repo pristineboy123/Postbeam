@@ -100,7 +100,7 @@ export const PLATFORMS: PlatformInfo[] = [
     color: "#000000",
     logo: "/platforms/x.png",
     apiNote:
-      "Coming soon. X posting is not connected yet — it needs an X developer app and prepaid API credits first. X charges per post, so Pro posting will use credits (5 per post, 150 free every 30 days) and you are only charged when a post actually goes out."
+      "Coming soon. X posting is not connected yet — it needs an X developer app and prepaid API credits first. X charges per post, so Pro posting will use credits (5 per post, 150 free) and you are only charged when a post actually goes out."
   },
   {
     id: "snapchat",
