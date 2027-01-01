@@ -509,12 +509,14 @@ export default function CreatePostPage() {
           title="Create post"
           subtitle="Upload a video, write the caption, pick platforms, then post now or schedule it."
         />
+        {planHasFeature(planId, "bulkUpload") && (
         <Link
           href="/create/bulk"
           className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
         >
           Bulk upload →
         </Link>
+        )}
       </div>
 
       <div className="space-y-6">

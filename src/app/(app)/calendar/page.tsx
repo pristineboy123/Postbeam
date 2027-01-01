@@ -15,6 +15,7 @@ import FacebookManualShare from "@/components/FacebookManualShare";
 import { useToasts } from "@/components/Toasts";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import { recommendBestTimes } from "@/lib/bestTime";
+import { planHasFeature } from "@/lib/features";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -296,12 +297,14 @@ export default function CalendarPage() {
             >
               + Create post
             </Link>
+            {planHasFeature(planId, "bulkUpload") && (
             <Link
               href="/create/bulk"
               className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
             >
               Bulk upload
             </Link>
+            )}
           </div>
         </div>
       )}

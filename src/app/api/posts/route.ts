@@ -12,7 +12,7 @@ import {
 } from "@/lib/server/scheduled";
 import { selectedMetaPage, type MetaConnection } from "@/lib/server/meta";
 import { processDueScheduledPosts } from "@/lib/server/publishScheduled";
-import { PLAN_LIMITS, planHasPlatform, type PlanId } from "@/lib/features";
+import { PLAN_LIMITS, planHasFeature, planHasPlatform, type PlanId } from "@/lib/features";
 import type { PlatformId } from "@/lib/types";
 import { parseTikTokOptions, validateTikTokOptions } from "@/lib/tiktokOptions";
 import { parseYouTubeOptions, validateYouTubeOptions } from "@/lib/youtubeOptions";
@@ -55,6 +55,7 @@ export async function POST(request: NextRequest) {
     tiktokOptions?: unknown;
     youtubeOptions?: unknown;
     facebookDestination?: "page" | "profile";
+    source?: string;
   };
   const title = body.title?.trim() ?? "";
   const platforms = (body.platforms ?? []).filter((p) =>
@@ -94,6 +95,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "That video upload does not belong to your account." }, { status: 403 });
   }
   const plan = (auth.member?.plan ?? "free") as PlanId;
+  if (body.source === "bulk" && !planHasFeature(plan, "bulkUpload")) {
+    return NextResponse.json(
+      { error: "Bulk upload is a Pro feature — upgrade to use it.", code: "upgrade_required" },
+      { status: 403 },
+    );
+  }
+  if (body.firstComment?.trim() && !planHasFeature(plan, "firstComment")) {
+    return NextResponse.json(
+      { error: "First comment is a Pro feature — upgrade to use it.", code: "upgrade_required" },
+      { status: 403 },
+    );
+  }
   const locked = platforms.find((p) => !planHasPlatform(plan, p));
   if (locked) {
     return NextResponse.json(

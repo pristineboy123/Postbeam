@@ -6,6 +6,8 @@ import { EmptyState, PageHeader, PostCard } from "@/components/ui";
 import { deletePost } from "@/lib/store";
 import { usePosts } from "@/lib/usePosts";
 import type { PostStatus } from "@/lib/types";
+import { usePlan } from "@/lib/usePlan";
+import { planHasFeature } from "@/lib/features";
 
 type Filter = "all" | PostStatus;
 
@@ -68,6 +70,7 @@ const EMPTY_STATES: Record<
 
 export default function PostsPage() {
   const posts = usePosts();
+  const planId = usePlan();
   const [filter, setFilter] = useState<Filter>("all");
 
   const visible = posts
@@ -79,12 +82,14 @@ export default function PostsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Posts" subtitle="Everything you have created here." />
         <div className="flex flex-wrap gap-2">
+          {planHasFeature(planId, "bulkUpload") && (
           <Link
             href="/create/bulk"
             className="rounded-xl border border-zinc-900/15 px-5 py-2.5 text-sm font-medium text-zinc-800 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-100 dark:hover:bg-white/5"
           >
             ⬆ Bulk upload
           </Link>
+          )}
           <Link
             href="/create"
             className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500"

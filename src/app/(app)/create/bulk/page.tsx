@@ -242,6 +242,7 @@ export default function BulkCreatePage() {
           thumbnail,
           tiktokOptions: platforms.includes("tiktok") ? tiktokOptions : null,
           youtubeOptions: platforms.includes("youtube") ? youtubeOptions : null,
+          source: "bulk",
           facebookDestination: platforms.includes("facebook")
             ? facebookDest?.mode === "profile-manual" ? "profile" : "page"
             : undefined,

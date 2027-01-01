@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "1 January 2027",
+    title: "Bulk upload is Pro only",
+    tag: "Improved",
+    points: [
+      "Bulk upload links now show only to Pro members (including owner and granted Pro), and the server rejects bulk submissions from other plans.",
+    ],
+  },
+  {
+    date: "1 January 2027",
     title: "150 free X credits with Pro",
     tag: "Improved",
     points: [

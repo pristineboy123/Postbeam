@@ -32,6 +32,7 @@ export async function schedulePostOnServer(input: {
   tiktokOptions?: TikTokPostOptions | null;
   youtubeOptions?: YouTubePostOptions | null;
   facebookDestination?: "page" | "profile";
+  source?: "single" | "bulk";
   onProgress?: (msg: string) => void;
 }): Promise<{ post: ScheduledPost; note?: string }> {
   const id = await memberId();
@@ -73,6 +74,7 @@ export async function schedulePostOnServer(input: {
       tiktokOptions: input.tiktokOptions ?? null,
       youtubeOptions: input.youtubeOptions ?? null,
       facebookDestination: input.facebookDestination,
+      source: input.source ?? "single",
     }),
   });
   const data = (await res.json().catch(() => ({}))) as {
