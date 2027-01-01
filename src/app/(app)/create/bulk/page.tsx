@@ -28,6 +28,13 @@ import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature } from "@/lib/features";
 import { isHashLikeName } from "@/lib/suggest";
 import {
+  BULK_INTERVAL_UNITS,
+  bulkIntervalError,
+  bulkIntervalLabel,
+  bulkIntervalMs,
+  type BulkIntervalUnit,
+} from "@/lib/bulkInterval";
+import {
   isVideoFile,
   MAX_VIDEO_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_LABEL,
@@ -43,7 +50,6 @@ interface BulkItem {
   title: string;
 }
 
-type IntervalUnit = "hours" | "days";
 
 function titleFromFileName(name: string): string {
   if (isHashLikeName(name)) return "";
@@ -86,7 +92,7 @@ export default function BulkCreatePage() {
   ]);
   const [startValue, setStartValue] = useState("");
   const [intervalValue, setIntervalValue] = useState("1");
-  const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>("days");
+  const [intervalUnit, setIntervalUnit] = useState<BulkIntervalUnit>("days");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [unconnectedPrompt, setUnconnectedPrompt] = useState<PlatformIssue[] | null>(null);
@@ -171,10 +177,8 @@ export default function BulkCreatePage() {
   }
 
   const intervalNumber = Number(intervalValue);
-  const intervalMs =
-    Number.isFinite(intervalNumber) && intervalNumber > 0
-      ? intervalNumber * (intervalUnit === "days" ? 24 : 1) * 60 * 60 * 1000
-      : null;
+  const intervalMs = bulkIntervalMs(intervalNumber, intervalUnit);
+  const intervalProblem = bulkIntervalError(intervalNumber, intervalUnit);
   const startDate = startValue ? new Date(startValue) : null;
   const startValid = Boolean(startDate && !Number.isNaN(startDate.getTime()));
   const timeFor = (index: number): Date | null =>
@@ -204,7 +208,7 @@ export default function BulkCreatePage() {
       return;
     }
     if (intervalMs === null) {
-      setError("Interval must be a number bigger than 0.");
+      setError(intervalProblem ?? "Pick a valid interval.");
       return;
     }
 
@@ -527,14 +531,45 @@ export default function BulkCreatePage() {
                 />
                 <select
                   value={intervalUnit}
-                  onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)}
+                  onChange={(e) => setIntervalUnit(e.target.value as BulkIntervalUnit)}
                   aria-label="Interval unit"
                   className="rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] px-3 py-3 text-sm text-zinc-900 outline-none focus:border-violet-500/60 dark:border-white/10 dark:bg-white/[0.03] dark:text-white"
                 >
-                  <option value="hours">hours</option>
-                  <option value="days">days</option>
+                  {BULK_INTERVAL_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
                 </select>
               </div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(
+                  [
+                    [30, "minutes"],
+                    [2, "hours"],
+                    [6, "hours"],
+                    [1, "days"],
+                    [1, "weeks"],
+                  ] as [number, BulkIntervalUnit][]
+                ).map(([value, unit]) => (
+                  <button
+                    key={`${value}-${unit}`}
+                    type="button"
+                    onClick={() => {
+                      setIntervalValue(String(value));
+                      setIntervalUnit(unit);
+                    }}
+                    className="rounded-full border border-zinc-900/15 px-3 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-900/5 dark:border-white/15 dark:text-zinc-300 dark:hover:bg-white/5"
+                  >
+                    {bulkIntervalLabel(value, unit)}
+                  </button>
+                ))}
+              </div>
+              {intervalProblem && intervalValue !== "" ? (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">
+                  {intervalProblem}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -543,7 +578,8 @@ export default function BulkCreatePage() {
               {startValid && intervalMs !== null ? (
                 <>
                   Preview: {items.length}{" "}
-                  {items.length === 1 ? "post" : "posts"}, first{" "}
+                  {items.length === 1 ? "post" : "posts"}, one every{" "}
+                  {bulkIntervalLabel(intervalNumber, intervalUnit)}, first{" "}
                   {formatDateTime((timeFor(0) as Date).toISOString())}, last{" "}
                   {formatDateTime(
                     (timeFor(items.length - 1) as Date).toISOString(),

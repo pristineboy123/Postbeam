@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "1 January 2027",
+    title: "Flexible bulk schedule timing",
+    tag: "Improved",
+    points: [
+      "Bulk upload stagger now accepts minutes, hours, days or weeks — for example one post every 30 minutes, 2 hours, 1 day or 1 week — with quick-pick presets and a preview of first and last post times.",
+    ],
+  },
+  {
+    date: "1 January 2027",
     title: "Bulk upload is Pro only",
     tag: "Improved",
     points: [
