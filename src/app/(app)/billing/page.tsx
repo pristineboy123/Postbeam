@@ -50,8 +50,6 @@ import { X_CREDITS_PENDING_POLL_MS, X_CREDITS_POLL_MS } from "@/lib/polling";
 export default function BillingPage() {
   const { toast } = useToasts();
   const { currency, fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
-  const regional = checkoutCurrencyFor(currency.code) !== "USD";
-  const usdFallback = !regional && currency.code !== "USD";
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
@@ -434,11 +432,6 @@ export default function BillingPage() {
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        {regional
-          ? `Pay in ${currency.label} by card with Flutterwave — exactly the ${currency.code} price shown, auto-renews. Cancel anytime in Billing. `
-          : usdFallback
-            ? `Flutterwave does not collect ${currency.label} yet, so checkout is in USD by card (auto-renews) and ${currency.code} prices are approximate conversions. `
-            : "Pay by card with Flutterwave — subscriptions auto-renew. Cancel anytime in Billing. "}
         Yearly saves 40%, billed once a year. X and LinkedIn are coming
         soon and will be included in Pro at launch.
       </p>
@@ -1003,7 +996,6 @@ function CheckoutModal({
   }
   const { currency, fmt: formatMoney } = useCurrency();
   const regional = checkoutCurrencyFor(currency.code) !== "USD";
-  const usdFallback = !regional && currency.code !== "USD";
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
   const dueToday =
     !yearly && plan.firstMonthPrice !== undefined
@@ -1093,15 +1085,7 @@ function CheckoutModal({
 
         <div className="mt-4 rounded-xl border border-red-600 bg-red-600/[0.06] p-3 text-sm">
             <span className="font-semibold text-zinc-900 dark:text-white">Flutterwave</span>
-            <span className="mt-0.5 block text-xs text-zinc-600 dark:text-zinc-400">Card, charged in {currency.code} every {yearly ? "year" : "month"} automatically. Cancel anytime in Billing.{prepaidActive ? " Your current paid plan must end before a new subscription can start." : ""}</span>
         </div>
-        <p className="mt-4 rounded-xl border border-zinc-900/10 bg-zinc-900/[0.03] p-3 text-xs leading-relaxed text-zinc-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-zinc-400">
-          {regional
-            ? `You will pay in ${currency.label} on Flutterwave's secure checkout by card, exactly the ${currency.code} amount above. Your plan then auto-renews at ${formatMoney(periodPrice(plan, period))}/${yearly ? "year" : "month"} until you cancel in Billing. Postbeam never sees or stores your card number.`
-            : usdFallback
-              ? `Flutterwave does not collect ${currency.label} yet, so this checkout is in USD by card and auto-renews; the ${currency.code} price is an approximate conversion and your bank may apply its own exchange rate. Postbeam never sees or stores your card number.`
-              : "You will pay on Flutterwave's secure checkout by card. Postbeam never sees or stores your card number. Subscriptions auto-renew."}
-        </p>
         {environment === "test" && (
           <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">🧪 Flutterwave test mode: use a test card on the next page. No real money moves.</p>
         )}

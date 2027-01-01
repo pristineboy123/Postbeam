@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Cleaner checkout",
+    tag: "Improved",
+    points: [
+      "The payment option in Billing now simply says Flutterwave — the explanation box underneath it has been removed, so checkout shows just the plan, the price and the pay button.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Payments switch to Flutterwave",
     tag: "New",
     points: [
