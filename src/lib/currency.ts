@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { CURRENCIES, formatUsdInCurrency, type Currency } from "./currencyRates";
 export { CURRENCIES, type Currency };
 const KEY = "postbeam-currency-v1";
@@ -39,37 +39,62 @@ function detect(): Currency {
   } catch {  }
   return CURRENCIES[0];
 }
+// Shared resolved currency: detection runs once per page load, not once per
+// component. Without this, the checkout modal remounted, re-detected from
+// timezone (NGN) and flashed it before the geo lookup (e.g. GBP on a VPN)
+// settled — while the Billing page behind it already showed GBP.
+let resolvedCurrency: Currency | null = null;
+let resolving = false;
+const listeners = new Set<() => void>();
+function publish() { listeners.forEach((fn) => fn()); }
+function savedCurrency(): Currency | null {
+  try {
+    return CURRENCIES.find((c) => c.code === window.localStorage.getItem(KEY)) ?? null;
+  } catch { return null; }
+}
+function resolveCurrency() {
+  if (resolvedCurrency || resolving) return;
+  const saved = savedCurrency();
+  if (saved) { resolvedCurrency = saved; publish(); return; }
+  resolving = true;
+  const fallback = detect();
+  fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
+    const code = d.country ? COUNTRY_CURRENCY[d.country] : undefined;
+    resolvedCurrency = CURRENCIES.find((c) => c.code === code) ?? fallback;
+  }).catch(() => { resolvedCurrency = fallback; })
+    .finally(() => { resolving = false; publish(); });
+}
+const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 export function useCurrency() {
-  const [currency, setCurrencyState] = useState<Currency>(CURRENCIES[0]);
-  useEffect(() => {
-    const refresh = () => {
-      setCurrencyState(detect());
-      try {
-        if (window.localStorage.getItem(KEY)) return;
-      } catch {  }
-      fetch("/api/geo").then((r) => r.json()).then((d: { country?: string }) => {
-        const code = d.country ? COUNTRY_CURRENCY[d.country] : undefined;
-        const cur = CURRENCIES.find((c) => c.code === code);
-        if (cur) setCurrencyState(cur);
-      }).catch(() => {  });
-    };
+  const [, setTick] = useState(0);
+  useIsoLayoutEffect(() => {
+    const refresh = () => setTick((t) => t + 1);
+    listeners.add(refresh);
+    resolveCurrency();
     refresh();
-    window.addEventListener(CURRENCY_CHANGED_EVENT, refresh);
-    return () => window.removeEventListener(CURRENCY_CHANGED_EVENT, refresh);
+    return () => { listeners.delete(refresh); };
   }, []);
+  // Until detection settles, currency is provisional (USD placeholder) and
+  // ready is false: price formatters show a neutral placeholder instead of
+  // flashing a currency that geo detection is about to replace.
+  const currency = resolvedCurrency ?? CURRENCIES[0];
+  const ready = resolvedCurrency !== null;
   function setCurrency(code: string) {
     try {
       if (code === "AUTO") window.localStorage.removeItem(KEY);
       else window.localStorage.setItem(KEY, code);
     } catch {  }
+    resolvedCurrency = null;
+    resolveCurrency();
+    publish();
     window.dispatchEvent(new Event(CURRENCY_CHANGED_EVENT));
   }
   function fmt(usd: number): string {
-    return formatUsdInCurrency(usd, currency.code);
+    return ready ? formatUsdInCurrency(usd, currency.code) : "…";
   }
   /** Exact conversion for purchase/payment history (no price-card rounding). */
   function fmtPrecise(usd: number): string {
-    return formatUsdInCurrency(usd, currency.code, true);
+    return ready ? formatUsdInCurrency(usd, currency.code, true) : "…";
   }
-  return { currency, setCurrency, fmt, fmtPrecise };
+  return { currency, ready, setCurrency, fmt, fmtPrecise };
 }

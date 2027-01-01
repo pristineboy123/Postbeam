@@ -49,7 +49,7 @@ import { X_CREDITS_PENDING_POLL_MS, X_CREDITS_POLL_MS } from "@/lib/polling";
 
 export default function BillingPage() {
   const { toast } = useToasts();
-  const { currency, fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
+  const { currency, ready: currencyReady, fmt: formatMoney, fmtPrecise: formatMoneyPrecise } = useCurrency();
   const profile = useProfile();
   const currentPlanId = usePlan();
   const currentPeriod = useBillingPeriod();
@@ -614,7 +614,7 @@ export default function BillingPage() {
             <div key={pack.credits} className="rounded-xl border border-zinc-900/10 p-4 dark:border-white/10">
               <p className="text-lg font-semibold text-zinc-900 dark:text-white">{pack.credits} credits</p>
               <p className="text-sm text-zinc-500">{pack.credits / 5} X posts · {formatMoney(pack.price)}</p>
-              <button type="button" disabled={!xCredits?.isPro || buyingCredits !== null}
+              <button type="button" disabled={!xCredits?.isPro || buyingCredits !== null || !currencyReady}
                 onClick={() => void buyCredits(pack.credits)}
                 className="mt-3 w-full rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40">
                 {buyingCredits === pack.credits ? "Opening checkout…" : xCredits?.isPro ? `Add ${pack.credits} credits` : "Pro only"}
@@ -994,7 +994,7 @@ function CheckoutModal({
       setPaying(false);
     }
   }
-  const { currency, fmt: formatMoney } = useCurrency();
+  const { currency, ready: currencyReady, fmt: formatMoney } = useCurrency();
   const regional = checkoutCurrencyFor(currency.code) !== "USD";
   const yearly = period === "yearly" && plan.pricePerMonth > 0;
   const dueToday =
@@ -1056,7 +1056,7 @@ function CheckoutModal({
           <div className="flex justify-between">
             <dt className="text-zinc-600 dark:text-zinc-400">Due today</dt>
               <dd className="font-semibold text-zinc-900 dark:text-white">
-              {regional ? formatMoney(dueToday) : `$${dueToday.toFixed(2)}`}
+              {!currencyReady ? "…" : regional ? formatMoney(dueToday) : `$${dueToday.toFixed(2)}`}
               {!yearly && plan.firstMonthPrice !== undefined && (
                 <span className="ml-1 font-normal text-zinc-500">
                   (first-month offer)
@@ -1103,7 +1103,7 @@ function CheckoutModal({
 
         <button
           type="button"
-          disabled={paying || configured === false || (plan.pricePerMonth > 0 && prepaidActive)}
+          disabled={paying || !currencyReady || configured === false || (plan.pricePerMonth > 0 && prepaidActive)}
           onClick={() => void startCheckout()}
           className="mt-4 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
@@ -1115,7 +1115,9 @@ function CheckoutModal({
                 ? "Switch to Free"
                 : prepaidActive
                     ? "Available after current plan ends"
-                    : regional
+                    : !currencyReady
+                      ? "Loading price…"
+                      : regional
                       ? `Pay ${formatMoney(dueToday)} with Flutterwave`
                       : `Pay $${dueToday.toFixed(2)} with Flutterwave`}
         </button>

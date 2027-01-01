@@ -9,6 +9,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "1 January 2027",
+    title: "Prices no longer flicker between currencies",
+    tag: "Improved",
+    points: [
+      "Billing and the checkout window now wait for your currency to be detected before showing prices, so they no longer flash another currency (for example naira) before settling on yours.",
+    ],
+  },
+  {
     date: "31 December 2026",
     title: "Postbeam branding on checkout",
     tag: "Improved",
