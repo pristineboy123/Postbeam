@@ -65,7 +65,7 @@ export default function BillingPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("period") === "yearly") setPeriod("yearly");
     const locked = params.get("locked");
-    if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook" || locked === "linkedin") {
+    if (locked === "youtube" || locked === "tiktok" || locked === "instagram" || locked === "facebook" || locked === "snapchat") {
       setLockedPlatform(locked);
     }
   }, []);
@@ -432,7 +432,7 @@ export default function BillingPage() {
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
-        Yearly saves 40%, billed once a year. X and LinkedIn are coming
+        Yearly saves 40%, billed once a year. X and Snapchat are coming
         soon and will be included in Pro at launch.
       </p>
 

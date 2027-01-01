@@ -57,11 +57,11 @@ const PEAKS: Record<PlatformId, PeakWindow[]> = {
     { from: 17, to: 19, score: 7, label: "X after-work scroll", weekdayOnly: true },
     { from: 10, to: 12, score: 6, label: "X weekend late-morning", weekendOnly: true },
   ],
-  linkedin: [
-    { from: 8, to: 10, score: 10, label: "LinkedIn Tue–Thu morning peak", weekdays: [2, 3, 4] },
-    { from: 12, to: 13, score: 8, label: "LinkedIn lunch peak", weekdays: [2, 3, 4] },
-    { from: 17, to: 18, score: 7, label: "LinkedIn end-of-workday peak", weekdays: [2, 3, 4] },
-    { from: 9, to: 11, score: 6, label: "LinkedIn weekday morning", weekdayOnly: true },
+  snapchat: [
+    { from: 19, to: 22, score: 10, label: "Snapchat evening peak" },
+    { from: 16, to: 19, score: 8, label: "Snapchat after-school peak" },
+    { from: 12, to: 14, score: 7, label: "Snapchat lunch peak" },
+    { from: 22, to: 23, score: 6, label: "Snapchat late-night peak" },
   ],
 };
 

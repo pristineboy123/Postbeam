@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "1 January 2027",
+    title: "Snapchat coming soon",
+    tag: "Improved",
+    points: [
+      "Snapchat now shows Coming soon and is locked on the landing page, Accounts, Create, Bulk, Billing and plans — just like X. It cannot be connected or selected yet.",
+      "Snapchat will be included in Pro at launch, for Stories and Spotlight on a Public Profile once Snapchat approves Postbeam.",
+    ],
+  },
+  {
+    date: "1 January 2027",
     title: "Apple sign-in message shortened",
     tag: "Improved",
     points: [
@@ -185,7 +194,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     title: "Clearer FAQ, contact and refund policy",
     tag: "Improved",
     points: [
-      "Landing FAQ answers are complete and current: plans and $1 first month, Google-approved YouTube, TikTok private posts during its audit, Instagram/Facebook tester limits during Meta review, Facebook profile manual share vs Page automatic, server-side scheduling, X/LinkedIn coming soon, cancellation and refunds.",
+      "Landing FAQ answers are complete and current: plans and $1 first month, Google-approved YouTube, TikTok private posts during its audit, Instagram/Facebook tester limits during Meta review, Facebook profile manual share vs Page automatic, server-side scheduling, X/Snapchat coming soon, cancellation and refunds.",
       "New public Contact page and support email postbeamhq@gmail.com in the footer, so help is easy to find without signing in. Signed-in members can still open tracked Support tickets.",
       "New public Refund policy page linked from the footer, Terms and Billing: cancel anytime and keep the plan to period end, no refund for the current period, billing errors refunded, other requests reviewed case by case.",
     ],
@@ -246,11 +255,11 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   },
   {
     date: "29 December 2026",
-    title: "LinkedIn locked as Coming soon, like X",
+    title: "Snapchat locked as Coming soon, like X",
     tag: "Improved",
     points: [
-      "LinkedIn now shows Coming soon and is locked everywhere — Accounts, Create, Bulk, Billing and the landing page — just like X. No setup instructions are shown.",
-      "X and LinkedIn will both be included in Pro at launch.",
+      "Snapchat now shows Coming soon and is locked everywhere — Accounts, Create, Bulk, Billing and the landing page — just like X. No setup instructions are shown.",
+      "X and Snapchat will both be included in Pro at launch.",
     ],
   },
   {
@@ -286,11 +295,11 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   },
   {
     date: "28 December 2026",
-    title: "LinkedIn prepared for Pro (coming soon)",
+    title: "Snapchat prepared for Pro (coming soon)",
     tag: "New",
     points: [
-      "LinkedIn personal-profile posting is prepared for Pro members for launch. Company Page posting is not included — that needs separate LinkedIn approval.",
-      "LinkedIn is locked as Coming soon for now, like X, and cannot be connected or selected yet. It will be included in Pro at launch.",
+      "Snapchat is prepared for Pro members for launch — Stories and Spotlight on a Public Profile, once Snapchat approves Postbeam.",
+      "Snapchat is locked as Coming soon for now, like X, and cannot be connected or selected yet. It will be included in Pro at launch.",
       "X stays coming soon and on hold.",
     ],
   },
@@ -598,7 +607,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     tag: "Improved",
     points: [
       "Clicking a platform your plan doesn't include now explains itself: which plan unlocks it, the price, and an Upgrade button — in calendar edit, Create post, bulk upload and profile defaults.",
-      "X and LinkedIn show their matching “Coming soon — included in Pro at launch” pop-up.",
+      "X and Snapchat show their matching “Coming soon — included in Pro at launch” pop-up.",
     ],
   },
   {
@@ -616,7 +625,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     tag: "Improved",
     points: [
       "The six platform boxes on the landing page now play short silent video loops — audio removed from the files completely, small platform icon as a badge.",
-      "Bigger, taller video boxes in a 3 × 2 grid; Coming soon badges kept on X and LinkedIn.",
+      "Bigger, taller video boxes in a 3 × 2 grid; Coming soon badges kept on X and Snapchat.",
     ],
   },
   {
@@ -645,7 +654,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
     points: [
       "Landing page with “Beam your videos to every platform”, Google/Apple sign-in buttons (wiring next) and the red P as every new member's default picture.",
       "Dashboard, Create post with AI title & hashtag suggestions, best-time-to-post, Posts, Calendar, Analytics preview, Accounts, Billing & plans, Profile and Support with Beam, the chat assistant.",
-      "Plans set: Free (YouTube), Starter $8 (YouTube + TikTok, first month $1), Creator $21 (4 video platforms), Pro $50 (pro features; X & LinkedIn included at launch). Yearly billing saves 40%.",
+      "Plans set: Free (YouTube), Starter $8 (YouTube + TikTok, first month $1), Creator $21 (4 video platforms), Pro $50 (pro features; X & Snapchat included at launch). Yearly billing saves 40%.",
     ],
   },
 ];

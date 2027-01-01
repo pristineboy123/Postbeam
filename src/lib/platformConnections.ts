@@ -1,6 +1,6 @@
 import type { PlatformId } from "@/lib/types";
 
-/** Platforms a member can actually link today (X and LinkedIn are coming soon). */
+/** Platforms a member can actually link today (X and Snapchat are coming soon). */
 export const CONNECTABLE_PLATFORMS: PlatformId[] = [
   "youtube",
   "tiktok",

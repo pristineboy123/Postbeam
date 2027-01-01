@@ -68,7 +68,7 @@ const SYSTEMS: {
   },
   {
     name: "Platform connections",
-    detail: "YouTube, TikTok, Facebook and Instagram each connect separately from Accounts through official OAuth. X and LinkedIn are coming soon. Publishing approvals (Google verification, TikTok audit, Meta App Review) are in progress.",
+    detail: "YouTube, TikTok, Facebook and Instagram each connect separately from Accounts through official OAuth. X and Snapchat are coming soon. Publishing approvals (Google verification, TikTok audit, Meta App Review) are in progress.",
     label: "Connecting",
     tone: "connecting",
   },
@@ -103,7 +103,7 @@ const PLATFORM_STATUS: Record<
     tone: "soon",
     detail: "Paused while we work out X's per-post API costs.",
   },
-  linkedin: {
+  snapchat: {
     label: "Coming soon",
     tone: "soon",
     detail: "Locked for now, like X. Included in Pro at launch.",

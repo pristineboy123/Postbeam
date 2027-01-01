@@ -5,7 +5,7 @@ export type PlatformId =
   | "instagram"
   | "facebook"
   | "x"
-  | "linkedin";
+  | "snapchat";
 
 export type PostStatus = "draft" | "scheduled" | "posted" | "publishing" | "failed" | "manual";
 
@@ -103,13 +103,13 @@ export const PLATFORMS: PlatformInfo[] = [
       "Coming soon. X posting is not connected yet — it needs an X developer app and prepaid API credits first. X charges per post, so Pro posting will use credits (5 per post, 150 free every 30 days) and you are only charged when a post actually goes out."
   },
   {
-    id: "linkedin",
-    name: "LinkedIn",
+    id: "snapchat",
+    name: "Snapchat",
     comingSoon: true,
-    color: "#0a66c2",
-    logo: "/platforms/linkedin.png",
+    color: "#fffc00",
+    logo: "/platforms/snapchat.svg",
     apiNote:
-      "Coming soon. LinkedIn posting is not connected yet and cannot be selected. It will be included in Pro at launch."
+      "Coming soon. Snapchat posting is not connected yet and cannot be selected. It will be included in Pro at launch."
   },
 ];
 

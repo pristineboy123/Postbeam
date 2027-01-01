@@ -184,7 +184,7 @@ export default function CalendarPage() {
   }
 
   function toggleEditPlatform(id: PlatformId) {
-    if (id === "linkedin" && !editPlatforms.includes(id)) return;
+    if (id === "snapchat" && !editPlatforms.includes(id)) return;
     if (promptIfLocked(id, editPlatforms.includes(id))) return;
     setEditPlatforms((cur) =>
       cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id],
@@ -596,7 +596,7 @@ export default function CalendarPage() {
                             </p>
                             <div className="mt-1.5 flex flex-wrap gap-1.5">
                               {PLATFORMS.map((platform) => {
-                                const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
+                                const comingSoon = Boolean(platform.comingSoon) || (platform.id === "snapchat");
                                 const selected =
                                   !comingSoon && editPlatforms.includes(platform.id);
                                 const locked =

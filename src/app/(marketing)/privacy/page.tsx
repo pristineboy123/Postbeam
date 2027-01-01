@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       intro={
         <>
           Postbeam helps you upload a video once and schedule or post it to
-          YouTube, TikTok, Instagram and Facebook (X and LinkedIn are
+          YouTube, TikTok, Instagram and Facebook (X and Snapchat are
           coming soon). This policy explains what data we handle, why, and the
           choices you have. Google sign-in and platform connections are
           live; payments are still being connected, and where that matters
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
                 platform&apos;s official sign-in (OAuth) — you approve specific
                 permissions on the platform&apos;s own screen, and we receive a
                 secure access token, never your platform password.{" "}
-                <strong>X and LinkedIn are coming soon</strong> and cannot be
+                <strong>X and Snapchat are coming soon</strong> and cannot be
                 connected yet; this policy will cover them the same way when
                 they launch.
               </p>
@@ -201,7 +201,7 @@ export default function PrivacyPage() {
                 <li>Google, for sign-in (Apple sign-in is coming soon).</li>
                 <li>
                   The platforms you connect (YouTube, TikTok, Instagram,
-                  Facebook — later X and LinkedIn), to publish your posts and
+                  Facebook — later X and Snapchat), to publish your posts and
                   read your analytics.
                 </li>
                 <li>Flutterwave, for subscription payments.</li>

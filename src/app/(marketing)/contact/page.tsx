@@ -24,7 +24,7 @@ export default function ContactPage() {
         "Support email: postbeamhq@gmail.com.",
         "Signed-in members can also open Support in the app for a tracked ticket with replies.",
         "Billing and refund questions: see the Refund policy, then email us with the charge date and amount.",
-        "Platform availability (TikTok audit, Meta review, X/LinkedIn coming soon) is listed on the status page.",
+        "Platform availability (TikTok audit, Meta review, X/Snapchat coming soon) is listed on the status page.",
       ]}
       sections={[
         {
@@ -78,7 +78,7 @@ export default function ContactPage() {
               audit passes. Instagram and Facebook work for tester-connected
               accounts while Meta verification and App Review complete;
               Facebook Pages post automatically and profiles use manual
-              share. X and LinkedIn are coming soon. See the{" "}
+              share. X and Snapchat are coming soon. See the{" "}
               <Link href="/status">status page</Link> for the current state
               of each platform.
             </p>

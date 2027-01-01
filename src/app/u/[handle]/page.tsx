@@ -23,8 +23,8 @@ function profileUrl(id: PlatformId, rawHandle: string): string {
       return `https://www.facebook.com/${handle}`;
     case "x":
       return `https://x.com/${handle}`;
-    case "linkedin":
-      return `https://www.linkedin.com/in/${handle}`;
+    case "snapchat":
+      return `https://www.snapchat.com/add/${handle}`;
   }
 }
 

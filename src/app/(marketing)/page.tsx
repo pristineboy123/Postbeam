@@ -94,12 +94,12 @@ const POSTERS = [
     tilt: "sm:-rotate-2",
   },
   {
-    name: "LinkedIn",
-    benefit: "Reach professionals",
+    name: "Snapchat",
+    benefit: "Stories & Spotlight",
     comingSoon: true,
     views: "280K views",
-    gradient: "from-sky-600 via-[#0a66c2] to-blue-950",
-    id: "linkedin" as PlatformId,
+    gradient: "from-yellow-300 via-[#fffc00] to-amber-500",
+    id: "snapchat" as PlatformId,
     video: "/posters/linkedin.mp4",
     videoPoster: "/posters/linkedin.jpg",
     videoTitle: "How to Save Your First $10,000",
@@ -167,7 +167,7 @@ const FEATURES = [
   },
   {
     title: "One calendar for everything",
-    text: "See your whole week across YouTube, TikTok, Instagram and Facebook in a single view — X and LinkedIn coming soon.",
+    text: "See your whole week across YouTube, TikTok, Instagram and Facebook in a single view — X and Snapchat coming soon.",
     icon: "calendar" as FeatureIconName,
   },
 ];
@@ -255,7 +255,7 @@ function AuthBanner() {
 const BENEFITS = [
   {
     title: "4 platforms, one upload",
-    text: "YouTube, TikTok, Instagram and Facebook from a single video, title and caption — instead of re-uploading the same Short four times. X and LinkedIn are coming soon.",
+    text: "YouTube, TikTok, Instagram and Facebook from a single video, title and caption — instead of re-uploading the same Short four times. X and Snapchat are coming soon.",
     icon: "platforms" as FeatureIconName,
   },
   {
@@ -279,12 +279,12 @@ const FAQS = [
   {
     question: "How much does Postbeam cost?",
     answer:
-      "Free is $0 (YouTube, 10 scheduled posts a month). Starter is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for YouTube, TikTok, Instagram and Facebook with unlimited posts, and Pro is $50/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Payments run through Flutterwave secure checkout.",
+      "Free is $0 (YouTube, 10 scheduled posts a month). Starter is $8/month for YouTube + TikTok — new members pay $1 for the first month on monthly billing. Creator is $21/month for YouTube, TikTok, Instagram and Facebook with unlimited posts, and Pro is $50/month with pro features (X and Snapchat included when they launch). Yearly billing is 40% off. Payments run through Flutterwave secure checkout.",
   },
   {
     question: "Which platforms can I post to?",
     answer:
-      "YouTube, TikTok, Instagram and Facebook, depending on your plan. X and LinkedIn are coming soon and locked for now; both will be included in Pro at launch. Google has approved Postbeam's YouTube access. TikTok direct posts stay private until TikTok's Content Posting audit passes. Instagram and Facebook currently work for tester-connected accounts while Meta business verification and App Review are completed, so other users may not be able to connect them yet.",
+      "YouTube, TikTok, Instagram and Facebook, depending on your plan. X and Snapchat are coming soon and locked for now; both will be included in Pro at launch. Google has approved Postbeam's YouTube access. TikTok direct posts stay private until TikTok's Content Posting audit passes. Instagram and Facebook currently work for tester-connected accounts while Meta business verification and App Review are completed, so other users may not be able to connect them yet.",
   },
   {
     question: "How does scheduling work?",
@@ -297,9 +297,9 @@ const FAQS = [
       "With Google — there are no Postbeam passwords to create, remember or leak. Click Continue with Google, pick your account, and you land on your dashboard. Apple sign-in is coming soon.",
   },
   {
-    question: "When are X and LinkedIn launching?",
+    question: "When are X and Snapchat launching?",
     answer:
-      "X and LinkedIn are both coming soon and locked for now. X charges per post through its API, so we are pausing it until we can price it fairly. When they launch, Pro will include both.",
+      "X and Snapchat are both coming soon and locked for now. X charges per post through its API, so we are pausing it until we can price it fairly. When they launch, Pro will include both.",
   },
   {
     question: "Can I cancel anytime?",
@@ -331,7 +331,7 @@ const FAQS = [
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const { fmt } = useCurrency();
-  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Starter is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Pro is ${fmt(50)}/month with pro features (X and LinkedIn included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Flutterwave secure checkout by card in your regional currency and auto-renew until you cancel; AUD/INR fall back to USD.` } : f);
+  const faqs = FAQS.map((f, i) => i === 0 ? { ...f, answer: `Free is ${fmt(0)} (YouTube, 10 scheduled posts a month). Starter is ${fmt(8)}/month for YouTube + TikTok — new members pay ${fmt(1)} for the first month on monthly billing. Creator is ${fmt(21)}/month for all 4 video platforms with unlimited posts, and Pro is ${fmt(50)}/month with pro features (X and Snapchat included when they launch). Yearly billing is 40% off. Prices show in your region's currency; change it with the selector above. Payments run through Flutterwave secure checkout by card in your regional currency and auto-renew until you cancel; AUD/INR fall back to USD.` } : f);
 
   return (
     <div className="mx-auto mt-8 max-w-3xl divide-y divide-zinc-900/[0.06] overflow-hidden rounded-3xl border border-zinc-900/10 bg-white/60 dark:divide-white/[0.06] dark:border-white/10 dark:bg-white/[0.03]">
@@ -424,7 +424,7 @@ export default function LandingPage() {
             style={{ animationDelay: "0.15s" }}
           >
             One upload, scheduled or posted instantly to YouTube, TikTok,
-            Instagram and Facebook. X and LinkedIn coming soon.
+            Instagram and Facebook. X and Snapchat coming soon.
           </p>
 
           <div

@@ -93,11 +93,11 @@ export const PLANS: PlanInfo[] = [
     pricePerMonth: 50,
     tagline: "4 platforms + pro features",
     platforms: platformsForPlan("professional"),
-    comingSoonPlatforms: ["x", "linkedin"],
+    comingSoonPlatforms: ["x", "snapchat"],
     badge: "For pros & teams",
     features: [
       "All 4 video platforms: YouTube, TikTok, Instagram, Facebook",
-      "LinkedIn included when it launches (coming soon)",
+      "Snapchat included when it launches (coming soon)",
       "X included when it launches (coming soon)",
       "150 free X credits every 30 days (5 credits per X post)",
       "Unlimited scheduled posts",

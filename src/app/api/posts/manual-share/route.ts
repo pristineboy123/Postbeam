@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Connect Facebook in Accounts first.", code: "connection_missing" }, { status: 409 });
   }
   const platforms = (body.platforms ?? []).filter((p) =>
-    ["youtube", "tiktok", "instagram", "facebook", "linkedin"].includes(p),
+    ["youtube", "tiktok", "instagram", "facebook"].includes(p),
   );
   if (!platforms.includes("facebook")) platforms.push("facebook");
   // Only keep other-platform results the client actually reported.

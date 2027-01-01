@@ -440,8 +440,8 @@ function AccountSettingsSection({
 
   function toggleDefaultPlatform(id: PlatformId) {
     const has = form.defaultPlatforms.includes(id);
-    if (id === "linkedin" && !has) {
-      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
+    if (id === "snapchat" && !has) {
+      toast("Snapchat is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, has)) return;
@@ -577,7 +577,7 @@ function AccountSettingsSection({
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {PLATFORMS.map((platform) => {
-            const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
+            const comingSoon = Boolean(platform.comingSoon) || (platform.id === "snapchat");
             const active = !comingSoon && form.defaultPlatforms.includes(platform.id);
             const locked = !comingSoon && !planIncludes(planId, platform.id);
             return (

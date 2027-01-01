@@ -380,7 +380,7 @@ export default function AccountsPage() {
           Meta Unified Login — connect either one alone. Honest limit: until
           Meta App Review and TikTok&apos;s audit approve Postbeam, only
           app admins/testers can connect those, and TikTok posts made
-          through the API may stay private. X and LinkedIn are coming
+          through the API may stay private. X and Snapchat are coming
           soon and will be included in Pro at launch.
         </p>
       </div>
@@ -537,7 +537,7 @@ export default function AccountsPage() {
             private.
           </li>
           <li>
-            <strong className="text-zinc-800 dark:text-zinc-200">LinkedIn (coming soon)</strong> — locked
+            <strong className="text-zinc-800 dark:text-zinc-200">Snapchat (coming soon)</strong> — locked
             for now, like X. Included in Pro at launch.
           </li>
           <li>

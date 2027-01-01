@@ -62,7 +62,7 @@ export function PublishResultsList({ post }: { post: ScheduledPost }) {
     <ul className="mt-3 space-y-1 text-xs">
       {[...ids, ...extra].map((id) => {
         const r = results[id];
-        const name = ["youtube", "tiktok", "instagram", "facebook", "x", "linkedin"].includes(id)
+        const name = ["youtube", "tiktok", "instagram", "facebook", "x", "snapchat"].includes(id)
           ? platformInfo(id as PlatformId).name
           : id;
         return (

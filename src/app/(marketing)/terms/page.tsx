@@ -23,7 +23,7 @@ export default function TermsPage() {
         </>
       }
       summary={[
-        "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and LinkedIn are coming soon.",
+        "Postbeam lets you upload a video once and schedule or post it to YouTube, TikTok, Instagram and Facebook. X and Snapchat are coming soon.",
         "You sign in with Google (Apple sign-in is coming soon) — there are no Postbeam passwords.",
         "Plans: Free, Starter $8/month ($1 for your first month), Creator $21/month, Pro $50/month. Yearly billing is 40% off. Cancel anytime.",
         "Your videos are yours. You give us permission to publish them only where and when you tell us to.",
@@ -46,7 +46,7 @@ export default function TermsPage() {
               </p>
               <p>
                 The live platforms are <strong>YouTube, TikTok, Instagram,
-                Facebook</strong>. <strong>X and LinkedIn are coming
+                Facebook</strong>. <strong>X and Snapchat are coming
                 soon</strong>: they are shown in the app with a &ldquo;coming
                 soon&rdquo; badge, are locked, cannot be posted to yet, and are not part of
                 any plan until they launch (Pro will include both at
@@ -112,7 +112,7 @@ export default function TermsPage() {
                 <li>
                   <strong>Pro</strong> — $50/month. All 4 video
                   platforms plus pro
-                  features; X and LinkedIn included when they launch.
+                  features; X and Snapchat included when they launch.
                 </li>
               </ul>
               <p>

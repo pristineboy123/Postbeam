@@ -2,7 +2,7 @@
 
 A Postiz-style social media scheduler, built for Pristine: upload a video
 once, then **schedule it or post it instantly** to YouTube, TikTok,
-Instagram and Facebook. X and LinkedIn are **coming soon**.
+Instagram and Facebook. X and Snapchat are **coming soon**.
 
 Built with **Next.js + TypeScript + Tailwind CSS** — the standard modern
 web stack, and good practice for a computer science student.
@@ -45,7 +45,7 @@ npm run lint    # check code style / common mistakes
 
 - **Landing page (`/`)** — the first page visitors see: logo, headline,
   Continue with Google / Continue with Apple buttons, and poster cards
-  for the platforms (X + LinkedIn posters carry a "Coming soon" badge).
+  for the platforms (X + Snapchat posters carry a "Coming soon" badge).
   **Continue with Google is live**: it runs the real Google OAuth
   sign-in (openid email profile, state + PKCE) and sets an
   encrypted httpOnly session cookie for 30 days — no Postbeam
@@ -75,7 +75,7 @@ npm run lint    # check code style / common mistakes
   browse) and preview it; dropping a new video onto the preview
   replaces it. Write a
   title and caption, tick the platforms (YouTube, TikTok, Instagram,
-  Facebook — with plan lock tags; X and LinkedIn show greyed-out
+  Facebook — with plan lock tags; X and Snapchat show greyed-out
   "Coming soon" and cannot be selected), then **Post now**, **Schedule** (date + time picker), or
   **Save as draft**.
 - **Posts (`/posts`)** — every post in one list, with filter tabs and
@@ -85,10 +85,10 @@ npm run lint    # check code style / common mistakes
   open that day's panel: see its posts, edit title/caption/time/
   platforms inline, delete with confirmation, or add a post for that
   day (Create opens prefilled via `/create?date=YYYY-MM-DD`).
-- **Real platform logos** — YouTube, TikTok, Instagram, Facebook, X and LinkedIn
+- **Real platform logos** — YouTube, TikTok, Instagram, Facebook, X and Snapchat
   show their actual logo images everywhere (landing posters, Accounts
   cards, Create-post picker, post badges, calendar), not letter
-  tiles. Images live in `public/platforms/` (X and LinkedIn logos
+  tiles. Images live in `public/platforms/` (X and Snapchat logos
   drawn to match their brand marks), rendered by
   `src/components/PlatformIcon.tsx`.
 - **Accounts (`/accounts`)** — the platform cards, with plan tags.
@@ -108,7 +108,7 @@ npm run lint    # check code style / common mistakes
   uploads private even if Public is selected; the result reports
   the actual privacy status. Disconnect revokes access with Google.
   TikTok/Instagram/Facebook still show "Not connected" pending
-  developer approval; X and LinkedIn show "Coming soon" (X paused
+  developer approval; X and Snapchat show "Coming soon" (X paused
   while its per-post API costs are worked out so pricing stays
   fair; both included in Pro at launch).
 - **Billing & plans (`/billing`)** — click the plan pill under your
@@ -118,7 +118,7 @@ npm run lint    # check code style / common mistakes
   **$1 for the first month** on monthly billing), **Creator $21/mo**
   (all 4 video platforms: YouTube, TikTok, Instagram, Facebook;
   unlimited posts), **Pro $50/mo** (the 4 video platforms
-  plus team seats and advanced analytics; X & LinkedIn coming soon,
+  plus team seats and advanced analytics; X & Snapchat coming soon,
   included at launch). A **Monthly / Yearly toggle** sits above the
   cards: yearly billing saves **40%** (pay 60% of monthly x 12,
   billed once a year) — Starter **$57.60/year** ($4.80/mo), Creator
@@ -161,7 +161,7 @@ npm run lint    # check code style / common mistakes
   FAQ (10 answers: scheduling, plans/prices, why platforms say
   "Not connected", Google/Apple sign-in with no password, profile
   picture/name, dark/light mode, cancel/refund, video-not-posting
-  troubleshooting, TikTok/Instagram limits and X/LinkedIn coming soon), quick links
+  troubleshooting, TikTok/Instagram limits and X/Snapchat coming soon), quick links
   to Billing/Accounts/Profile, and a contact-support form
   (category, subject, message, email prefilled from your profile).
   Submitting creates a ticket with a number like `PB-4832`, listed
@@ -196,7 +196,7 @@ npm run lint    # check code style / common mistakes
   (money, animals, food, travel, tech, fitness, comedy, story,
   education, music, sports, beauty, business), and mixes topic
   hashtags with platform hashtags (#fyp, #shorts, #reels, X and
-  LinkedIn professional tags…).
+  Snapchat professional tags…).
   **Honest limit:** Beam does not truly watch the video yet —
   that needs a real AI vision API (API key + per-use cost).
   When that connection is made, only the inside of
@@ -209,7 +209,7 @@ npm run lint    # check code style / common mistakes
   date/time picker in one click. Recommended days get a ★ on
   the Calendar. **How it works today** (`src/lib/bestTime.ts`):
   platform peak windows (lunch + evening scrolls per platform;
-  X weekday mornings, LinkedIn Tue–Thu business hours) scored over the next 7 days in your
+  X weekday mornings, Snapchat Tue–Thu business hours) scored over the next 7 days in your
   Profile timezone, plus your own Postbeam history — slots near
   your usual posting hour score higher (consistency trains your
   audience), and slots within 2 hours of an already-scheduled
@@ -244,13 +244,13 @@ npm run lint    # check code style / common mistakes
   `user.info.stats` + `video.list`; Instagram
   `instagram_basic` + `instagram_manage_insights`; Facebook
   `pages_read_engagement` + `read_insights`; X `tweet.read` +
-  `tweet.write` + `users.read` + `offline.access`; LinkedIn
+  `tweet.write` + `users.read` + `offline.access`; Snapchat
   `w_member_social` / `w_organization_social` +
   `r_organization_social`); 2) store OAuth
   tokens **server-side, encrypted — never in localStorage**;
   3) implement that platform's adapter fetch functions via a
   server route (browser never sees the token), mapping stats
-  into `PostMetrics` (X replies→comments, LinkedIn
+  into `PostMetrics` (X replies→comments, Snapchat
   reactions→likes; reposts/saves only where supported);
   4) record the connection in `connections.ts`; 5) add a
   daily background refresh (cron) so numbers stay fresh.
@@ -347,7 +347,7 @@ lets a tool publish for you. Planned order (easiest first):
    Login Kit OAuth connection is built (Accounts page); remaining:
    TikTok audit before public members can connect and posts can go
    public automatically, plus cloud storage + scheduler.
-4. **LinkedIn (coming soon)** — [LinkedIn developer app](https://www.linkedin.com/developers)
+4. **Snapchat (coming soon)** — [Snapchat developer app](https://www.snapchat.com/developers)
    + approval for posting permissions (`w_member_social` for your
    profile, `w_organization_social` for a Company Page you manage).
    Paused for now; included in Pro at launch. The
@@ -388,7 +388,7 @@ per platform, caption templates, and a public PristinesFilm page.
 - **Privacy (`/privacy`) + Terms (`/terms`)** — plain-English summary
   plus full sections: Google/Apple sign-in (no passwords), connected
   platform + analytics data, Stripe payments (not yet connected),
-  X/LinkedIn coming soon, deletion via Support. Effective Dec 2026.
+  X/Snapchat coming soon, deletion via Support. Effective Dec 2026.
   ⚠️ Have a lawyer review both before public launch / charging money.
 - **Landing** — "Why creators switch" benefit cards (no fake
   testimonials or user counts), platform logo row, 6-question FAQ,
@@ -416,7 +416,7 @@ per platform, caption templates, and a public PristinesFilm page.
   platform your plan lacks (in Calendar edit, Create, Bulk or Profile
   defaults) pops up which plan unlocks it, prices and included
   platforms, with an Upgrade button to Billing. Removing a platform
-  always works; re-adding it is gated. X/LinkedIn show a matching
+  always works; re-adding it is gated. X/Snapchat show a matching
   "Coming soon — included in Pro at launch" pop-up.
 - **Caption templates** (`src/lib/templates.ts`) — save/insert/
   rename/delete reusable captions + hashtag groups on Create.

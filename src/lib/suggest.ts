@@ -198,7 +198,7 @@ const PLATFORM_TAGS: Record<PlatformId, string[]> = {
   instagram: ["#reels", "#reelsinstagram", "#explorepage"],
   facebook: ["#facebookreels", "#reelsvideo"],
   x: ["#buildinpublic", "#creator"],
-  linkedin: ["#leadership", "#business", "#creatoreconomy"],
+  snapchat: ["#snapchat", "#spotlight", "#fyp"],
 };
 
 export function suggestTitlesAndTags(input: SuggestInput): Suggestions {

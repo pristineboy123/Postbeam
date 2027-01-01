@@ -20,7 +20,7 @@ export async function PATCH(
     title: body.title?.trim() || undefined,
     caption: body.caption,
     scheduledAt: body.scheduledAt,
-    platforms: body.platforms?.filter((p) => ["youtube", "tiktok", "instagram", "facebook", "linkedin"].includes(p)),
+    platforms: body.platforms?.filter((p) => ["youtube", "tiktok", "instagram", "facebook"].includes(p)),
   }).catch(() => null);
   if (!row) return NextResponse.json({ error: "Post not found." }, { status: 404 });
   return NextResponse.json({ post: toClientPost(row) });

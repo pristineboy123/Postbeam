@@ -110,7 +110,7 @@ export const ANALYTICS_ADAPTERS: Record<PlatformId, AnalyticsAdapter> = {
   instagram: notConnectedAdapter("instagram"), 
   facebook: notConnectedAdapter("facebook"), 
   x: notConnectedAdapter("x"), 
-  linkedin: notConnectedAdapter("linkedin"), 
+  snapchat: notConnectedAdapter("snapchat"), 
 };
 
 export interface ChannelInsights {

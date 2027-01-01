@@ -56,12 +56,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Which platforms does each plan include, and what do they cost?",
     answer:
-      "Free is $0/month and includes YouTube only (10 scheduled posts/month). Paid plans come in monthly or yearly billing — yearly saves 40% (you pay 60% of monthly x 12, billed once a year). Starter is $8/month — first-timers pay $1 for the first month on monthly billing — or $57.60/year ($4.80/month), and includes YouTube + TikTok (100 posts/month). Creator is $21/month or $151.20/year ($12.60/month) and includes all 4 video platforms — YouTube, TikTok, Instagram and Facebook — with unlimited posts. Pro is $50/month or $360/year ($30/month) with the 4 video platforms plus pro features like team seats and advanced analytics; X and LinkedIn are coming soon and will be included in Pro at launch. See the Billing & plans page for the full comparison.",
+      "Free is $0/month and includes YouTube only (10 scheduled posts/month). Paid plans come in monthly or yearly billing — yearly saves 40% (you pay 60% of monthly x 12, billed once a year). Starter is $8/month — first-timers pay $1 for the first month on monthly billing — or $57.60/year ($4.80/month), and includes YouTube + TikTok (100 posts/month). Creator is $21/month or $151.20/year ($12.60/month) and includes all 4 video platforms — YouTube, TikTok, Instagram and Facebook — with unlimited posts. Pro is $50/month or $360/year ($30/month) with the 4 video platforms plus pro features like team seats and advanced analytics; X and Snapchat are coming soon and will be included in Pro at launch. See the Billing & plans page for the full comparison.",
   },
   {
     question: "Why does my platform say \"Not connected\"?",
     answer:
-      "YouTube connects now: go to Accounts, click Connect YouTube, choose the Google account that owns your channel, and approve access. If it says the Google keys are not added yet, the owner must put YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in .env.local and restart Postbeam. TikTok, Instagram and Facebook still require developer-app approval, so they honestly show \"Not connected\". X and LinkedIn are coming soon and locked for now; both will be included in Pro at launch.",
+      "YouTube connects now: go to Accounts, click Connect YouTube, choose the Google account that owns your channel, and approve access. If it says the Google keys are not added yet, the owner must put YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET in .env.local and restart Postbeam. TikTok, Instagram and Facebook still require developer-app approval, so they honestly show \"Not connected\". X and Snapchat are coming soon and locked for now; both will be included in Pro at launch.",
   },
   {
     question: "Can Postbeam post to my Facebook profile without a Page?",
@@ -91,12 +91,12 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "My video didn't post. What went wrong?",
     answer:
-      "First, check whether the platform is connected on Accounts. YouTube, Facebook + Instagram (one Meta login) and TikTok can connect on Accounts now; automatic publishing still waits on Meta App Review / TikTok audit, so queued posts are saved in Postbeam until publishing switches on. Second, check your plan includes that platform (Free = YouTube only; Starter adds TikTok; Creator = 4 video platforms; Pro = 4 video platforms + pro features; X and LinkedIn coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
+      "First, check whether the platform is connected on Accounts. YouTube, Facebook + Instagram (one Meta login) and TikTok can connect on Accounts now; automatic publishing still waits on Meta App Review / TikTok audit, so queued posts are saved in Postbeam until publishing switches on. Second, check your plan includes that platform (Free = YouTube only; Starter adds TikTok; Creator = 4 video platforms; Pro = 4 video platforms + pro features; X and Snapchat coming soon). Third, check the Posts and Calendar pages for status and scheduled time, and make sure your timezone is right on Profile. For YouTube, Google may keep API uploads private until Postbeam passes its audit. Still stuck? Open a ticket below with the post title and what happened.",
   },
   {
-    question: "Are there limits on TikTok, Instagram, X or LinkedIn posting?",
+    question: "Are there limits on TikTok, Instagram, X or Snapchat posting?",
     answer:
-      "Yes, and they come from the platforms, not Postbeam. TikTok has approved Postbeam; if TikTok still treats your connection as a test connection, disconnect and reconnect TikTok in Accounts. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X is coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; it will be included in Pro at launch. LinkedIn is coming soon and locked for now; it will be included in Pro at launch.",
+      "Yes, and they come from the platforms, not Postbeam. TikTok has approved Postbeam; if TikTok still treats your connection as a test connection, disconnect and reconnect TikTok in Accounts. Instagram connects through Meta app review, needs a professional account, and some Instagram accounts cannot schedule through the API at all — only post immediately. For those accounts, Postbeam will hold your video and publish it at the scheduled time itself. X is coming soon: X charges per post through its API (more for posts with links), so we paused it while we work out costs to keep pricing fair; it will be included in Pro at launch. Snapchat is coming soon and locked for now; it will be included in Pro at launch.",
   },
   {
     question: "How does the referral reward work?",
@@ -120,7 +120,7 @@ const QUICK_LINKS = [
   {
     href: "/accounts",
     title: "Connect accounts",
-    body: "Connect YouTube with Google OAuth, check TikTok/Instagram/Facebook status, and see X and LinkedIn coming soon.",
+    body: "Connect YouTube with Google OAuth, check TikTok/Instagram/Facebook status, and see X and Snapchat coming soon.",
     Icon: AccountsIcon,
   },
   {

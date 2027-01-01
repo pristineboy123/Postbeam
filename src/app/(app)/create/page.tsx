@@ -18,7 +18,7 @@ import { usePlan } from "@/lib/usePlan";
 import { useUpgradePrompt } from "@/components/UpgradeModal";
 import LockedFeature from "@/components/LockedFeature";
 import { planHasFeature, planHasPlatform, PLAN_LIMITS } from "@/lib/features";
-import { publishToFacebook, publishToInstagram, publishToLinkedIn, publishToTikTok, publishToYouTube } from "@/lib/publish";
+import { publishToFacebook, publishToInstagram, publishToTikTok, publishToYouTube } from "@/lib/publish";
 import UnconnectedPlatformModal from "@/components/UnconnectedPlatformModal";
 import ThumbnailPicker from "@/components/ThumbnailPicker";
 import TikTokPostOptionsPanel, { EMPTY_TIKTOK_OPTIONS } from "@/components/TikTokPostOptions";
@@ -187,8 +187,8 @@ export default function CreatePostPage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    if (id === "linkedin" && !platforms.includes(id)) {
-      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
+    if (id === "snapchat" && !platforms.includes(id)) {
+      toast("Snapchat is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, platforms.includes(id))) return;
@@ -339,10 +339,6 @@ export default function CreatePostPage() {
         if (platforms.includes("instagram")) {
           try { const url = await publishToInstagram(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`Instagram ✓ ${url}`); record("instagram", true, url); }
           catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`Instagram: ${msg}`); record("instagram", false, msg); }
-        }
-        if (platforms.includes("linkedin")) {
-          try { const url = await publishToLinkedIn(videoFile, title.trim(), caption.trim(), setPublishing, thumbnail); results.push(`LinkedIn ✓ ${url}`); record("linkedin", true, url); }
-          catch (e) { const msg = e instanceof Error ? e.message : "failed"; failures.push(`LinkedIn: ${msg}`); record("linkedin", false, msg); }
         }
         if (platforms.includes("facebook")) {
           if (facebookDest?.mode === "profile-manual") {
@@ -794,7 +790,7 @@ export default function CreatePostPage() {
           <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-white">3. Post to</h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "snapchat");
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
@@ -989,7 +985,7 @@ export default function CreatePostPage() {
 
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             “Post now” really uploads to your connected YouTube, TikTok,
-            Instagram and Facebook Page (automatic). X and LinkedIn are coming soon (Pro at launch).
+            Instagram and Facebook Page (automatic). X and Snapchat are coming soon (Pro at launch).
             Facebook profile uses manual share — Meta does not allow apps
             to auto-post personal profiles. Scheduled posts publish
             automatically at your chosen time; a scheduled Facebook

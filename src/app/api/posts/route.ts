@@ -20,7 +20,7 @@ import { isThumbnailStoredPath, ownsStoredPath } from "@/lib/storagePath";
 
 export const maxDuration = 300;
 
-const SCHEDULABLE: PlatformId[] = ["youtube", "tiktok", "instagram", "facebook", "linkedin"];
+const SCHEDULABLE: PlatformId[] = ["youtube", "tiktok", "instagram", "facebook"];
 
 export async function GET(request: NextRequest) {
   const auth = await requireMember(request);
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
   };
   const title = body.title?.trim() ?? "";
   const platforms = (body.platforms ?? []).filter((p) =>
-    ["youtube", "tiktok", "instagram", "facebook", "linkedin"].includes(p),
+    ["youtube", "tiktok", "instagram", "facebook"].includes(p),
   );
   const when = body.scheduledAt ? new Date(body.scheduledAt) : null;
   if (!title) return NextResponse.json({ error: "Give your post a title first." }, { status: 400 });
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
     p === "facebook" ? !connected.includes("meta") : !connected.includes(p),
   );
   if (missing.length > 0) {
-    const names = missing.map((p) => (p === "youtube" ? "YouTube" : p === "tiktok" ? "TikTok" : p === "instagram" ? "Instagram" : p === "linkedin" ? "LinkedIn" : "Facebook"));
+    const names = missing.map((p) => (p === "youtube" ? "YouTube" : p === "tiktok" ? "TikTok" : p === "instagram" ? "Instagram" : "Facebook"));
     return NextResponse.json(
       {
         error: `Connect ${names.join(" and ")} in Accounts first — scheduled posting needs the connection saved on Postbeam's server.`,

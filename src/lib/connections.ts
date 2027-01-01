@@ -24,7 +24,7 @@ export const DEFAULT_CONNECTIONS: Connections = {
   instagram: { ...NOT_CONNECTED },
   facebook: { ...NOT_CONNECTED },
   x: { ...NOT_CONNECTED },
-  linkedin: { ...NOT_CONNECTED },
+  snapchat: { ...NOT_CONNECTED },
 };
 
 export function loadConnections(): Connections {
@@ -39,7 +39,7 @@ export function loadConnections(): Connections {
       instagram: { ...NOT_CONNECTED, ...parsed.instagram },
       facebook: { ...NOT_CONNECTED, ...parsed.facebook },
       x: { ...NOT_CONNECTED, ...parsed.x },
-      linkedin: { ...NOT_CONNECTED, ...parsed.linkedin },
+      snapchat: { ...NOT_CONNECTED, ...parsed.snapchat },
     };
   } catch {
     return DEFAULT_CONNECTIONS;

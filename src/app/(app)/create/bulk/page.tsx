@@ -158,8 +158,8 @@ export default function BulkCreatePage() {
   });
 
   function togglePlatform(id: PlatformId) {
-    if (id === "linkedin" && !platforms.includes(id)) {
-      toast("LinkedIn is coming soon — included in Pro at launch.", "info");
+    if (id === "snapchat" && !platforms.includes(id)) {
+      toast("Snapchat is coming soon — included in Pro at launch.", "info");
       return;
     }
     if (promptIfLocked(id, platforms.includes(id))) return;
@@ -441,7 +441,7 @@ export default function BulkCreatePage() {
           </h2>
           <div className="grid grid-cols-2 gap-3">
             {PLATFORMS.map((platform) => {
-              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "linkedin");
+              const comingSoon = Boolean(platform.comingSoon) || (platform.id === "snapchat");
               const selected = !comingSoon && platforms.includes(platform.id);
               const locked = !comingSoon && !planIncludes(planId, platform.id);
               return (
