@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "1 January 2027",
+    title: "Apple sign-in message shortened",
+    tag: "Improved",
+    points: [
+      "Clicking Continue with Apple now simply says “Apple sign-in is coming soon”.",
+    ],
+  },
+  {
+    date: "1 January 2027",
     title: "Prices no longer flicker between currencies",
     tag: "Improved",
     points: [

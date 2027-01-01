@@ -494,9 +494,7 @@ export default function LandingPage() {
                 role="status"
                 className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-left text-sm leading-relaxed text-red-800 dark:text-red-100"
               >
-                {notice} sign-in is coming soon — it needs an Apple
-                Developer account first. Google sign-in above works
-                now.
+                {notice} sign-in is coming soon
               </div>
             )}
 
