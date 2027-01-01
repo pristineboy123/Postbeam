@@ -10,4 +10,5 @@ check("hash verify",()=>{assert.ok(verifyFlutterwaveHash("abc","abc"));assert.ok
 check("renewal match + period clamp",()=>{assert.deepEqual(matchPlanByAmount(12400,"NGN"),{plan:"basic",period:"monthly",intro:false});assert.equal(addBillingPeriod(new Date("2027-01-31T00:00:00Z"),"monthly").toISOString().slice(0,10),"2027-02-28")});
 check("normalize credits",()=>{assert.equal(normalizeAmountUsd(15500,"NGN","x_credits","x-credit-purchase-100-x"),10)});
 check("wiring no legacy providers",()=>{const files=["src/app/api/billing/checkout/route.ts","src/app/api/flutterwave/webhook/route.ts","src/app/(app)/billing/page.tsx",".env.example"];for(const f of files){const s=readFileSync(new URL("../"+f,import.meta.url),"utf8");assert.ok(!/bachs|paystack/i.test(s),f)}const env=readFileSync(new URL("../.env.example",import.meta.url),"utf8");assert.ok(env.includes("FLW_SECRET_KEY")&&env.includes("/api/flutterwave/webhook"))});
-console.log(`\n${n}/8 passed`);
+check("checkout branding, customer email untouched",()=>{const s=readFileSync(new URL("../src/lib/server/flutterwave.ts",import.meta.url),"utf8");assert.ok(s.includes('logo:"https://www.postbeamhq.com/postbeam-logo.jpg"'));assert.ok(s.includes("Support: postbeamhq@gmail.com"));assert.ok(s.includes('startsWith("Postbeam")'));assert.ok(s.includes("customer:{email:input.email"))});
+console.log(`\n${n}/9 passed`);

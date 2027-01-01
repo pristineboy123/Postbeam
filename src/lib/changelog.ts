@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "31 December 2026",
+    title: "Postbeam branding on checkout",
+    tag: "Improved",
+    points: [
+      "Flutterwave checkout now carries the Postbeam logo and name with our support email postbeamhq@gmail.com in the payment description, so it is clear who you are paying.",
+    ],
+  },
+  {
+    date: "31 December 2026",
     title: "Cleaner checkout",
     tag: "Improved",
     points: [
