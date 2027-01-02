@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "2 January 2027",
+    title: "Manage subscription moved below Billing history",
+    tag: "Improved",
+    points: [
+      "On Billing, the Manage subscription section now sits under your Billing history, so plan cards come first. Cancelling works exactly as before, including the new chat-with-support step.",
+    ],
+  },
+  {
+    date: "2 January 2027",
     title: "Thinking of cancelling? Chat with support first",
     tag: "Improved",
     points: [

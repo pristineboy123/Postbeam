@@ -371,44 +371,6 @@ export default function BillingPage() {
       </div>
 
 
-      {isPaid && (
-        <section className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
-          <div>
-            <h2 className="font-semibold text-zinc-900 dark:text-white">
-              Manage subscription
-            </h2>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {planInfo(paidPlanId).name} · {currentPeriod} billing
-              {billing?.provider === "flutterwave" ? " · Flutterwave" : ""}
-              . Cancel anytime — you keep the plan until the end of the
-              paid period.
-            </p>
-            {billing?.cancelAtPeriodEnd && (
-              <p className="mt-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-300">
-                Cancellation scheduled — you keep {planInfo(paidPlanId).name} until{" "}
-                {billing.currentPeriodEnd
-                  ? new Date(billing.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
-                  : "the end of the paid period"}
-                , then move to Free. No further charge will be made.
-              </p>
-            )}
-            {billing?.subscriptionStatus === "past_due" && (
-              <p className="mt-3 text-xs font-medium leading-relaxed text-red-600 dark:text-red-400">
-                Your last renewal payment failed.{" "}
-                Flutterwave is retrying your card — check your card/bank, your plan stays active until the end of the paid period.
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={startCancel}
-            disabled={billing?.cancelAtPeriodEnd}
-            className="rounded-xl border border-red-600/40 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-600/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
-          >
-            {billing?.cancelAtPeriodEnd ? "Cancellation scheduled" : "Cancel subscription"}
-          </button>
-        </section>
-      )}
 
       {notice && (
         <p
@@ -464,7 +426,7 @@ export default function BillingPage() {
         {PLANS.map((plan) => {
           // Lower plans than the subscribed plan are disabled — no
           // checkout, no cancel shortcut. Cancelling stays in Manage
-          // subscription above.
+          // subscription below Billing history.
           let buttonLabel: string;
           let buttonDisabled = false;
           let buttonVariant: "primary" | "muted" = "primary";
@@ -841,6 +803,45 @@ export default function BillingPage() {
           </p>
         )}
       </section>
+
+      {isPaid && (
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-900/10 bg-zinc-900/[0.03] p-5 dark:border-white/10 dark:bg-white/[0.03]">
+          <div>
+            <h2 className="font-semibold text-zinc-900 dark:text-white">
+              Manage subscription
+            </h2>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              {planInfo(paidPlanId).name} · {currentPeriod} billing
+              {billing?.provider === "flutterwave" ? " · Flutterwave" : ""}
+              . Cancel anytime — you keep the plan until the end of the
+              paid period.
+            </p>
+            {billing?.cancelAtPeriodEnd && (
+              <p className="mt-3 text-xs font-medium leading-relaxed text-amber-700 dark:text-amber-300">
+                Cancellation scheduled — you keep {planInfo(paidPlanId).name} until{" "}
+                {billing.currentPeriodEnd
+                  ? new Date(billing.currentPeriodEnd).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+                  : "the end of the paid period"}
+                , then move to Free. No further charge will be made.
+              </p>
+            )}
+            {billing?.subscriptionStatus === "past_due" && (
+              <p className="mt-3 text-xs font-medium leading-relaxed text-red-600 dark:text-red-400">
+                Your last renewal payment failed.{" "}
+                Flutterwave is retrying your card — check your card/bank, your plan stays active until the end of the paid period.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={startCancel}
+            disabled={billing?.cancelAtPeriodEnd}
+            className="rounded-xl border border-red-600/40 px-5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-600/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400"
+          >
+            {billing?.cancelAtPeriodEnd ? "Cancellation scheduled" : "Cancel subscription"}
+          </button>
+        </section>
+      )}
 
       {cancelStep === "reason" && (
         <CancelReasonModal
