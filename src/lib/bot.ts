@@ -113,6 +113,12 @@ const RULES: BotRule[] = [
     action: { label: "Developer docs", href: "/developers" },
   },
   {
+    keywords: ["integration", "integrations", "connected apps", "external apps"],
+    reply:
+      "Open Integrations in the menu (right after Accounts) to see external apps like CutX connected to your Postbeam account — what they can do, when they were last used, and disconnect them anytime. To connect CutX, start inside CutX: finish your edit, choose Publish to Postbeam, then approve the connection here. Your social platforms (YouTube, TikTok, Instagram, Facebook) live on the Accounts page instead.",
+    action: { label: "Open Integrations", href: "/integrations" },
+  },
+  {
     keywords: ["connect", "not connected", "link account", "api", "approval", "phase 2"],
     reply:
       "YouTube can connect now from the Accounts page with Google OAuth. TikTok, Instagram and Facebook still show \"Not connected\" because each needs its developer app + approval first. The order is: 1) YouTube, 2) Facebook + Instagram through one Meta app, 3) TikTok (needs an audit). X and Snapchat are coming soon and locked for now; both will be included in Pro at launch.",

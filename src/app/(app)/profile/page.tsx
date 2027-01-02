@@ -981,7 +981,10 @@ function ConnectedAppsSection() {
     <section className={cardClass}>
       <h2 className="font-semibold text-zinc-900 dark:text-white">Connected apps</h2>
       <p className="mt-1 text-sm text-zinc-500">
-        Apps like CutX that you approved to send videos to Postbeam. Revoke anytime.
+        Apps like CutX that you approved to send videos to Postbeam. Revoke anytime.{" "}
+        <Link href="/integrations" className="font-semibold text-red-600 underline-offset-4 transition hover:underline dark:text-red-400">
+          Open Integrations →
+        </Link>
       </p>
       {tokens.length === 0 ? (
         <p className="mt-3 text-sm text-zinc-500">No connected apps yet.</p>

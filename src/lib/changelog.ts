@@ -9,6 +9,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    date: "2 January 2027",
+    title: "Integrations tab",
+    tag: "New",
+    points: [
+      "The menu now has Integrations, right after Accounts — for external apps like CutX that send videos to Postbeam.",
+      "See what's connected, what it can do, when it was last used, and disconnect it anytime. Connect CutX from inside CutX: finish your edit, choose Publish to Postbeam, then approve the connection here.",
+    ],
+  },
+  {
     date: "1 January 2027",
     title: "Flexible bulk schedule timing",
     tag: "Improved",
