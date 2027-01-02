@@ -30,7 +30,7 @@ import { PLATFORMS } from "@/lib/types";
 import { useCurrency } from "@/lib/currency";
 import { checkoutCurrencyFor } from "@/lib/currencyRates";
 import CurrencySelector from "@/components/CurrencySelector";
-import { FEATURES, PLAN_LIMITS, planHasFeature, planHasPlatform } from "@/lib/features";
+import { FEATURES, PLAN_LIMITS, PLAN_RANK, planHasFeature, planHasPlatform } from "@/lib/features";
 import { platformInfo, type PlatformId } from "@/lib/types";
 import {
   clearPendingCreditPurchase,
@@ -207,6 +207,14 @@ export default function BillingPage() {
   const planUntilLabel = session?.planUntil
     ? new Date(session.planUntil).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
     : null;
+  // The plan the member actually pays for (or prepaid). Lower plan cards
+  // are disabled against this — a granted/referral layer on top is not a
+  // subscription, and the owner is never labelled subscribed.
+  const subscribedPlanId: PlanId | null = hasPaidPlan
+    ? paidPlanId
+    : prepaidUntil
+      ? currentPlanId
+      : null;
 
   function startCancel() {
     setCancelStep("reason");
@@ -409,26 +417,67 @@ export default function BillingPage() {
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {PLANS.map((plan) => (
-          <PlanCard
-            key={plan.id}
-            plan={plan}
-            period={period}
-            isCurrent={plan.id === currentPlanId && period === currentPeriod && !prepaidUntil}
-            actionLabel={
-              prepaidUntil && plan.id === currentPlanId
-                ? `Renew ${plan.name} — extend`
-                : undefined
-            }
-            onUpgrade={() =>
-              plan.id === "free" && prepaidUntil
-                ? setNotice(`Your ${current.name} plan is paid until ${planUntilLabel}. It ends by itself then — nothing to cancel, and no further charge will be made.`)
-                : plan.id === "free" && isPaid
-                  ? startCancel()
-                  : setCheckoutPlan(plan)
-            }
-          />
-        ))}
+        {PLANS.map((plan) => {
+          // Lower plans than the subscribed plan are disabled — no
+          // checkout, no cancel shortcut. Cancelling stays in Manage
+          // subscription above.
+          let buttonLabel: string;
+          let buttonDisabled = false;
+          let buttonVariant: "primary" | "muted" = "primary";
+          if (isOwner) {
+            buttonLabel =
+              plan.id === "professional" ? "Owner — all plans unlocked" : "Included";
+            buttonDisabled = true;
+            buttonVariant = "muted";
+          } else if (prepaidUntil && plan.id === currentPlanId) {
+            buttonLabel = `Renew ${plan.name} — extend`;
+          } else if (
+            subscribedPlanId &&
+            PLAN_RANK[plan.id] < PLAN_RANK[subscribedPlanId]
+          ) {
+            buttonLabel = `Currently subscribed to ${planInfo(subscribedPlanId).name}`;
+            buttonDisabled = true;
+            buttonVariant = "muted";
+          } else if (
+            subscribedPlanId &&
+            plan.id === subscribedPlanId &&
+            period === "monthly" &&
+            currentPeriod === "yearly"
+          ) {
+            buttonLabel = `Currently subscribed to ${plan.name}`;
+            buttonDisabled = true;
+            buttonVariant = "muted";
+          } else if (
+            plan.id === currentPlanId &&
+            (plan.id === "free" || period === currentPeriod)
+          ) {
+            buttonLabel = "Current plan";
+            buttonDisabled = true;
+            buttonVariant = "muted";
+          } else if (PLAN_RANK[plan.id] < PLAN_RANK[currentPlanId]) {
+            // Below a granted/referral plan: already included, no checkout.
+            buttonLabel = "Included";
+            buttonDisabled = true;
+            buttonVariant = "muted";
+          } else {
+            buttonLabel = `Upgrade to ${plan.name}${
+              period === "monthly" && plan.firstMonthPrice !== undefined
+                ? ` — ${formatMoney(plan.firstMonthPrice)} first month`
+                : ""
+            }`;
+          }
+          return (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              period={period}
+              buttonLabel={buttonLabel}
+              buttonDisabled={buttonDisabled}
+              buttonVariant={buttonVariant}
+              onAction={() => setCheckoutPlan(plan)}
+            />
+          );
+        })}
       </section>
 
       <p className="mt-4 text-center text-xs text-zinc-500">
@@ -802,15 +851,17 @@ function PlanPlatformLogos({ plan, size }: { plan: PlanInfo; size: number }) {
 function PlanCard({
   plan,
   period,
-  isCurrent,
-  onUpgrade,
-  actionLabel,
+  buttonLabel,
+  buttonDisabled,
+  buttonVariant,
+  onAction,
 }: {
   plan: PlanInfo;
   period: BillingPeriod;
-  isCurrent: boolean;
-  onUpgrade: () => void;
-  actionLabel?: string;
+  buttonLabel: string;
+  buttonDisabled: boolean;
+  buttonVariant: "primary" | "muted";
+  onAction: () => void;
 }) {
   const { fmt: formatMoney } = useCurrency();
   const featured = plan.id === "creator";
@@ -904,36 +955,18 @@ function PlanCard({
         ))}
       </ul>
 
-      {isCurrent ? (
-        <button
-          type="button"
-          disabled
-          className="mt-6 w-full cursor-default rounded-xl border border-zinc-900/15 dark:border-white/15 px-5 py-3 text-sm font-semibold text-zinc-500"
-        >
-          Current plan
-        </button>
-      ) : plan.id === "free" ? (
-        <button
-          type="button"
-          onClick={onUpgrade}
-          className="mt-6 w-full rounded-xl border border-zinc-900/15 dark:border-white/15 px-5 py-3 text-sm font-semibold text-zinc-800 transition hover:bg-zinc-900/5 dark:text-zinc-100 dark:hover:bg-white/5"
-        >
-          Switch to Free
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={onUpgrade}
-          className="mt-6 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500"
-        >
-          {actionLabel ??
-            `Upgrade to ${plan.name}${
-              period === "monthly" && plan.firstMonthPrice !== undefined
-                ? ` — ${formatMoney(plan.firstMonthPrice)} first month`
-                : ""
-            }`}
-        </button>
-      )}
+      <button
+        type="button"
+        disabled={buttonDisabled}
+        onClick={onAction}
+        className={
+          buttonVariant === "primary"
+            ? "mt-6 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+            : "mt-6 w-full cursor-not-allowed rounded-xl border border-zinc-900/15 bg-zinc-900/[0.03] px-5 py-3 text-sm font-semibold text-zinc-500 dark:border-white/15 dark:bg-white/[0.03]"
+        }
+      >
+        {buttonLabel}
+      </button>
     </article>
   );
 }

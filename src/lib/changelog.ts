@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "2 January 2027",
+    title: "Lower plans show your current subscription",
+    tag: "Improved",
+    points: [
+      "On Billing, plans below the one you subscribe to now show disabled with “Currently subscribed to” your plan — for example, a Creator member sees Starter and Free disabled. No accidental checkout or cancel from a lower plan card.",
+      "Your current plan, upgrades to higher plans, and Cancel subscription in Manage subscription all work as before.",
+    ],
+  },
+  {
+    date: "2 January 2027",
     title: "Integrations tab",
     tag: "New",
     points: [
