@@ -86,7 +86,7 @@ const FAQS: { question: string; answer: string }[] = [
   {
     question: "Can I cancel my plan? What is the refund policy?",
     answer:
-      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey). If you are on Starter monthly and have already paid both the $1 first month and the $8 second month, you may then be offered 40% off your next month ($8 → $4.80, then back to $8/month) to stay — accepting is optional. If the second month was not paid, or you are on Creator/Pro, no discount offer appears. Cancelling does not refund the current paid period. Duplicate charges, charges after cancellation and other genuine billing errors are refunded; other requests are reviewed case by case. See the Refund policy page linked in the footer, then open a ticket below or email postbeamhq@gmail.com with the charge date and amount.",
+      "You can cancel anytime — there is no lock-in. Cancelling stops the next renewal and you will keep your plan until the end of the paid period (month or year). Cancelling first asks your reason (a short survey), then offers you a chat with Postbeam support: tell us what price you are comfortable with and we will see what we can do to keep you. Your plan stays active while you chat — nothing is cancelled unless you choose to continue cancelling, which you can always do. Cancelling does not refund the current paid period. Duplicate charges, charges after cancellation and other genuine billing errors are refunded; other requests are reviewed case by case. See the Refund policy page linked in the footer, then open a ticket below or email postbeamhq@gmail.com with the charge date and amount.",
   },
   {
     question: "My video didn't post. What went wrong?",
@@ -154,7 +154,35 @@ export default function SupportPage() {
   const [submitting, setSubmitting] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [replyBusy, setReplyBusy] = useState<string | null>(null);
+  const [highlightTicket, setHighlightTicket] = useState<string | null>(null);
   const migratedRef = useRef(false);
+
+  // Deep links: /support?ticket=<id> expands + highlights that ticket
+  // (retention chat from Billing); ?category=&subject=&message=
+  // prefills the form when ticket creation failed on the way here.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ticketId = params.get("ticket");
+    if (ticketId) {
+      setExpandedTicket(ticketId);
+      setHighlightTicket(ticketId);
+    }
+    const prefillCategory = params.get("category");
+    if (prefillCategory && TICKET_CATEGORIES.includes(prefillCategory as TicketCategory)) {
+      setCategory(prefillCategory as TicketCategory);
+    }
+    const prefillSubject = params.get("subject");
+    if (prefillSubject) setSubject(prefillSubject.slice(0, 200));
+    const prefillMessage = params.get("message");
+    if (prefillMessage) setMessage(prefillMessage.slice(0, 5000));
+  }, []);
+
+  useEffect(() => {
+    if (!highlightTicket || ticketsLoading) return;
+    document
+      .getElementById(`ticket-${highlightTicket}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightTicket, ticketsLoading, tickets]);
   const session = useSession();
 
   const refreshTickets = useCallback(async () => {
@@ -459,7 +487,12 @@ export default function SupportPage() {
               return (
                 <article
                   key={ticket.id}
-                  className="rounded-2xl border border-zinc-900/10 dark:border-white/10 bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5"
+                  id={`ticket-${ticket.id}`}
+                  className={`rounded-2xl border bg-zinc-900/[0.03] dark:bg-white/[0.03] p-5 ${
+                    highlightTicket === ticket.id
+                      ? "border-red-500/60 ring-2 ring-red-500/30"
+                      : "border-zinc-900/10 dark:border-white/10"
+                  }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">

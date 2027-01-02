@@ -10,6 +10,15 @@ export interface ChangelogEntry {
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     date: "2 January 2027",
+    title: "Thinking of cancelling? Chat with support first",
+    tag: "Improved",
+    points: [
+      "Cancelling now offers a chat with Postbeam support before you go: after the quick reason survey, tap Chat with support and tell us what price you're comfortable with — we'll see what we can do to keep you.",
+      "Your plan stays active while you chat and nothing is cancelled unless you choose to continue cancelling. Cancel anytime still works exactly as before.",
+    ],
+  },
+  {
+    date: "2 January 2027",
     title: "Lower plans show your current subscription",
     tag: "Improved",
     points: [

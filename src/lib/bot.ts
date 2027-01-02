@@ -31,7 +31,7 @@ const RULES: BotRule[] = [
   {
     keywords: ["cancel", "refund", "money back", "unsubscribe"],
     reply:
-      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid month. Cancelling first asks why (a quick reason survey). On Starter monthly, if you have already paid both the $1 first month and the $8 second month, you may then see a save offer — 40% off your next month ($8 → $4.80) — before the cancellation goes through; if the second month was not paid, or you are on Creator/Pro, there is no discount offer. Cancelling does not refund the current paid period; duplicate charges, charges after cancellation and genuine billing errors are refunded, and other requests are reviewed case by case — see the Refund policy page linked in the footer, or email postbeamhq@gmail.com.",
+      "You can cancel anytime — there's no lock-in. Cancelling stops the next renewal and you'll keep your plan until the end of the paid period. Cancelling first asks why (a quick reason survey), then offers you a chat with Postbeam support: tell us what price you're comfortable with and we'll see what we can do to keep you. Your plan stays active while you chat — nothing is cancelled unless you choose to continue cancelling, which you can always do. Cancelling does not refund the current paid period; duplicate charges, charges after cancellation and genuine billing errors are refunded, and other requests are reviewed case by case — see the Refund policy page linked in the footer, or email postbeamhq@gmail.com.",
     action: { label: "Open Support", href: "/support" },
   },
   {

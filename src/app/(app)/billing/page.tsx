@@ -70,8 +70,9 @@ export default function BillingPage() {
     }
   }, []);
   const [cancelStep, setCancelStep] = useState<
-    null | "reason" | "confirm"
+    null | "reason" | "retention" | "confirm"
   >(null);
+  const [retentionBusy, setRetentionBusy] = useState(false);
   const [cancelReason, setCancelReason] = useState({ reason: "", detail: "" });
   const [busy, setBusy] = useState(false);
   const [billing, setBilling] = useState<{
@@ -224,7 +225,50 @@ export default function BillingPage() {
     recordCancelReason(reason, detail);
     setCancelReason({ reason, detail });
     toast("Thanks for the feedback");
-    setCancelStep("confirm");
+    setCancelStep("retention");
+  }
+
+  // Retention: instead of cancelling straight away, open a Billing
+  // support ticket so the member can chat directly with Postbeam
+  // support and agree a price they are comfortable with. The
+  // subscription is NOT cancelled on this path.
+  async function chatWithSupport() {
+    const subject = `Retention: thinking of cancelling ${current.name} — price chat`;
+    const message = [
+      `Hi Postbeam Support, I'm thinking of cancelling my ${current.name} plan (${currentPeriod} billing), but I'd like to talk first.`,
+      ``,
+      `Reason I picked: ${cancelReason.reason || "Not specified"}`,
+      ...(cancelReason.detail.trim()
+        ? [`More detail: ${cancelReason.detail.trim()}`]
+        : []),
+      ``,
+      `Can we discuss a price I'm comfortable with so I can stay? My plan is still active — nothing is cancelled yet.`,
+    ].join("\n");
+    setRetentionBusy(true);
+    try {
+      const res = await fetch("/api/support/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: "Billing", subject, message }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ticket?: { id?: string };
+      };
+      if (!res.ok) throw new Error("ticket failed");
+      const ticketId = data.ticket?.id;
+      window.location.href = ticketId
+        ? `/support?ticket=${encodeURIComponent(ticketId)}`
+        : "/support";
+    } catch {
+      // Never dead-end: land on Support with the form prefilled so the
+      // member keeps the full context and can send it themselves.
+      const params = new URLSearchParams({
+        category: "Billing",
+        subject,
+        message,
+      });
+      window.location.href = `/support?${params.toString()}`;
+    }
   }
 
   async function confirmCancel() {
@@ -805,6 +849,15 @@ export default function BillingPage() {
           onClose={() => setCancelStep(null)}
         />
       )}
+      {cancelStep === "retention" && (
+        <RetentionModal
+          busy={retentionBusy}
+          plan={current}
+          onChat={() => void chatWithSupport()}
+          onContinueCancelling={() => setCancelStep("confirm")}
+          onClose={() => setCancelStep(null)}
+        />
+      )}
       {cancelStep === "confirm" && (
         <CancelConfirmModal
           busy={busy}
@@ -1158,6 +1211,71 @@ function CheckoutModal({
           </Link>{" "}
           for what each platform unlocks.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function RetentionModal({
+  plan,
+  busy,
+  onChat,
+  onContinueCancelling,
+  onClose,
+}: {
+  plan: PlanInfo;
+  busy?: boolean;
+  onChat: () => void;
+  onContinueCancelling: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Before you go — chat with support about price"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-3xl border border-zinc-900/10 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-950"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+          Before you go — let&apos;s find a price that works
+        </h2>
+        <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+          Chat directly with Postbeam support and tell us what price
+          you&apos;re comfortable with for {plan.name} — we&apos;ll see
+          what we can do to keep you.
+        </p>
+        <p className="mt-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+          Your plan stays active while we chat — nothing is cancelled yet.
+        </p>
+        <button
+          type="button"
+          onClick={onChat}
+          disabled={busy}
+          className="mt-5 w-full rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? "Opening chat…" : "Chat with support"}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className="mt-3 w-full rounded-xl border border-zinc-900/15 px-5 py-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-900/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
+        >
+          Keep my plan
+        </button>
+        <button
+          type="button"
+          onClick={onContinueCancelling}
+          disabled={busy}
+          className="mt-3 w-full px-5 py-2 text-sm font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-zinc-200"
+        >
+          No thanks, continue cancelling
+        </button>
       </div>
     </div>
   );
